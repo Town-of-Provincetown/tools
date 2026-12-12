@@ -1,0 +1,401 @@
+/*
+ * transitions.dev Pure-CSS Motion Tokens & Recipes
+ * Framework-agnostic CSS custom properties and state classes with reduced-motion guards.
+ */
+
+:root {
+  /* 04 · Text states swap */
+  --text-swap-dur: 150ms;
+  --text-swap-translate-y: 4px;
+  --text-swap-blur: 2px;
+  --text-swap-ease: ease-in-out;
+
+  /* 06 · Modal open / close */
+  --modal-open-dur: 250ms;
+  --modal-close-dur: 150ms;
+  --modal-scale: 0.96;
+  --modal-scale-close: 0.96;
+  --modal-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* 07 · Panel reveal */
+  --panel-open-dur: 320ms;
+  --panel-close-dur: 220ms;
+  --panel-translate-y: 16px;
+  --panel-blur: 2px;
+  --panel-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* 08 · Page side-by-side */
+  --page-slide-dur: 250ms;
+  --page-fade-dur: 250ms;
+  --page-slide-distance: 10px;
+  --page-blur: 3px;
+  --page-exit-enabled: 1;
+  --page-slide-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --page-fade-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* 10 · Success check */
+  --check-opacity-dur: 420ms;
+  --check-rotate-dur: 420ms;
+  --check-rotate-from: 70deg;
+  --check-bob-dur: 420ms;
+  --check-y-amount: 8px;
+  --check-blur-dur: 420ms;
+  --check-blur-from: 6px;
+  --check-path-dur: 420ms;
+  --check-path-delay: 80ms;
+  --check-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --check-ease-bob: cubic-bezier(0.34, 1.35, 0.64, 1);
+
+  /* 12 · Error state shake */
+  --shake-distance: 6px;
+  --shake-overshoot: 4px;
+  --shake-dur-a: 80ms;
+  --shake-dur-b: 60ms;
+  --shake-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --revert-hold: 3000ms;
+  --revert-dur: 280ms;
+
+  /* 16 · Tabs sliding */
+  --tabs-dur: 250ms;
+  --tabs-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* 22 · Toast open / close */
+  --toast-open: 350ms;
+  --toast-close: 250ms;
+  --toast-distance: 16px;
+  --toast-blur: 2px;
+  --toast-scale: 0.97;
+  --toast-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 06 · Modal Backdrop & Dialog */
+.t-modal-backdrop {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--modal-open-dur) var(--modal-ease);
+}
+
+.t-modal-backdrop.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.t-modal-backdrop.is-closing {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--modal-close-dur) var(--modal-ease);
+}
+
+.t-modal {
+  transform-origin: center;
+  transform: scale(var(--modal-scale));
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform var(--modal-open-dur) var(--modal-ease),
+    opacity var(--modal-open-dur) var(--modal-ease);
+  will-change: transform, opacity;
+}
+
+.t-modal.is-open {
+  transform: scale(1);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.t-modal.is-closing {
+  transform: scale(var(--modal-scale-close));
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform var(--modal-close-dur) var(--modal-ease),
+    opacity var(--modal-close-dur) var(--modal-ease);
+}
+
+/* 16 · Sliding Tabs */
+.t-tabs {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.t-tabs-pill {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(20, 24, 31, 0.08);
+  border: 1px solid rgba(20, 24, 31, 0.06);
+  pointer-events: none;
+  transition:
+    transform var(--tabs-dur) var(--tabs-ease),
+    width var(--tabs-dur) var(--tabs-ease);
+  will-change: transform, width;
+}
+
+.t-tab {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--mute);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--tabs-dur) var(--tabs-ease);
+}
+
+.t-tab:hover {
+  color: var(--ink);
+}
+
+.t-tab[aria-selected="true"] {
+  color: var(--ink);
+}
+
+/* 04 · Text States Swap */
+.t-text-swap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transform: translateY(0);
+  filter: blur(0);
+  opacity: 1;
+  transition:
+    transform var(--text-swap-dur) var(--text-swap-ease),
+    filter var(--text-swap-dur) var(--text-swap-ease),
+    opacity var(--text-swap-dur) var(--text-swap-ease);
+  will-change: transform, filter, opacity;
+}
+
+.t-text-swap.is-exit {
+  transform: translateY(calc(var(--text-swap-translate-y) * -1));
+  filter: blur(var(--text-swap-blur));
+  opacity: 0;
+}
+
+.t-text-swap.is-enter-start {
+  transform: translateY(var(--text-swap-translate-y));
+  filter: blur(var(--text-swap-blur));
+  opacity: 0;
+  transition: none;
+}
+
+/* 08 · Page Side-by-Side (Step 1 <-> Step 2) */
+.t-step-slide {
+  display: grid;
+  overflow: hidden;
+}
+
+.t-step-slide > .t-step {
+  grid-area: 1 / 1;
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+  filter: blur(calc(var(--page-blur) * var(--page-exit-enabled)));
+  transition:
+    opacity var(--page-fade-dur) var(--page-fade-ease),
+    transform var(--page-slide-dur) var(--page-slide-ease),
+    filter var(--page-slide-dur) var(--page-slide-ease),
+    visibility 0s linear var(--page-fade-dur);
+  will-change: opacity, transform, filter;
+}
+
+.t-step-slide > .t-step[data-step-id="1"] {
+  transform: translateX(calc(var(--page-slide-distance) * -1 * var(--page-exit-enabled)));
+}
+
+.t-step-slide > .t-step[data-step-id="2"] {
+  transform: translateX(calc(var(--page-slide-distance) * var(--page-exit-enabled)));
+}
+
+.t-step-slide[data-step="1"] > .t-step[data-step-id="1"],
+.t-step-slide[data-step="2"] > .t-step[data-step-id="2"] {
+  opacity: 1;
+  pointer-events: auto;
+  visibility: visible;
+  transform: translateX(0);
+  filter: blur(0);
+  transition:
+    opacity var(--page-fade-dur) var(--page-fade-ease),
+    transform var(--page-slide-dur) var(--page-slide-ease),
+    filter var(--page-slide-dur) var(--page-slide-ease),
+    visibility 0s linear 0s;
+}
+
+/* 07 · Panel Reveal (Dev Drawer) */
+.t-panel-slide {
+  transform: translateY(var(--panel-translate-y));
+  opacity: 0;
+  filter: blur(var(--panel-blur));
+  pointer-events: none;
+  visibility: hidden;
+  transition:
+    transform var(--panel-close-dur) var(--panel-ease),
+    opacity var(--panel-close-dur) var(--panel-ease),
+    filter var(--panel-close-dur) var(--panel-ease),
+    visibility 0s linear var(--panel-close-dur);
+  will-change: transform, opacity, filter;
+}
+
+.t-panel-slide[data-open="true"] {
+  transform: translateY(0);
+  opacity: 1;
+  filter: blur(0);
+  pointer-events: auto;
+  visibility: visible;
+  transition:
+    transform var(--panel-open-dur) var(--panel-ease),
+    opacity var(--panel-open-dur) var(--panel-ease),
+    filter var(--panel-open-dur) var(--panel-ease),
+    visibility 0s linear 0s;
+}
+
+/* 12 · Error State Shake */
+@keyframes t-shake-x {
+  0% {
+    transform: translateX(0);
+    animation-timing-function: var(--shake-ease);
+  }
+  20% {
+    transform: translateX(calc(var(--shake-distance) * -1));
+    animation-timing-function: var(--shake-ease);
+  }
+  42% {
+    transform: translateX(var(--shake-distance));
+    animation-timing-function: var(--shake-ease);
+  }
+  65% {
+    transform: translateX(calc(var(--shake-overshoot) * -1));
+    animation-timing-function: var(--shake-ease);
+  }
+  84% {
+    transform: translateX(var(--shake-overshoot));
+    animation-timing-function: var(--shake-ease);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+.t-input-wrap.is-error .t-input {
+  border-color: var(--danger-ink);
+  transition: border-color var(--revert-dur) var(--shake-ease);
+}
+
+.t-input.is-shaking {
+  animation: t-shake-x calc(var(--shake-dur-a) * 3 + var(--shake-dur-b) * 2) both;
+}
+
+.t-error-msg {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--danger-ink);
+  opacity: 0;
+  transform: translateY(-2px);
+  transition:
+    opacity var(--revert-dur) var(--shake-ease),
+    transform var(--revert-dur) var(--shake-ease);
+}
+
+.t-input-wrap.is-error .t-error-msg {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* 10 · Success Check */
+@keyframes t-check-wrap-in {
+  0% {
+    opacity: 0;
+    transform: translateY(var(--check-y-amount)) rotate(var(--check-rotate-from));
+    filter: blur(var(--check-blur-from));
+  }
+  65% {
+    transform: translateY(-2px) rotate(-4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) rotate(0deg);
+    filter: blur(0);
+  }
+}
+
+@keyframes t-check-draw {
+  0% {
+    stroke-dashoffset: 32;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.t-success-check {
+  animation: t-check-wrap-in var(--check-bob-dur) var(--check-ease-bob) both;
+}
+
+.t-check-path {
+  stroke-dasharray: 32;
+  stroke-dashoffset: 32;
+  animation: t-check-draw var(--check-path-dur) var(--check-ease-out) var(--check-path-delay) forwards;
+}
+
+/* 22 · Toast Open / Close */
+.t-toast {
+  opacity: 0;
+  transform: translateY(var(--toast-distance)) scale(var(--toast-scale));
+  filter: blur(var(--toast-blur));
+  will-change: transform, opacity, filter;
+  transition:
+    opacity var(--toast-close) var(--toast-ease),
+    transform var(--toast-close) var(--toast-ease),
+    filter var(--toast-close) var(--toast-ease);
+}
+
+.t-toast.is-open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  filter: blur(0);
+  transition:
+    opacity var(--toast-open) var(--toast-ease),
+    transform var(--toast-open) var(--toast-ease),
+    filter var(--toast-open) var(--toast-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t-modal-backdrop,
+  .t-modal,
+  .t-tabs-pill,
+  .t-tab,
+  .t-text-swap,
+  .t-step-slide > .t-step,
+  .t-panel-slide,
+  .t-input-wrap.is-error .t-input,
+  .t-error-msg,
+  .t-toast {
+    transition: none !important;
+  }
+  .t-input.is-shaking,
+  .t-success-check,
+  .t-check-path {
+    animation: none !important;
+  }
+  .t-check-path {
+    stroke-dashoffset: 0;
+  }
+}
