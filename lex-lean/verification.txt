@@ -1,0 +1,4 @@
+Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)
+[(19, 1, false, false, false), (20, 1, true, false, true), (10, 0, true, true, true)]
+'Provincetown.exactlyWhenDifferent' depends on axioms: [propext, Quot.sound]
+'Provincetown.belowTwenty' depends on axioms: [propext, Classical.choice, Quot.sound]
