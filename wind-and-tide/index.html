@@ -31,8 +31,20 @@ aside{background:#f8fbfc;padding:14px 16px}
 #reading{margin-top:5px}
 .line{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .line b{display:block;font-size:21px;letter-spacing:-.5px}
-#models>div{display:grid;align-items:center;grid-template-columns:21px 1fr 1.6fr 34px;gap:5px;min-height:32px;font-size:12px}
-#models button{padding:1px 4px;min-height:25px;font-size:12px}
+#models{position:absolute;left:0;top:9px;width:var(--labels)}
+#models>div{display:grid;align-items:center;grid-template-columns:17px 55px 1fr 30px;gap:5px;height:42px;padding:0 8px;font-size:12px;white-space:nowrap}
+#models>div:first-child{height:52px;margin-bottom:4px}
+#models button{padding:0;min-height:29px;font-size:17px}
+#mapped{position:absolute;top:9px;left:0;right:0;height:52px;border:2px solid #126779;border-radius:8px;background:#eef9fa;pointer-events:none}
+#mapped span{position:absolute;top:-11px;left:8px;padding:0 6px;border-radius:4px;background:#126779;color:white;font-size:11px;font-weight:700}
+#chart{position:relative;pointer-events:none}
+#plot{margin-top:5px}
+#plot.compact #models>div{grid-template-columns:17px 1fr 30px;grid-template-rows:20px 15px;gap:0 4px;align-content:center;font-size:11px;padding:0 5px}
+#plot.compact #models span{grid-area:2/1/3/3;font-size:10px}
+#plot.compact #models button{grid-area:1/3/3/4}
+.scenario{margin-top:12px}
+.scenario label{display:flex;align-items:center;justify-content:space-between;width:100%;font-weight:650}
+#intervals{font-size:12px;min-height:30px}#threshold{font-size:12px}
 input[type=checkbox]{margin:0;min-height:16px;width:16px;cursor:pointer}
 .legend{gap:8px 16px;padding:9px 0}
 .scale{width:160px;display:flex;justify-content:space-between;padding-top:3px;border-top:7px solid;border-image:linear-gradient(90deg,#4855be,#098ed0,#10b589,#ffc03c,#ee5243,#ac2589) 1;font-size:11px}
@@ -48,11 +60,11 @@ details{border-top:1px solid #dbe6ea;padding-top:8px}a{color:#006d83}
 @media(max-width:880px){
 main{padding:10px}.top{display:contents}#map{position:sticky;top:0;z-index:3;min-height:220px;height:38vh;border-radius:10px}
 aside{display:grid;grid-template-columns:1fr 1fr;gap:10px}aside .section{margin:0}
-#modelPanel{grid-column:span 2}#models{display:grid;grid-template-columns:1fr 1fr;column-gap:18px}
+.scenario{margin:0}
 }
 @media(max-width:600px){
 h1{font-size:20px}.brand small{display:block}.brand{display:block}.badge{max-width:148px}
-aside{display:block;padding:10px}aside .section{margin-top:6px;padding-top:6px}#models{display:block}.legend{gap:7px 11px}.tools button{font-size:11px;padding:6px}.tools{left:5px;top:5px}.nav{right:5px;top:5px}.scenario{font-size:12px}
+aside{display:block;padding:10px}aside .section{margin-top:6px;padding-top:6px}.scenario{margin-top:8px}.legend{gap:7px 11px}.tools button{font-size:11px;padding:6px}.tools{left:5px;top:5px}.nav{right:5px;top:5px}.scenario{font-size:12px}
 }
 </style>
 <main>
@@ -72,18 +84,17 @@ aside{display:block;padding:10px}aside .section{margin-top:6px;padding-top:6px}#
 <div class="section line">
 <div><small>Astronomical tide</small><b style="color:#007c79" id="astro"></b><small id="phase"></small></div>
 <div><small>Tide + surge</small><b style="color:#793ac3" id="total"></b><small id="surge"></small></div></div>
-<div id="modelPanel" class="section"><div class="row"><b>Wind at point</b><small>From · kt / gust</small></div>
-<div id="models"></div><small>Move a model to the top with ↑ to map it.</small></div>
+<div class="row scenario"><label>Wave scenario <select id="extra" aria-label="Extra vertical feet above tide and surge"><option value="0">Off</option><option value="1">+1 ft</option><option selected value="2">+2 ft</option><option value="3">+3 ft</option><option value="4">+4 ft</option></select></label>
+<span id="threshold"></span><span id="intervals"></span>
+<small style="width:100%">Uniform height added to tide + surge. Times show overlap at the point or footprint edge on a coarse grid. This is a what-if test, not a wave or damage forecast.</small></div>
 </aside></div>
 <div class="legend"><b>Wind (kt)</b><div class="scale"><span>0</span><span>10</span><span>20</span><span>30</span><span>40</span><span>50+</span></div>
 <span><i style="background:#e3bd80"></i>Exposed flats</span><span><i style="background:#12e3ee"></i>Extra water scenario</span>
 <span>Barbs point upwind · Particles move downwind</span></div>
-<div class="row scenario"><label>Wave scenario <select id="extra" aria-label="Extra vertical feet above tide and surge"><option value="0">Off</option><option value="1">+1 ft</option><option selected value="2">+2 ft</option><option value="3">+3 ft</option><option value="4">+4 ft</option></select></label>
-<span id="threshold"></span><span id="intervals"></span>
-<small style="width:100%">Uniform height added to tide + surge. Times show overlap at the point or footprint edge on a coarse grid. This is a what-if test, not a wave or damage forecast.</small></div>
 <div class="row"><div class="legend"><b>Wind (kt) &amp; water (ft MLLW)</b><span><i style="width:22px;height:0;border-top:3px dotted #007f80"></i>Astronomical</span><span><i style="width:22px;height:0;border-top:3px dashed #8039cd"></i>Meteorological</span><span><i style="background:#a6e8eb"></i>Grid overlap</span></div>
 <div class="group"><button id="low">Low tide</button><button id="high">High tide</button><button data-hours="12">12h</button><button data-hours="24" aria-pressed="true">24h</button><button data-hours="48">48h</button></div></div>
-<div id="plot"><svg id="chart" aria-hidden="true"></svg><input id="scrub" type="range" min="0" max="96" value="43" aria-label="Time in 15-minute steps"></div>
+<div class="row muted" style="margin:4px 0 10px"><span>Direction from · Speed / gust (kt)</span><span>Use ↑ to map a forecast</span></div>
+<div id="plot"><div id="mapped"><span>Mapped Forecast</span></div><div id="models"></div><svg id="chart" aria-hidden="true"></svg><input id="scrub" type="range" min="0" max="96" value="43" aria-label="Time in 15-minute steps"></div>
 <details><summary>Sources, scenario assumptions &amp; limitations</summary>
 <p>Geography from <a href="https://github.com/Town-of-Provincetown/macmillan">MacMillan</a> · <a href="https://town-of-provincetown.github.io/macmillan/data/buildings/manifest.json">MassGIS footprints</a> · <a href="https://town-of-provincetown.github.io/macmillan/data/roads/roads.json">streets</a> · <a href="https://town-of-provincetown.github.io/macmillan/data/flood/manifest.json">baseline connected-water grids</a>. Snapshot from December 6, 2026. The building layer excludes some landmarks and pier structures. Addresses are parcel matches, sometimes shared. The point ID identifies the selected footprint.</p>
 <p>The moving shoreline is a contour from MacMillan’s grid. We interpolate between 31.25 ft cells in the waterfront core and 62.5 ft elsewhere, adding 5.28 ft to convert NAVD88 to MLLW. Tan marks exposed ground below the example 10 ft tide. Cyan extends the same connected-water calculation by the chosen vertical amount. Overlap starts when the scenario reaches the lowest sampled level around the footprint perimeter. Samples are at most 5 ft apart. This does not resolve walls, floor heights, wave transformation, runup or overtopping. Use for visual comparison only.</p>
@@ -341,20 +352,29 @@ barbs.onpointerup=e=>{
  pick(b,p)
  if(e.offsetX<95||e.offsetY<112||e.offsetX>W-95||e.offsetY>H-98)locate(p.x,p.z,scale)
 }
+function rowOrder(){
+ const top=active()[0]
+ return [top,...order.filter(m=>m!==top)]
+}
 function modelList(){
  el('models').replaceChildren()
  const top=active()[0]
- for(const m of order){
+ for(const m of rowOrder()){
   const row=document.createElement('div'),box=document.createElement('input'),btn=document.createElement('button')
   box.type='checkbox';box.checked=enabled.has(m);box.disabled=box.checked&&enabled.size===1
   box.style.accentColor=models[m][3];box.setAttribute('aria-label','Display '+m)
-  box.onchange=()=>{if(box.checked)enabled.add(m);else enabled.delete(m);modelList();update()}
+  box.onchange=()=>{if(box.checked)enabled.add(m);else enabled.delete(m)
+   order=rowOrder();modelList();update()
+   el(m).parentNode.querySelector('input').focus({preventScroll:true})}
   const name=document.createElement('b');name.textContent=m;name.style.color=models[m][3]
   const value=document.createElement('span');value.id=m
-  btn.textContent=m===top?'Map':'↑';btn.disabled=m===top
+  btn.textContent='↑';btn.title='Map '+m
   btn.setAttribute('aria-label','Map '+m)
-  btn.onclick=()=>{enabled.add(m);order=[m,...order.filter(n=>n!==m)];modelList();update()}
-  row.append(box,name,value,btn);el('models').append(row)
+  btn.onclick=()=>{enabled.add(m);order=[m,...order.filter(n=>n!==m)];modelList();update()
+   el(m).parentNode.querySelector('input').focus({preventScroll:true})}
+  row.append(box,name,value)
+  if(m!==top)row.append(btn)
+  el('models').append(row)
  }
 }
 let overlap=[]
@@ -422,16 +442,21 @@ slider.onkeydown=e=>{
  if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();step(e.key==='ArrowRight'?1:-1)}
 }
 function draw(){
- const w=chart.clientWidth,left=w<500?62:78,width=w-left-23
+ const w=chart.clientWidth,compact=w<730,left=compact?134:254,width=w-left-25
+ el('plot').classList.toggle('compact',compact)
+ el('plot').style.setProperty('--labels',left+'px')
  slider.style.left=left+'px';slider.style.width=width+'px'
  const x=t=>left+(t-start)*width/hours
- const rows=active(),h=rows.length*30
+ const rows=rowOrder(),h=65+(rows.length-1)*42
  chart.style.height=(h+202)+'px'
- const count=width>850?24:width>640?16:width>370?10:width>260?7:5
+ const count=[24,16,12,8,6,4,3].find(n=>width/n>=37)||3
  let html=''
  rows.forEach((m,i)=>{
-  const y=i*30
-  html+='<text x="0" y="'+(y+19)+'" font-size="12" font-weight="700" fill="'+models[m][3]+'">'+m+'</text>'
+  const y=i===0?21:65+(i-1)*42+7
+  if(!enabled.has(m)){
+   html+='<rect x="'+left+'" y="'+y+'" width="'+width+'" height="27" rx="4" fill="#f1f5f7"/>'
+   return
+  }
   const step=width/count
   for(let j=0;j<count;j++){
    const mid=start+hours*(j+.5)/count,a=x(mid)
@@ -441,17 +466,17 @@ function draw(){
    html+='<g transform="translate('+a+' '+(y+14)+')" fill="'+ink+'"><text x="5" y="4" text-anchor="middle" font-size="12" font-weight="700">'+speed+'</text><path transform="translate(-10 0) rotate('+(deg+180)+')" d="M0 -7L4 3 1 2V6H-1V2L-4 3Z"/></g>'
   }
  })
- html+='<path d="M'+x(time)+' 0V'+(h+8)+'" stroke="white" stroke-width="4"/><path d="M'+x(time)+' 0V'+(h+8)+'" stroke="#142f42" stroke-width="2"/><g transform="translate(0 '+(h-38)+')">'
+ html+='<path d="M'+x(time)+' 12V'+(h+8)+'" stroke="white" stroke-width="4"/><path d="M'+x(time)+' 12V'+(h+8)+'" stroke="#142f42" stroke-width="2"/><g transform="translate(0 '+(h-38)+')">'
  const y=t=>177-sample(t).height*8.4,forecast=t=>177-sample(t).total*8.4
  const teal='#007f80',navy='#12394f',rust='#b45610'
  const label=(a,b,s,c='#536d7b',anchor='middle',weight=500)=>'<text x="'+a+'" y="'+b+'" fill="'+c+'" text-anchor="'+anchor+'" font-size="11" font-weight="'+weight+'">'+s+'</text>'
  html+='<defs><linearGradient id="sea" x2="0" y2="1"><stop stop-color="#71d1c8" stop-opacity=".55"/><stop offset="1" stop-color="#a4e6dc" stop-opacity=".14"/></linearGradient></defs>'
- html+=label(0,55,'Tide',teal,'start',700)+label(0,68,'ft MLLW',teal,'start')
+ html+=label(8,55,'Tide',teal,'start',700)+label(8,68,'ft MLLW',teal,'start')
  for(let n of [0,5,10]){
  const v=177-n*8.4
  html+='<path d="M'+left+' '+v+'h'+width+'" stroke="#d7e5e7"/>'+label(left-6,v+4,n,teal,'end')
  }
- const ticks=width>720?8:width>430?6:width>270?4:2
+ const ticks=width>720?8:width>430?6:width>270?4:width>135?2:1
  for(let i=0;i<=ticks;i++){
   const t=start+i*hours/ticks
   html+=label(x(t),222,clock(t,t%1===0))+label(x(t),235,i===0||Math.floor(t/24)>Math.floor((t-hours/ticks)/24)?day(t).slice(0,3):'')
