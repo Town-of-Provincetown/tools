@@ -1,6 +1,134 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Harbor Tools</title></head>
-<body style="font:16px/1.5 system-ui,sans-serif;max-width:560px;margin:40px auto;padding:0 16px">
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Harbor Tools</title>
+<style>
+  :root { color-scheme: light dark; }
+  body {
+    font: 16px/1.5 system-ui, -apple-system, sans-serif;
+    max-width: 560px;
+    margin: 40px auto;
+    padding: 0 16px;
+  }
+  h1 { margin-bottom: 0.5rem; }
+  h2 { font-size: 1rem; margin: 1.5rem 0 0.5rem; }
+  ul { padding-left: 1.25rem; }
+  li { margin: 0.35rem 0; }
+  .meta {
+    margin-top: 2rem;
+    font-size: 0.85rem;
+    opacity: 0.75;
+  }
+  @media (max-width: 520px) {
+    body { margin: 20px auto; }
+  }
+</style>
+</head>
+<body>
 <h1>Harbor tools</h1>
-<ul><li><a href="water-level/">Provincetown water level (Eastern Time)</a></li></ul>
-</body></html>
+<ul id="launch-links"><li><a href="water-level/">Provincetown water level (Eastern Time)</a></li></ul>
+
+<h2>Approved saved views</h2>
+<ul id="saved-views">
+  <li><a href="https://town-of-provincetown.github.io/macmillan/?map=2d" rel="noopener noreferrer">MacMillan Waterfront 2D Map</a></li>
+  <li><a href="https://town-of-provincetown.github.io/macmillan/?mode=board" rel="noopener noreferrer">MacMillan Board Presentation View</a></li>
+  <li><a href="https://embed.windy.com" rel="noopener noreferrer">Windy Weather Map Widget (Third-Party)</a></li>
+</ul>
+
+<p id="catalog-status" class="meta">Catalog pin: <code>v1.0.0</code> (<code>2026-12-14.1</code>)</p>
+
+<script type="module">
+const FALLBACK_CATALOG_PIN = Object.freeze({
+  schema_version: 1,
+  consumer: 'embeds',
+  release_version: 'v1.0.0',
+  canonical_edition: '2026-12-14.1',
+  launch_links: [
+    {
+      surface_id: 'water-level-embed',
+      label: 'Provincetown water level (Eastern Time)',
+      href: 'water-level/',
+    },
+  ],
+  saved_views: [
+    {
+      view_id: 'macmillan-waterfront-2d',
+      label: 'MacMillan Waterfront 2D Map',
+      href: 'https://town-of-provincetown.github.io/macmillan/?map=2d',
+      third_party: false,
+    },
+    {
+      view_id: 'macmillan-waterfront-board',
+      label: 'MacMillan Board Presentation View',
+      href: 'https://town-of-provincetown.github.io/macmillan/?mode=board',
+      third_party: false,
+    },
+    {
+      view_id: 'windy-embed-widget',
+      label: 'Windy Weather Map Widget (Third-Party)',
+      href: 'https://embed.windy.com',
+      third_party: true,
+    },
+  ],
+});
+
+function isValidPin(pin) {
+  return Boolean(
+    pin &&
+      pin.schema_version === 1 &&
+      pin.consumer === 'embeds' &&
+      pin.release_version === 'v1.0.0' &&
+      pin.canonical_edition === '2026-12-14.1' &&
+      Array.isArray(pin.launch_links) &&
+      pin.launch_links.length > 0 &&
+      Array.isArray(pin.saved_views) &&
+      pin.saved_views.length > 0
+  );
+}
+
+async function loadCatalogPin() {
+  try {
+    const res = await fetch('./catalog-pin.json', { cache: 'no-store' });
+    if (!res.ok) {
+      return { pin: FALLBACK_CATALOG_PIN, source: 'inline-fallback' };
+    }
+    const parsed = await res.json();
+    if (!isValidPin(parsed)) {
+      return { pin: FALLBACK_CATALOG_PIN, source: 'inline-fallback' };
+    }
+    return { pin: parsed, source: 'catalog-pin.json' };
+  } catch {
+    return { pin: FALLBACK_CATALOG_PIN, source: 'inline-fallback' };
+  }
+}
+
+function renderLinks(listEl, items, externalRel) {
+  if (!listEl) return;
+  listEl.replaceChildren(
+    ...items.map((item) => {
+      const li = document.createElement('li');
+      const a = document.createElement('a');
+      a.href = item.href;
+      a.textContent = item.label;
+      if (externalRel && /^https?:\/\//.test(item.href)) {
+        a.rel = 'noopener noreferrer';
+      }
+      li.appendChild(a);
+      return li;
+    })
+  );
+}
+
+const { pin, source } = await loadCatalogPin();
+renderLinks(document.getElementById('launch-links'), pin.launch_links, false);
+renderLinks(document.getElementById('saved-views'), pin.saved_views, true);
+const statusEl = document.getElementById('catalog-status');
+if (statusEl) {
+  statusEl.textContent = `Catalog pin: ${pin.release_version} (${pin.canonical_edition}) · ${source}`;
+}
+</script>
+</body>
+</html>
