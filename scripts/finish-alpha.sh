@@ -8,12 +8,17 @@ if [[ $stage == development ]]; then
 fi
 git fetch origin "$stage"
 test "$(git rev-parse "origin/$stage")" = "$base"
+# Keep the verified publisher's helpers when switching to a different target tree.
+helpers=$(mktemp -d)
+trap 'rm -rf "$helpers"' EXIT
+cp scripts/request.sh scripts/release-check.sh "$helpers/"
 git switch --detach "$base"
 git restore --source="$candidate" --staged --worktree -- bid-manager lex-lean bigboard
 if git diff --cached --quiet; then exit 0; fi
 git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Promote Alpha tools from $candidate to $stage"
 pending="refs/heads/alpha-pending/$GITHUB_RUN_ID/$stage"
 git push origin "HEAD:$pending"
-bash scripts/release-check.sh "$stage" "$(git rev-parse HEAD)"
-git push origin "HEAD:refs/heads/$stage"
-git push origin ":$pending"
+revision=$(git rev-parse HEAD)
+bash "$helpers/release-check.sh" "$stage" "$revision"
+bash "$helpers/request.sh" "$stage" "$candidate" "$revision" "$base"
+git push --force-with-lease="$pending:$revision" origin ":$pending"
