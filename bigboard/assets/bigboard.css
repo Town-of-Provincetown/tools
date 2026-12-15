@@ -524,38 +524,38 @@ main.outer {
   border-bottom: 1px solid var(--rule);
   background: var(--soft);
 }
-#tool-projects summary,
 .project {
   align-items: center;
   width: 100%;
   min-height: 44px;
   font-size: 13px;
 }
-#tool-projects summary {
-  cursor: pointer;
-  background: #edf4f7;
-  color: #345773;
-}
-#tool-projects summary::-webkit-details-marker {
-  display: none;
-}
-#tool-projects summary b {
-  display: inline-flex;
-  gap: 8px;
+.tools-name {
+  display: flex;
   align-items: center;
+  gap: 10px;
+  min-width: 0;
 }
-#tool-projects:not([open]) summary .ico {
-  transform: rotate(-90deg);
-}
-#tool-projects:not([open]) summary .desktop {
-  visibility: hidden;
-}
-#tool-projects summary .desktop {
-  font-size: 11px;
+#project-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+  padding: 6px 7px;
+  border-radius: 6px;
+  font-size: 12px;
   font-weight: 600;
-  padding-left: 8px;
+  color: #345773;
+  background: #edf4f7;
 }
-#tool-projects summary:hover,
+#project-toggle .ico {
+  width: 14px;
+  height: 14px;
+}
+#project-toggle[aria-expanded="true"] .ico {
+  transform: rotate(180deg);
+}
+#project-toggle:hover,
 .project:hover {
   background: #e7f1f6;
 }
@@ -572,9 +572,6 @@ main.outer {
   justify-content: space-between;
   gap: 8px;
   padding-right: 24px;
-}
-summary .project-info > span {
-  font-size: 12px;
 }
 .project-name {
   font-weight: 600;
@@ -595,8 +592,7 @@ summary .project-info > span {
 .project .mini {
   padding-left: 8px;
 }
-#tool-projects .project-info + .mini,
-#tool-projects summary .desktop:nth-child(2) {
+#tool-projects .project-info + .mini {
   margin-left: 10px;
 }
 .project .mini.na {
@@ -1066,8 +1062,14 @@ dialog::backdrop {
   display: none;
 }
 @media (max-width: 1100px) {
-  #tool-projects .project-info + .mini,
-  #tool-projects summary .desktop:nth-child(2) {
+  .tools-name {
+    gap: 4px;
+  }
+  #project-toggle {
+    font-size: 11px;
+    padding-inline: 4px;
+  }
+  #tool-projects .project-info + .mini {
     margin-left: 4px;
   }
   .project-name .work-count {
@@ -1218,7 +1220,6 @@ dialog::backdrop {
   #tool-projects .project-info + .mini {
     margin-left: 0;
   }
-  #tool-projects summary,
   .project {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     padding: 9px 14px;
@@ -1250,8 +1251,7 @@ dialog::backdrop {
   .project .arr {
     display: none;
   }
-  .project .tag,
-  summary .project-info > span {
+  .project .tag {
     font-size: 11px;
   }
   .mobile {
@@ -1320,6 +1320,7 @@ dialog::backdrop {
     border-top: 1px solid var(--rule);
     border-bottom: 0;
   }
+  .tools-name,
   .rname {
     grid-column: span 2;
     gap: 8px;
@@ -1512,6 +1513,7 @@ dialog::backdrop {
   .qty small {
     display: none;
   }
+  .tools-name,
   .rname {
     grid-column: span 2;
   }
@@ -1854,5 +1856,11 @@ dialog::backdrop {
     50% {
       box-shadow: 0 0 0 6px #0794750a;
     }
+  }
+}
+
+@media (min-width: 761px) and (max-width: 1000px), (max-width: 410px) {
+  .tools-name .mark {
+    display: none;
   }
 }
