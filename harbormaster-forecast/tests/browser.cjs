@@ -16,6 +16,7 @@ async function exercise(browser, mobile) {
   },n);
   await p.goto(url);
   await p.waitForSelector('#scrub[aria-valuetext]',{state:'attached'});
+  assert.equal(await p.getAttribute('[data-preset="street"]','aria-pressed'),'true');
   if (!mobile) await click('#play');
   assert.equal(await read('play'),'Play');
   await p.fill('#address','361 Commercial St');
@@ -27,6 +28,11 @@ async function exercise(browser, mobile) {
   await click('#guide button');
   await click('[data-hours="48"]');
   await click('[data-layer="pressure"]');
+  await click('[data-preset="new-england"]');
+  assert.equal(await p.getAttribute('[data-preset="new-england"]','aria-pressed'),'true');
+  assert.equal(await p.getAttribute('[data-preset="street"]','aria-pressed'),'false');
+  await click('#plus');
+  assert.equal(await p.getAttribute('[data-preset="new-england"]','aria-pressed'),'false');
   await click('[data-preset="new-england"]');
   await p.selectOption('#layer-options select','2');
   await scrub(0);
@@ -41,7 +47,19 @@ async function exercise(browser, mobile) {
   const before=await water();
   for(const region of ['north-atlantic','northeast','new-england','bay','harbor','town','street'])
     await click('[data-preset="'+region+'"]');
-  for(const layer of ['water','wind','combined','pressure','waves']) await click('[data-layer="'+layer+'"]');
+  for(const layer of ['water','wind','combined','pressure','waves']) {
+    await click('[data-layer="'+layer+'"]');
+    if(layer==='water') assert.match(await read('legend-bar'),/ft MLLW/);
+    if(layer==='combined') {
+      const waveToggle=p.locator('#layer-options label:has-text("Waves") input');
+      await waveToggle.click();
+      assert.match(await read('legend-bar'),/color shading uses Wind/);
+      assert.equal(await p.locator('#legend-bar .wave-scale').count(),0);
+      for(const name of ['Wind','Water','Pressure','Waves']) await p.locator(`#layer-options label:has-text("${name}") input`).click();
+      assert.match(await read('legend-bar'),/No map overlays selected/);
+      for(const name of ['Wind','Water','Pressure']) await p.locator(`#layer-options label:has-text("${name}") input`).click();
+    }
+  }
   await click('#focus');
   assert.deepEqual(await water(),before);
   assert.equal(await read('reading'),property);
@@ -62,6 +80,14 @@ async function exercise(browser, mobile) {
   assert.deepEqual(await water(),tide);
   await click('#next');
   assert.match(await read('clock'),/11:00 AM/);
+  if (mobile) {
+    for (const sel of ['#low','[data-hours="24"]']) {
+      await p.locator(sel).scrollIntoViewIfNeeded();
+      const mapBox = await p.locator('#map').boundingBox();
+      const btnBox = await p.locator(sel).boundingBox();
+      assert.ok(mapBox.y + mapBox.height <= btnBox.y + 1, `Map should not occlude ${sel} on mobile`);
+    }
+  }
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   assert.deepEqual(errors,[]);
   console.log(mobile?'mobile':'desktop',await p.evaluate(()=>[innerWidth,document.documentElement.scrollWidth]),'passed');

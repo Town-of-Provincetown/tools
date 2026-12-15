@@ -102,6 +102,13 @@ let lastProperty = selected;
 let point = { x: selected.x, z: selected.z };
 
 let activeLayer = 'wind'; // 'wind' | 'water' | 'pressure' | 'waves' | 'combined'
+let activePreset = 'street';
+function setActivePreset(id) {
+  activePreset = id;
+  document.querySelectorAll('[data-preset]').forEach((b) =>
+    b.setAttribute('aria-pressed', String(b.dataset.preset === id))
+  );
+}
 const combinedOverlays = { wind: true, water: true, pressure: true, waves: false };
 let windIsobars = false;
 const pressureOpts = { shading: true, interval: 4, track: true };
@@ -330,10 +337,17 @@ function renderLegend() {
     );
   }
   if (showWaveLayer()) {
-    bar.insertAdjacentHTML(
-      'beforeend',
-      `<b>Waves Hs (ft)</b><div class="wave-scale"><span>0</span><span>3</span><span>6</span><span>9</span><span>12</span><span>15+</span></div><span><i style="background:#06b6d4"></i>Crests &amp; arrow show travel direction (toward)</span>`
-    );
+    if (showWindLayer()) {
+      bar.insertAdjacentHTML(
+        'beforeend',
+        `<b>Waves (ft)</b><span><i style="background:#06b6d4"></i>Crests &amp; arrow show travel direction (toward · color shading uses Wind)</span>`
+      );
+    } else {
+      bar.insertAdjacentHTML(
+        'beforeend',
+        `<b>Waves Hs (ft)</b><div class="wave-scale"><span>0</span><span>3</span><span>6</span><span>9</span><span>12</span><span>15+</span></div><span><i style="background:#06b6d4"></i>Crests &amp; arrow show travel direction (toward)</span>`
+      );
+    }
   }
   if (showPressureContours()) {
     bar.insertAdjacentHTML(
@@ -342,9 +356,16 @@ function renderLegend() {
     );
   }
   if (showWaterLayer()) {
+    const localNote = scale <= 0.025 ? '<span>Local DEM shown inside harbor box</span>' : '';
     bar.insertAdjacentHTML(
       'beforeend',
-      `<b>Water (local DEM)</b><span><i style="background:#e3bd80"></i>Exposed flats</span><span><i style="background:#12e3ee"></i>Extra water scenario</span>`
+      `<b>Water (local DEM, ft MLLW)</b><span><i style="background:#e3bd80"></i>Exposed flats</span><span><i style="background:#12e3ee"></i>Extra water scenario</span>${localNote}`
+    );
+  }
+  if (!bar.children.length) {
+    bar.insertAdjacentHTML(
+      'beforeend',
+      `<span class="muted">No map overlays selected — check an overlay above.</span>`
     );
   }
 }
@@ -363,9 +384,11 @@ function move() {
   scale = next.scale;
   terrain = null;
   drawMap();
+  renderLegend();
 }
 
 function zoom(f, a = W / 2, b = H / 2) {
+  setActivePreset(null);
   const p = world(a, b);
   const nextScale = clampView(cx, cz, scale * f, W, H).scale;
   scale = nextScale;
@@ -383,6 +406,7 @@ function locate(x, z, s) {
 
 for (const btn of document.querySelectorAll('[data-preset]')) {
   btn.onclick = () => {
+    setActivePreset(btn.dataset.preset);
     const view = getPresetView(btn.dataset.preset, W, H);
     if (view) locate(view.cx, view.cz, view.scale);
   };
@@ -400,6 +424,7 @@ for (const btn of document.querySelectorAll('[data-layer]')) {
 }
 
 el('focus').onclick = () => {
+  setActivePreset(null);
   const target = selected || point;
   const s = isInLocalDemCoverage(target.x, target.z)
     ? Math.min(W / 420, H / 340)
@@ -612,15 +637,6 @@ function drawMap() {
     drawPressureOverlay(mWind);
   }
 
-  // 7. Scale bar
-  const sb = formatScaleBar(scale);
-  ctx.fillStyle = '#123044dd';
-  ctx.fillRect(W - 130, H - 42, 122, 34);
-  ctx.fillStyle = 'white';
-  ctx.font = '11px system-ui';
-  ctx.fillText(`${sb.label}   ↑ N`, W - 122, H - 26);
-  ctx.fillRect(W - 122, H - 19, Math.min(106, sb.px), 2);
-
   // Caption
   const activeModel = activeLayer === 'waves' ? mWave : mWind;
   const ptLL = worldToLatLon(point.x, point.z);
@@ -795,16 +811,29 @@ function drawBarbs() {
     }
   }
 
-  bc.fillStyle = '#102e40';
-  bc.strokeStyle = 'white';
-  bc.lineWidth = 3;
-  bc.beginPath();
-  bc.arc(0, 0, selected ? 3.5 : 5, 0, Math.PI * 2);
-  bc.fill();
-  bc.stroke();
+  if (selected) {
+    bc.fillStyle = '#ffdb58';
+    bc.strokeStyle = '#102e40';
+    bc.lineWidth = 4;
+    bc.beginPath();
+    bc.arc(0, 0, 5, 0, Math.PI * 2);
+    bc.stroke();
+    bc.strokeStyle = 'white';
+    bc.lineWidth = 2;
+    bc.stroke();
+    bc.fill();
+  } else {
+    bc.fillStyle = '#102e40';
+    bc.strokeStyle = 'white';
+    bc.lineWidth = 3;
+    bc.beginPath();
+    bc.arc(0, 0, 5, 0, Math.PI * 2);
+    bc.fill();
+    bc.stroke();
+  }
   bc.restore();
 
-  if (selected && a > -20 && a < W + 20 && b > -20 && b < H + 20) {
+  if (selected && scale > 0.03 && a > -20 && a < W + 20 && b > -20 && b < H + 20) {
     bc.font = '600 12px system-ui';
     const name = selected.addr || selected.id;
     const length = bc.measureText(name).width + 18;
@@ -815,6 +844,16 @@ function drawBarbs() {
     bc.fillStyle = 'white';
     bc.fillText(name, left + 9, top + 16);
   }
+
+  // Scale bar on top canvas so animated flow never obscures it
+  const sb = formatScaleBar(scale);
+  bc.fillStyle = '#123044dd';
+  bc.fillRect(W - 130, H - 42, 122, 34);
+  bc.fillStyle = 'white';
+  bc.font = '11px system-ui';
+  bc.textAlign = 'start';
+  bc.fillText(`${sb.label}   ↑ N`, W - 122, H - 26);
+  bc.fillRect(W - 122, H - 19, Math.min(106, sb.px), 2);
 }
 
 const seeds = Array.from({ length: 420 }, () => [Math.random(), Math.random(), Math.random()]);
@@ -966,6 +1005,7 @@ barbs.onpointermove = (e) => {
     zoom(Math.hypot(a - u, b - v) / Math.max(1, Math.hypot(x - u, y - v)), u, v);
   } else if (moved || Math.hypot(a - origin[0], b - origin[1]) > 4) {
     moved = true;
+    setActivePreset(null);
     cx -= (a - x) / scale;
     cz -= (b - y) / scale;
     move();
@@ -982,6 +1022,7 @@ barbs.onpointerup = (e) => {
     : null;
   pick(b, p);
   if (e.offsetX < 95 || e.offsetY < 112 || e.offsetX > W - 95 || e.offsetY > H - 98) {
+    setActivePreset(null);
     locate(p.x, p.z, scale);
   }
 };
