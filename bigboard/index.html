@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src https://api.github.com https://town-of-provincetown.github.io https://raw.githubusercontent.com/Town-of-Provincetown/tools/bigboard-cache/ https://bigboard-production-2be51964.up.railway.app; img-src data:; base-uri 'none'; form-action 'none'"
+    />
+    <title>Bigboard · Town of Provincetown</title>
+    <link rel="stylesheet" href="./assets/bigboard.css" />
+  </head>
+  <body>
+    <header class="hero">
+      <div class="outer">
+        <div class="brand">
+          <svg
+            viewBox="0 0 30 25"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.1"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M2 19q3 4 7 0 3 4 7 0 3 4 7 0 2 2 5 1M6 14h18l-3 3H9zM14 2v10H5zM17 4v8h7z" />
+          </svg>
+          Town of Provincetown
+        </div>
+        <h1>Bigboard</h1>
+        <div class="stamp">
+          <span id="status" role="status" data-state="busy">Connecting</span
+          ><span id="asof">GitHub release tracker</span><span class="sep">/</span
+          ><button data-about>About the data</button>
+        </div>
+        <svg class="scenery" viewBox="0 0 760 220" fill="none" aria-hidden="true">
+          <defs>
+            <radialGradient id="glow">
+              <stop stop-color="#fdc684" stop-opacity=".36" />
+              <stop offset="1" stop-color="#80c8c4" stop-opacity="0" />
+            </radialGradient>
+            <linearGradient id="sun" x2="0" y2="1">
+              <stop stop-color="#ffdfaf" />
+              <stop offset="1" stop-color="#f9aa72" />
+            </linearGradient>
+            <linearGradient id="tide">
+              <stop stop-color="#5ba2ae" stop-opacity="0" />
+              <stop offset=".45" stop-color="#53a7b1" stop-opacity=".5" />
+              <stop offset="1" stop-color="#55a1ad" stop-opacity=".05" />
+            </linearGradient>
+            <g id="home">
+              <path d="M0 0v-10l7-7 8 7V0" fill="#77acb2" />
+              <path d="M15 0v-10l-8-7h15l7 7V0" fill="#397687" />
+              <path d="M7-17h15l7 7H15z" fill="#97c4c1" />
+              <path d="M4-7v3m5-3v3m10-3v3m5-3v3" stroke="#ffe1af" stroke-width="2" />
+            </g>
+            <g id="sail">
+              <path d="M0 0 3 5h27l6-5z" fill="#092b41" />
+              <path d="M17-36v36" stroke="#b3dde1" />
+              <path d="M15-32 1-3h14z" fill="#95d1ce" />
+              <path d="M19-28q10 13 13 25H19" fill="#ffe0b1" />
+              <path d="M18-35h8l-8 3" fill="#fd9966" />
+              <path d="M1 7h30M6 10h13M16 13h10" stroke="#7cbbbf" stroke-linecap="round" />
+            </g>
+            <g id="gull">
+              <path d="M0 0q5-1 9 4Q11-2 18-3" stroke="#b6dce0" stroke-width="1.65" stroke-linecap="round" />
+            </g>
+          </defs>
+          <ellipse cx="455" cy="128" rx="315" ry="175" fill="url(#glow)" />
+          <circle cx="429" cy="113" r="52" fill="url(#sun)" />
+          <path d="M377 111h103m-100 6h99m-97 7h95m-92 7h86m-81 7h74" stroke="#de9a6c" opacity=".6" />
+          <path
+            d="M78 158c49-5 59-10 95-11 29-1 41-12 77-11s53 4 85-3q65-11 102-7 54 3 112-13c31-8 53 6 83 4 35-1 83-11 117 7v44H78"
+            fill="#38798a"
+          />
+          <path d="M171 162c78-24 110-20 143-20s91 4 126-10q87-22 153-2t151 7v25" fill="#235e74" />
+          <path d="M480 134h16m-12-2 5-13 5 13" stroke="#b7d2cd" />
+          <use href="#home" x="325" y="149" />
+          <use href="#home" x="357" y="152" />
+          <use href="#home" x="392" y="145" />
+          <g transform="translate(537 130)">
+            <path d="M-13 0v-5h4l2-79-4-4v-11h3v3h3v-3h3v3h4v-3h3v3h3v-3h3v11l-4 4 2 79h4v5" fill="#9fc1bd" />
+            <path d="M2 0v-84l3-4v-11h-3v3h-4v-3h-3v3h-3v-3h-3v11l4 4-2 79h-4v5" fill="#387485" />
+            <path d="M-11-89h22M-8-84H8m-15 11H7M-8-8H8" stroke="#c1d1c1" stroke-width="1.5" />
+            <path
+              d="M-6-90v-3h2v3m3 0v-3h2v3m-5 8v5m3-5v5m6-5v5M-4-66v5m0 12v5m0 12v5"
+              stroke="#113f57"
+              stroke-width="2"
+            />
+          </g>
+          <use href="#home" x="460" y="141" />
+          <use href="#home" x="503" y="135" />
+          <use href="#home" x="554" y="139" />
+          <path d="M581 140v-22l9-5v-12l3-20 4 20v12l11 8v20" fill="#aecec6" />
+          <path d="M593 81l4 20v12l11 8v19h-13l-2-28" fill="#4e8590" />
+          <path d="M593 76v7m-1 21v6m3-6v6" stroke="#123f55" />
+          <use href="#home" x="614" y="145" />
+          <use href="#home" x="643" y="143" />
+          <use href="#home" x="681" y="148" />
+          <path
+            d="M276 156q51-20 94-9t61-6q19-9 49-3c24 3 27-12 55-11q45 2 67 11t66 2q17-4 47 4l29 11v14H276z"
+            fill="#15455c"
+          />
+          <g fill="#4d8795" stroke="#a2c6bd" stroke-linejoin="round">
+            <path d="M445 158v-11l8-7h22l11 8v10z" />
+            <path d="m446 147 29 0 0 11m0-11 4-4M502 156v-13l9-6h39l9 6v13zM502 143h38l10-6M540 143v13" />
+          </g>
+          <path
+            d="M451 151h4m4 0h4m4 0h4m13 2h6m18-5h6m5 0h6m5 0h5m16 1h4"
+            stroke="#f9c387"
+            stroke-width="3"
+          />
+          <path d="M38 160H753v55H38" fill="url(#tide)" />
+          <path d="M389 158h289M399 161h268" stroke="#0a3248" stroke-width="3" />
+          <path
+            d="M410 161v7m18-7v7m23-7v8m22-8v7m23-7v8m22-8v8m23-8v8m22-8v8m23-8v7m22-7v7m23-7v7m22-7v7"
+            stroke="#0a3248"
+            stroke-width="3"
+          />
+          <path
+            d="M111 161h238m-176 5h78m21 0h87m268 8h97m-221 5h78m-342 4h51m61 7h40m89 2h64m-101 7h42m-301-4h40m329 8h104M85 176h108m134 23h33m-166-11h134m253 1h22"
+            stroke="#87c9cb"
+            stroke-linecap="round"
+            opacity=".65"
+          />
+          <path
+            d="M354 168h55m-27 5h81m-64 5h48m-56 5h27m8 0h31m-40 5h23m-46 6h35m4 0h10m-31 8h16"
+            stroke="#efc090"
+            opacity=".9"
+            stroke-width="2"
+            stroke-linecap="round"
+          />
+          <use href="#sail" transform="translate(219 173) scale(1.46)" />
+          <use href="#sail" transform="translate(307 159) scale(.68)" />
+          <use href="#sail" transform="translate(615 183) scale(1.34)" />
+          <use href="#gull" transform="translate(289 81) scale(.75)" />
+          <use href="#gull" transform="translate(320 66) scale(1.1)" />
+          <use href="#gull" transform="translate(352 75) scale(.6)" />
+          <use href="#gull" transform="translate(649 66) scale(.78)" />
+          <path
+            d="M114 119h81m28-18h51m-8-5h41m151-16h39m-55 6h66m69-28h47m-31-5h14"
+            stroke="#b4d8d5"
+            stroke-linecap="round"
+            opacity=".35"
+          />
+        </svg>
+      </div>
+    </header>
+    <main class="outer">
+      <section class="box" aria-labelledby="pipeline-title">
+        <div class="between boxhead">
+          <div>
+            <h2 id="pipeline-title">Repository pipelines <span class="count" id="repo-count"></span></h2>
+          </div>
+          <div class="row wrap">
+            <div class="legend" id="legend"></div>
+            <button class="btn" id="refresh" aria-label="Refresh GitHub data">
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M20 5v5h-5m-11 9v-5h5M5 9a8 8 0 0 1 15 1M19 15a8 8 0 0 1-15-1" />
+              </svg>
+              Refresh
+            </button>
+          </div>
+        </div>
+        <div class="notice" id="notice" role="status" hidden></div>
+        <details id="activity">
+          <summary>
+            <span id="stream-state">Activity</span>
+            <span id="latest" aria-live="polite">Connecting to the activity feed…</span>
+            <span class="feed-link">History</span>
+          </summary>
+          <div id="stream-note" class="small"></div>
+          <div id="history"></div>
+        </details>
+        <div id="loading" class="emptylist">
+          <h3>Reading public GitHub activity</h3>
+          <p id="progress">Loading issues and pull requests…</p>
+        </div>
+        <div id="content" hidden>
+          <div class="gridline gridhead" aria-hidden="true">
+            <span>Repository</span><span>Open issues</span><span>Open PRs</span><span>Checks</span
+            ><span>Development</span><span>Staging</span><span>Production</span><span></span>
+          </div>
+          <div id="pipelines"></div>
+          <div class="foot between wrap" id="totals"></div>
+        </div>
+      </section>
+      <section class="box" hidden id="index" aria-labelledby="trace-title">
+        <div class="between boxhead">
+          <div>
+            <h2 id="trace-title">Trace a change</h2>
+            <p id="scope"></p>
+          </div>
+          <button class="textbtn" data-reset hidden id="clear">Clear filters</button>
+        </div>
+        <div class="filters">
+          <label class="field" id="searchbox"
+            ><input
+              type="search"
+              id="q"
+              aria-label="Find an issue, PR or commit"
+              autocomplete="off"
+              placeholder="Search by title, #number, branch or SHA"
+          /></label>
+          <label class="field select"
+            ><select id="choose" aria-label="Repository">
+              <option value="">All repositories</option>
+            </select></label
+          >
+          <label class="field select"
+            ><select id="kind" aria-label="Filter changes">
+              <option value="">All changes</option>
+              <option value="issues">All issues</option>
+              <option value="open">Open issues</option>
+              <option value="prs">All pull requests</option>
+              <option value="review">Open pull requests</option>
+              <option value="missing">Issues without PRs</option>
+              <option value="none">PRs without issues</option>
+              <option value="failed">Failed deployments</option>
+              <option value="prod">In production history</option>
+              <option value="waiting">Merged, prod unclear</option>
+              <option value="commits">All commits</option>
+            </select></label
+          >
+        </div>
+        <div class="tracegrid tablehead" aria-hidden="true">
+          <span>Issue or change</span><span>Pull request</span><span>Dev</span><span>Staging</span
+          ><span>Prod</span><span></span>
+        </div>
+        <div id="matches"></div>
+        <div class="between paging">
+          <span id="range" aria-live="polite"></span>
+          <div class="row">
+            <button id="prev" class="btn">Previous</button><button id="next" class="btn">Next</button>
+          </div>
+        </div>
+      </section>
+      <footer class="between footer wrap">
+        <span>GitHub · Times in Eastern Time</span>
+        <div class="row">
+          <button data-about class="textbtn">How to read this</button><span>·</span
+          ><a href="https://github.com/Town-of-Provincetown" target="_blank" rel="noopener noreferrer"
+            >Town-of-Provincetown ↗</a
+          >
+        </div>
+      </footer>
+    </main>
+    <dialog id="drawer" aria-labelledby="dtitle">
+      <div class="between dhead">
+        <span class="kicker" id="dlabel"></span
+        ><button id="close" aria-label="Close details" autofocus></button>
+      </div>
+      <div id="inside"></div>
+    </dialog>
+
+    <noscript>Enable JavaScript to read public GitHub activity.</noscript>
+    <script src="./assets/github.js"></script>
+    <script src="./assets/board.js"></script>
+  </body>
+</html>
