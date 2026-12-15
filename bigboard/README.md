@@ -19,12 +19,12 @@ Select **6 projects** beside **tools** to expand the project list. Choose a row 
 | Bid Manager and Lex Lean · Alpha | Shared build and promotion jobs | Each project’s own `revision.txt` against its directory ID |
 | Harbormaster Forecast · Beta | Shared tests and development preview with Water Level, then Forecast promotion PRs | Forecast and Wind and Tide redirect entry pages |
 | Water Level · GA | Shared tests and development preview, then separate PRs and production approval | Water Level entry page |
-| Bigboard | Published with the portal on branches that include it | Entry page, scripts and stylesheet |
+| Bigboard · Alpha | Shared build and promotion jobs with Bid Manager and Lex Lean | Directory ID in `revision.txt`, entry page, scripts and stylesheet |
 | Harbor Tools portal | Published from each branch | Entry page and catalog pin |
 
 **Healthy** means all applicable results passed. A failure takes priority over running, differing, skipped or unverified results, in that order. **Differs** can mean publication is still catching up. An HTTP 404 for an expected file is a failure. An unavailable comparison is unverified. **N/A** excludes an inapplicable check or environment from the comparison.
 
-The scheduled sync compares public Pages files with the exact Git trees for the three branch tips. No extra browser requests are required. Until the first snapshot with comparisons arrives, the four managed tools use their workflow records alone. A newer branch or release invalidates the corresponding file comparison until the next sync. Open work, service uptime and the freshness of external feeds do not determine release health.
+The scheduled sync compares public Pages files with the exact Git trees for the three branch tips. No extra browser requests are required. Until the first snapshot with comparisons arrives, the five managed tools use their workflow records alone. A newer branch or release invalidates the corresponding file comparison until the next sync. Open work, service uptime and the freshness of external feeds do not determine release health.
 
 ## How Bigboard identifies a release
 
@@ -61,6 +61,6 @@ The receiver verifies the HMAC of the exact request bytes, filters out private r
 
 ## Maintenance
 
-The existing Pages publisher includes `bigboard/index.html` and `bigboard/assets/` from the corresponding branch for each environment. It excludes the receiver, sync command, tests and this README.
+Push dashboard changes to `development`. The Tools Alpha workflow checks Bigboard and publishes the same entry page, assets and revision marker to development, staging and production in order. It verifies each site before advancing. Pages excludes the receiver, sync command, tests and this README. The Railway receiver has its own deployment.
 
 Run `node --test bigboard/tests/*.test.cjs` from the repository root with Node 22 or newer to check evidence mapping, public API pagination, refresh and failure recovery using local fixtures.
