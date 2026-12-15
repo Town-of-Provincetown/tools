@@ -63,4 +63,6 @@ The receiver verifies the HMAC of the exact request bytes, filters out private r
 
 Push dashboard changes to `development`. The Tools Alpha workflow checks Bigboard and publishes the same entry page, assets and revision marker to development, staging and production in order. It verifies each site before advancing. Pages excludes the receiver, sync command, tests and this README. The Railway receiver has its own deployment.
 
+To trace a protected branch update, open **Promote Alpha** and follow the controller link in the verification step. The Tools release app checks the pending commit against the approved Alpha directories and the matching staging or production check.
+
 Run `node --test bigboard/tests/*.test.cjs` from the repository root with Node 22 or newer to check evidence mapping, public API pagination, refresh and failure recovery using local fixtures.

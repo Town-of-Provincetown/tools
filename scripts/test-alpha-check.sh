@@ -23,6 +23,20 @@ git -c user.name=test -c user.email=test@example.invalid commit -qam changed
 candidate=$(git rev-parse HEAD)
 if git push origin HEAD:production 2>/dev/null; then exit 1; fi
 gh() {
+  case "$*" in
+    */dispatches*)
+      local revision
+      revision=$(git rev-parse HEAD)
+      [[ "$*" == *"ref=town-promotion"* && "$*" == *"inputs[target]=production"* &&
+         "$*" == *"inputs[candidate]=$candidate"* && "$*" == *"inputs[base]=$base"* &&
+         "$*" == *"inputs[revision]=$revision"* ]] || return 1
+      test "$(git rev-parse origin/alpha-pending/123/production)" = "$revision" || return 1
+      git push -q origin HEAD:production || return 1
+      echo "$revision" > "$proof.dispatched"
+      echo 555
+      return ;;
+    */actions/runs/555*) echo success; return ;;
+  esac
   [[ "$*" == *"name=Tools verified production "* && "$*" == *"head_sha=$(git rev-parse HEAD) "* && "$*" == *"conclusion=success"* ]] || return 1
   git rev-parse HEAD > "$proof"
 }
@@ -38,13 +52,15 @@ curl() {
   esac
 }
 sleep() { :; }
-export candidate
+export candidate base
 export -f gh curl sleep
 if board_ref="$base" bash scripts/finish-alpha.sh production "$candidate" "$base"; then exit 1; fi
 test ! -e "$proof"
 test "$(git rev-parse origin/production)" = "$base"
 bash scripts/finish-alpha.sh production "$candidate" "$base"
 test "$(git rev-parse origin/production)" = "$(cat "$proof")"
+test "$(cat "$proof")" = "$(cat "$proof.dispatched")"
+test -z "$(git ls-remote origin refs/heads/alpha-pending/123/production)"
 git diff --exit-code "$candidate" origin/production -- bid-manager lex-lean bigboard
 git diff --exit-code "$base" origin/production -- water-level
 echo 'Unchecked push and stale Bigboard refused. Only the verified Alpha change advanced.'
