@@ -19,6 +19,7 @@ jobs:
           grep -Fq 'https://github.com/Town-of-Provincetown/.github/blob/production/CI-CD-standard.md' AGENTS.md
           for file in scripts/*.sh; do bash -n "$file"; done
           bash scripts/test-alpha-check.sh
+          bash scripts/request_test.sh
           bash scripts/test-pages-artifact.sh
           bash scripts/test-pages-recovery.sh
           bash scripts/test-tool-release.sh
