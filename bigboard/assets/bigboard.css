@@ -1551,3 +1551,134 @@ dialog::backdrop {
     justify-content: center;
   }
 }
+
+#activity {
+  border-top: 1px solid var(--rule);
+  background: #f4f9fb;
+}
+#activity summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 24px;
+  cursor: pointer;
+  font-size: 13px;
+}
+#activity summary::-webkit-details-marker {
+  display: none;
+}
+#activity summary:hover {
+  background: #edf6f8;
+}
+#stream-state {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 650;
+  color: #345773;
+}
+#stream-state::before {
+  content: '';
+  display: block;
+  width: 7px;
+  height: 7px;
+  background: #648197;
+  border-radius: 100%;
+  box-shadow: 0 0 0 3px #64819722;
+}
+#activity.streaming #stream-state {
+  color: var(--teal);
+}
+#activity.streaming #stream-state::before {
+  background: #079475;
+  box-shadow: 0 0 0 3px #07947521;
+}
+#latest {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #36556a;
+}
+.feed-link {
+  font-weight: 600;
+  color: var(--blue);
+  font-size: 12px;
+}
+.feed-link::after {
+  display: inline-block;
+  content: '';
+  height: 6px;
+  width: 6px;
+  transform: translateY(-2px) rotate(45deg);
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  margin-left: 11px;
+  margin-right: 2px;
+}
+#activity[open] .feed-link::after {
+  transform: translateY(1px) rotate(225deg);
+}
+#stream-note {
+  padding: 1px 24px 12px;
+}
+#history {
+  max-height: 324px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  background: white;
+  overscroll-behavior: contain;
+}
+#history .entry {
+  display: grid;
+  align-items: baseline;
+  grid-template-columns: 104px 130px minmax(0, 1fr);
+  border-top: 1px solid var(--rule);
+  padding: 10px 24px;
+  font-size: 13px;
+}
+#history .mono {
+  font-size: 11px;
+  color: var(--muted);
+}
+#history .textbtn {
+  text-align: left;
+  font-size: 13px;
+  font-weight: 500;
+}
+#history .ico {
+  width: 13px;
+  height: 13px;
+}
+@media (max-width: 760px) {
+  #activity summary {
+    padding: 10px 15px;
+    font-size: 12px;
+    gap: 7px;
+    grid-template-columns: 1fr auto;
+  }
+  #latest {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  #history .entry {
+    padding: 9px 15px;
+    grid-template-columns: 96px minmax(0, 1fr);
+  }
+  #history .entry > span:last-child {
+    grid-column: 1/-1;
+  }
+  #stream-note {
+    padding: 2px 15px 12px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #activity.streaming #stream-state::before {
+    animation: pulse 2.4s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    50% {
+      box-shadow: 0 0 0 6px #0794750a;
+    }
+  }
+}

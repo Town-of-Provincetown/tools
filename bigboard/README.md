@@ -1,6 +1,6 @@
 # Bigboard
 
-[Open the live dashboard](https://town-of-provincetown.github.io/tools/bigboard/) to follow public Town of Provincetown work from an issue or PR to development, staging and production. The page runs entirely in your browser. It needs no sign-in, token, installed dependencies or local script.
+[Open the live dashboard](https://town-of-provincetown.github.io/tools/bigboard/) to follow public Town of Provincetown work from an issue or PR to development, staging and production. It needs no sign-in, token, installed dependencies or local script.
 
 ## Follow a change
 
@@ -8,6 +8,7 @@
 - Search for a GitHub URL, `pierkeeper#222`, `#817`, a title, a branch or a commit prefix. The initial list groups linked changes under their issue. The most recent link supplies the row's stage results.
 - Open an issue and choose a PR or commit to inspect its own timeline. Copy the page address to share that view. Use the filters to find failed deployments, missing links or merges without production evidence.
 - A merged PR follows its merge commit. Other PRs follow their current head. Issue links come from PR titles, closing keywords and explicit references such as `Refs #123` in PRs and commits. Other mentions are listed separately. GitHub sidebar links without a text reference can be absent.
+- Expand **Activity** for recent events and their timestamps. **Live activity** means this tab has a connection to the Railway receiver and that instance has received a signed GitHub delivery. When deliveries are unavailable the list shows recent workflow runs. The checked time above the board shows the latest complete data read.
 
 ## How Bigboard identifies a release
 
@@ -24,14 +25,26 @@
 
 Bigboard discovers public repositories in the organization. Newly discovered repositories show their branch history until their workflows are mapped in `assets/github.js`. The board considers the 40 most recent Actions runs per repository, selected jobs, additional catalog preview runs and recent deployment records. It fills in older commit history as the request allowance permits. Environment results can refer to different commits. They describe deployment attempts and history. Service uptime requires a separate check.
 
-## Automatic refresh
+## Automatic refresh and recovery
 
-While the page is visible, Bigboard checks GitHub Search every two minutes for issue and PR changes. It checks the repository inventory and pushes every six minutes, revisits active releases each cycle and rotates through quieter repositories as requests permit. It reconciles the full work list daily. **Refresh** checks all repositories immediately. A hidden tab resumes when visible.
+The [Sync Bigboard workflow](https://github.com/Town-of-Provincetown/tools/actions/workflows/bigboard-sync.yml) runs on the production branch every ten minutes, even when no browser is open. GitHub can delay scheduled starts. The job reconciles public issues, PRs and release records, including the tool workflows that might otherwise be crowded out by sync runs. It uses the job token, omits raw issue bodies and PR descriptions, and never writes credentials to the snapshot.
 
-The page reads public GitHub REST endpoints and MacMillan's published revision files. It stores the last successful results in local browser storage when available. Public GitHub limits are shared by network address and search indexing can lag. The page shows delays, retains cached evidence and retries automatically. Search can continue when other GitHub requests are limited.
+Each successful change updates `snapshot.json` on the separate [bigboard-cache branch](https://github.com/Town-of-Provincetown/tools/tree/bigboard-cache). If nothing changes the workflow reconfirms the snapshot hourly. A failed read leaves the previous file intact. Check the workflow run log for errors and use **Run workflow** on production to retry. Cache publication never triggers a Pages deployment.
+
+The browser reads the shared snapshot and applies new signed events in memory. While visible it also checks GitHub Search every two minutes, checks the repository inventory and pushes every six minutes and revisits active releases. Bursts of events trigger a grouped check of the affected repositories. **Refresh** checks all repositories immediately. Hidden tabs reconnect when visible.
+
+Public API limits are shared by network address. The browser saves successful reads locally, indicates delays and retries. If the snapshot is unavailable the browser reads the public GitHub API directly. The last shared cache time appears in **Activity**. GitHub search indexing and the raw file CDN can lag.
+
+## Webhook receiver
+
+The `bigboard` Railway service runs `bigboard/receiver/Dockerfile` with one always-on replica. Deploy that directory as the service root. Keep `BIGBOARD_WEBHOOK_SECRET` in Railway variables and the organization hook only. A changed secret needs to match on both sides. The service does not need a GitHub access token.
+
+Configure an organization webhook with the service HTTPS URL and path `/github`, JSON content, SSL verification enabled, and **Issues**, **Pull requests**, **Pull request reviews**, **Pushes**, **Workflow runs**, **Workflow jobs** and **Deployment statuses**. GitHub's signed ping should return HTTP 202. The `/health` endpoint shows the time of the most recent accepted delivery on this instance. If it is empty after a restart, redeliver the ping or wait for a supported event.
+
+The receiver verifies the HMAC of the exact request bytes, filters out private repositories and unrelated organizations, drops duplicate deliveries, and streams only selected public fields through `/events`. It retains up to 40 summaries in memory for reconnects. The scheduled reconciliation covers restarts and missed deliveries. If the Railway domain changes, update the organization hook, `streamUrl` in `assets/board.js` and the connection policy in `index.html`.
 
 ## Maintenance
 
-The existing Pages publisher includes `bigboard/index.html` and `bigboard/assets/` from the corresponding branch for each environment. It excludes tests and this README. Updating live data does not trigger a Pages build or any repository writes.
+The existing Pages publisher includes `bigboard/index.html` and `bigboard/assets/` from the corresponding branch for each environment. It excludes the receiver, sync command, tests and this README.
 
 Run `node --test bigboard/tests/*.test.cjs` from the repository root with Node 22 or newer to check evidence mapping, public API pagination, refresh and failure recovery using local fixtures.

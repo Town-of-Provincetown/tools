@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="light" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src https://api.github.com https://town-of-provincetown.github.io; img-src data:; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src https://api.github.com https://town-of-provincetown.github.io https://raw.githubusercontent.com/Town-of-Provincetown/tools/bigboard-cache/ https://bigboard-production-2be51964.up.railway.app; img-src data:; base-uri 'none'; form-action 'none'"
     />
     <title>Bigboard · Town of Provincetown</title>
     <link rel="stylesheet" href="./assets/bigboard.css" />
@@ -164,6 +164,15 @@
           </div>
         </div>
         <div class="notice" id="notice" role="status" hidden></div>
+        <details id="activity">
+          <summary>
+            <span id="stream-state">Activity</span>
+            <span id="latest" aria-live="polite">Connecting to the activity feed…</span>
+            <span class="feed-link">History</span>
+          </summary>
+          <div id="stream-note" class="small"></div>
+          <div id="history"></div>
+        </details>
         <div id="loading" class="emptylist">
           <h3>Reading public GitHub activity</h3>
           <p id="progress">Loading issues and pull requests…</p>

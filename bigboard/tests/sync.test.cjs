@@ -71,3 +71,39 @@ test('job credentials stay within the Town API and public fallbacks omit auth', 
   assert.deepEqual(calls, [undefined, 'Bearer fake', undefined])
   await assert.rejects(fetch('https://other.invalid/repos/' + org + '/sample', {}), /Unexpected/)
 })
+
+test('signed events update issue and PR traces and exact Railway proof without mutating the snapshot', () => {
+  const started = '2026-11-20T00:00:00Z'
+  const at = '2026-11-20T00:00:03Z'
+  const sha = 'd'.repeat(40)
+  const c = {
+    started,
+    at: started,
+    repos: {
+      pierkeeper: {
+        checked: started,
+        issues: {},
+        pulls: {},
+        graph: {},
+        pipeline: B.gateModel('pierkeeper', [null, null, null]),
+      },
+    },
+  }
+  const events = [
+    { type: 'issues', number: 1, title: 'Show feature', state: 'open' },
+    { type: 'pull_request', number: 2, branch: 'development', title: 'Fixes #1', state: 'merged', sha },
+    { type: 'push', branch: 'development', sha, title: 'New feature' },
+    { type: 'deployment_status', title: 'pierkeeper / dev', action: 'success', sha, deployment: 5 },
+    { type: 'workflow_job', title: 'Test', action: 'in_progress', sha, job: 1, run: 2 },
+  ]
+    .map((x) => ({ repo: 'pierkeeper', at, ...x }))
+    .reverse()
+  const live = B.model(B.overlay(c, events))
+  assert.equal(live.pulls['pierkeeper#2'].flags, 'D--')
+  assert.equal(live.pulls['pierkeeper#2'].issues['pierkeeper#1'], 'Closing keyword')
+  assert.equal(live.repos.pierkeeper.checks[sha].Test.state, 'running')
+  assert.deepEqual(c.repos.pierkeeper.issues, {})
+  assert.equal(c.repos.pierkeeper.pipeline.gates[0].head, null)
+  const later = { ...c, started: at, repos: { pierkeeper: { ...c.repos.pierkeeper, checked: at } } }
+  assert.deepEqual(B.overlay(later, events), later)
+})

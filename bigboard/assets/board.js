@@ -664,7 +664,7 @@ function problemView() {
 }
 function help() {
   let h = `<h2 id="dtitle">Reading the tracker</h2>
- <p>Bigboard reads public GitHub data while this tab is visible. It checks for issue and PR changes every two minutes and new pushes every six minutes. Active releases get priority. Quiet repositories rotate through less frequent checks. Select a repository for its last check time.</p>
+ <p>Open Activity to follow public issues, pull requests, pushes, workflow jobs and deployments. A live connection shows signed GitHub deliveries as they arrive. The checked time marks the last data read. Select a repository for its release check time.</p>
  <h3>Repository pipelines</h3><p>Issue and PR counts show open work. The named check is one release gate. Click a repository to inspect its triggers, specific runs, and branch tips. Stage results can refer to different commits.</p>
  <p>For tools, each column covers three publishing groups. Open the pipeline to see individual runs. For Lex, skipped stages belong to the latest development attempt. They do not describe the uptime of an older release.</p>
  <h3>Tracing a change</h3><p>Search for a number such as <code>#222</code>, a full identifier such as <code>pierkeeper#817</code>, or a GitHub URL. All changes groups related work under its issue. Select an issue to switch between its PRs and commits. The list shows its most recent linked change.</p>
@@ -674,7 +674,8 @@ function help() {
   h += `<h3>Sources and limits</h3>
  <p>Commit ancestry comes from the history of development, staging and production. Bigboard checks the latest 40 Actions runs per repository, selected jobs, catalog preview runs, Railway deployment records and MacMillan’s published revisions. Older commits load gradually when GitHub permits more requests. An issue can stay open after a release. A published revision is not a current uptime check.</p>
  <p>Bigboard tracks release workflows. Scheduled data jobs, backups, editorial runs and manual test suites are available through the workflow links. GitHub search can lag behind a change.</p>
- <h3>Automatic updates</h3><p>Bigboard saves the last successful read in this browser. A failed request preserves that data and shows the next retry. The public API shares a request allowance across your network. No sign-in or GitHub token is needed.</p>
+ <h3>Automatic updates</h3><p>GitHub Actions reconciles all public repositories on a ten-minute schedule. It saves changes immediately and reconfirms unchanged data hourly. Runs can start late. ${ext(GH + 'tools/actions/workflows/bigboard-sync.yml', 'Check sync runs')}</p>
+ <p>While visible, the page also checks issues and PRs every two minutes and pushes every six minutes. It keeps the last good data locally if GitHub is unavailable. Public API limits are shared across your network.</p>
  <div class="links">${ext(GH.slice(0, -1), 'Town of Provincetown on GitHub')}</div>`
   show('About the data', h, 'about')
 }
@@ -728,6 +729,135 @@ let cache = null,
   due = 0,
   failures = 0
 const api = Bigboard.client()
+const snapshotUrl =
+  'https://raw.githubusercontent.com/Town-of-Provincetown/tools/bigboard-cache/snapshot.json'
+const streamUrl = 'https://bigboard-production-2be51964.up.railway.app/events'
+let stream,
+  connected = false,
+  lastDelivery = null,
+  lastSnapshotRead = 0,
+  repaintTimer
+const deliveries = []
+const pending = new Map()
+
+function activityItem(e) {
+  const kind =
+    {
+      issues: 'Issue',
+      pull_request: 'PR',
+      pull_request_review: 'Review',
+      push: 'Push',
+      workflow_job: 'Job',
+      workflow_run: 'Workflow',
+      deployment_status: 'Deploy',
+    }[e.type] || 'Run'
+  const subject = e.number ? '#' + e.number : e.branch || sha(e.sha)
+  const text = [kind + ' ' + subject, e.title, (e.action || '').replaceAll('_', ' ')]
+    .filter(Boolean)
+    .join(' · ')
+  const path = e.number
+    ? (e.type === 'issues' ? '/issues/' : '/pull/') + e.number
+    : e.run
+      ? '/actions/runs/' + e.run + (e.job ? '/job/' + e.job : '')
+      : e.deployment
+        ? '/deployments'
+        : e.sha
+          ? '/commit/' + e.sha
+          : '/actions'
+  const key = e.repo + '#' + (e.number || e.sha)
+  const at = fmt(e.at, { hour: 'numeric', minute: '2-digit', second: '2-digit' })
+  const link = byKey[key] ? action(key, text) : ext(e.link || git(e.repo, path), text)
+  return {
+    title: e.repo + ' · ' + text,
+    html: `<div class="entry"><span class="mono">${at}</span><b>${esc(e.repo)}</b><span>${link}</span></div>`,
+  }
+}
+function drawActivity() {
+  const live = connected && lastDelivery
+  $('stream-state').textContent = live ? 'Live activity' : 'Activity'
+  $('activity').classList.toggle('streaming', !!live)
+  const runs = []
+  for (const [repo, pipeline] of Object.entries(D.repos)) {
+    for (const checks of Object.values(pipeline.checks)) {
+      for (const [title, info] of Object.entries(checks)) {
+        if (info.at && info.link)
+          runs.push({ repo, title, ...info, action: info.state === 'ok' ? 'passed' : info.state })
+      }
+    }
+  }
+  const history = deliveries.length ? deliveries : runs.sort((a, b) => b.at.localeCompare(a.at))
+  const items = history.slice(0, 30).map(activityItem)
+  const newest = items[0]?.title || 'Waiting for activity'
+  if ($('latest').textContent !== newest) $('latest').textContent = newest
+  $('history').innerHTML = items.map((x) => x.html).join('')
+  const status = !connected
+    ? 'Reconnecting to the stream'
+    : !lastDelivery
+      ? 'Waiting for a signed GitHub delivery'
+      : 'Last webhook · ' + stamp(lastDelivery)
+  $('stream-note').textContent =
+    status +
+    '  ·  ' +
+    (deliveries.length ? 'Recent events' : 'Recent workflow runs') +
+    '  ·  Eastern time' +
+    (cache?.sharedAt ? '  ·  Shared cache · ' + stamp(cache.sharedAt) : '')
+}
+function receive(events) {
+  const added = events.filter((e) => e.id && !deliveries.some((d) => d.id === e.id))
+  if (!added.length) return drawActivity()
+  deliveries.unshift(...added)
+  deliveries.length = Math.min(deliveries.length, 40)
+  lastDelivery = deliveries[0].at
+  for (const e of added) {
+    if (!cache || e.at > cache.started)
+      pending.set(e.repo, e.type === 'pull_request' || pending.get(e.repo) === true)
+  }
+  drawActivity()
+  if (cache && !document.hidden) {
+    clearTimeout(repaintTimer)
+    repaintTimer = setTimeout(() => paint(cache), 160)
+    // Render each event right away. Group bursts of jobs into one evidence read.
+    if (pending.size && !busy && !failures && !cache.limitedUntil)
+      schedule(Math.min(due || Infinity, Math.max(Date.now() + 4000, Date.parse(cache.at) + 30000)))
+  }
+}
+function connect() {
+  if (stream || document.hidden || !window.EventSource) return
+  stream = new EventSource(streamUrl)
+  stream.addEventListener('ready', (e) => {
+    const data = JSON.parse(e.data)
+    connected = true
+    lastDelivery = data.lastDelivery || lastDelivery
+    receive(data.events)
+  })
+  stream.addEventListener('change', (e) => receive([JSON.parse(e.data)]))
+  stream.onerror = () => {
+    connected = false
+    drawActivity()
+  }
+}
+
+async function sharedSnapshot() {
+  try {
+    // Revalidate through GitHub's CDN. A stale or missing copy can never
+    // replace a newer browser read or prevent a direct API check.
+    const res = await fetch(snapshotUrl, {
+      cache: 'no-cache',
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      signal: AbortSignal.timeout(6500),
+    })
+    if (!res.ok) return
+    const snapshot = await res.json()
+    if (
+      Bigboard.isSnapshot(snapshot) &&
+      (!cache ||
+        snapshot.at > cache.at ||
+        (snapshot.at > (cache.sharedAt || cache.fullAt || '') && api.remaining() > 10))
+    )
+      return snapshot
+  } catch {}
+}
 function readCache() {
   try {
     const value = JSON.parse(localStorage.getItem(cacheKey))
@@ -760,7 +890,7 @@ function paint(value, partial = false) {
   const offset = $('drawer').scrollTop
   const expanded = [...$('inside').querySelectorAll('details')].map((x) => x.open)
   const focus = document.activeElement
-  D = Bigboard.model(value)
+  D = Bigboard.model(Bigboard.overlay(value, deliveries))
   rebuild()
   overview()
   search()
@@ -790,6 +920,7 @@ function paint(value, partial = false) {
     next?.focus({ preventScroll: true })
   }
   if (!partial) cache = value
+  drawActivity()
 }
 function schedule(when) {
   clearTimeout(timer)
@@ -807,7 +938,29 @@ async function refresh(force = false) {
       paint(other)
       if (!force && Date.now() - Date.parse(other.at) < pollEvery) return
     }
-    const fresh = await Bigboard.sync(api, cache, {
+    let baseline = cache
+    if (!cache || failures || cache.limitedUntil || Date.now() - lastSnapshotRead >= 5 * Bigboard.minute) {
+      lastSnapshotRead = Date.now()
+      const shared = await sharedSnapshot()
+      if (shared) baseline = shared
+      if (shared && (!cache || shared.at > cache.at)) {
+        paint(shared)
+        try {
+          localStorage.setItem(cacheKey, JSON.stringify(shared))
+        } catch {}
+        if (!force && !pending.size && Date.now() - Date.parse(shared.at) < pollEvery) return
+      }
+    }
+    const targets = new Map(pending)
+    if (baseline && targets.size) {
+      baseline = structuredClone(baseline)
+      for (const [name, pulls] of targets) {
+        if (!Object.hasOwn(baseline.repos, name)) continue
+        baseline.repos[name].dirty = true
+        if (pulls) baseline.repos[name].refreshPulls = true
+      }
+    }
+    const fresh = await Bigboard.sync(api, baseline, {
       force,
       preview: (value) => paint(value, true),
       progress: (text) => {
@@ -815,6 +968,7 @@ async function refresh(force = false) {
       },
     })
     paint(fresh)
+    for (const [name, pulls] of targets) if (pending.get(name) === pulls) pending.delete(name)
     try {
       localStorage.setItem(cacheKey, JSON.stringify(fresh))
     } catch {}
@@ -848,7 +1002,7 @@ async function refresh(force = false) {
       why + ' ' + fallback + ' Retrying at ' + clock(retry) + ' ET.',
     )
     if (!cache) $('progress').textContent = 'Waiting for GitHub. This page will retry automatically.'
-    schedule(retry)
+    schedule(Math.min(retry, Date.now() + pollEvery))
   } finally {
     busy = false
     $('refresh').disabled = false
@@ -856,8 +1010,15 @@ async function refresh(force = false) {
 }
 $('refresh').onclick = () => refresh(true)
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) clearTimeout(timer)
-  else if (!busy) schedule(due)
+  if (document.hidden) {
+    clearTimeout(timer)
+    stream?.close()
+    stream = null
+    connected = false
+  } else {
+    connect()
+    if (!busy) schedule(due)
+  }
 })
 window.addEventListener('online', () => refresh())
 window.addEventListener('offline', () => {
@@ -879,4 +1040,5 @@ if (saved) {
     cache = null
   }
 }
+connect()
 schedule(cache ? Date.parse(cache.at) + pollEvery : 0)
