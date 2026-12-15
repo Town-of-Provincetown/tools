@@ -15,3 +15,7 @@ With Lean 4.19.0 installed, run `lean Pilot.lean` from this folder. Only Std is 
 * [MGL c. 40 §21D](https://malegislature.gov/Laws/GeneralLaws/PartI/TitleVII/Chapter40/Section21D) and §2-3 inform a separate checklist for an assumed violation. The model deliberately requires an established violation for this exercise. It does not specify when notice may issue or model discretion, hearings or payment.
 
 The sources folder contains the retrieved PDFs and first paragraphs of both statutes. Check current official texts before reliance. The source hashes identify the copies used. The proofs concern these definitions only. Before expanding, have local and state reviewers resolve the competing readings and verify effective dates, then preserve both readings as regression tests.
+
+## Pinned Catalog Edition
+
+Pinned to `Town-of-Provincetown/data-catalog` release `v1.0.0` (canonical edition `2026-12-14.1`) in [catalog-pin.json](./catalog-pin.json), indexing `law.source-editions` and `demo.shellfish-cases` alongside all 9 archived `SHA256SUMS` digests.

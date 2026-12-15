@@ -65,11 +65,18 @@ html{scrollbar-color:var(--mute) var(--grid)}
   <div class="foot" id="foot">Loading NOAA data…</div>
 </div>
 <div class="more" id="more" aria-hidden="true"><span>Scroll for more ▾</span></div>
-<script>
-{
-const API='https://api.water.noaa.gov/nwps/v1/gauges/pvhm3';
-const ms=t=>Date.parse(t);
-const TZ='America/New_York';
+<script type="module">
+import {
+  DAY_MS,
+  buildCoopsPredictionsUrl,
+  getLayoutConfig,
+  loadCatalogPin,
+  parseCoopsPredictions,
+  parseNwpsStageflow,
+} from './catalog.mjs';
+
+const { pin } = await loadCatalogPin();
+const TZ = pin.time.display_timezone;
 const fmt=o=>new Intl.DateTimeFormat('en-US',Object.assign({timeZone:TZ},o));
 const fFull=fmt({weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
 const fHour=fmt({hour:'numeric',hourCycle:'h23'});
@@ -81,7 +88,7 @@ const fH12=fmt({hour:'numeric'});
 const fLbl=fmt({hour:'numeric',minute:'2-digit',hour12:true});
 const CAT={action:['Action','#f2c200'],minor:['Minor','#ff9900'],moderate:['Moderate','#e8231d'],major:['Major','#c0249b']};
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const DAY=864e5,MINSPAN=6*3600e3;
+const DAY=DAY_MS,MINSPAN=6*3600e3;
 const s=document.getElementById('s'),fig=document.getElementById('fig'),tip=document.getElementById('tip'),nav=document.getElementById('nav'),nv=document.getElementById('nv');
 let M=null,win=null,active=null,raf=0;
 const ZOOMS=[['1d',1],['2d',2],['7d',7],['14d',14],['All',0]];
@@ -104,21 +111,21 @@ const slice=(a,t0,t1)=>a.slice(Math.max(0,lowerIdx(a,t0)-1),Math.min(a.length,lo
 
 async function load(){
   try{
-    const [g,sf]=await Promise.all([fetch(API).then(r=>{if(!r.ok)throw r.status;return r.json()}),fetch(API+'/stageflow').then(r=>{if(!r.ok)throw r.status;return r.json()})]);
-    const ok=d=>d.primary>-900;
-    const ob=sf.observed.data.filter(ok),fcd=sf.forecast.data.filter(ok);
-    const c=g.flood.categories,cats={};
-    for(const k of ['action','minor','moderate','major'])if(c[k]&&c[k].stage>-900)cats[k]=c[k].stage;
-    const obsA=ob.map(d=>[ms(d.validTime),d.primary]),fcA=fcd.map(d=>[ms(d.validTime),d.primary]);
-    const now=Date.now(),tEnd=now+10*DAY,fcEnd=fcA.length?fcA[fcA.length-1][0]:obsA[obsA.length-1][0];
+    const [g,sf]=await Promise.all([
+      fetch(pin.services.nwps_gauge_url).then(r=>{if(!r.ok)throw r.status;return r.json()}),
+      fetch(pin.services.nwps_stageflow_url).then(r=>{if(!r.ok)throw r.status;return r.json()})
+    ]);
+    const now=Date.now();
+    const {obs:obsA,fc:fcA,fcIssued,cats,obsStale,fcStale}=parseNwpsStageflow(g,sf,pin,now);
+    if(!obsA.length)throw new Error('No valid observed readings');
+    const tEnd=now+pin.services.astronomical_horizon_days*DAY;
     let preds=[],predErr='';
     try{
-      const pad=n=>String(n).padStart(2,'0'),ymd=t=>{const d=new Date(t);return d.getUTCFullYear()+pad(d.getUTCMonth()+1)+pad(d.getUTCDate())};
-      const u='https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?product=predictions&application=ptown-harbor-tools&station=8446121&datum=MLLW&units=english&time_zone=gmt&format=json&begin_date='+ymd(now)+'&end_date='+ymd(tEnd+DAY);
+      const u=buildCoopsPredictionsUrl(pin,now,tEnd);
       const pj=await fetch(u).then(r=>{if(!r.ok)throw r.status;return r.json()});
-      preds=(pj.predictions||[]).map(d=>[Date.parse(d.t.replace(' ','T')+':00Z'),+d.v]).filter(p=>p[0]>=now&&p[0]<=tEnd&&isFinite(p[1]));
+      preds=parseCoopsPredictions(pj,now,tEnd);
     }catch(e){predErr=String(e)}
-    setup({obs:obsA,fc:fcA,preds,predErr,fcIssued:ms(sf.forecast.issuedTime),built:Date.now(),cats});
+    setup({obs:obsA,fc:fcA,preds,predErr,fcIssued,built:Date.now(),cats,obsStale,fcStale});
   }catch(e){document.getElementById('foot').textContent='Could not reach NOAA just now ('+e+'). Retrying in 10 minutes.'}
 }
 
@@ -135,7 +142,10 @@ function setup(D){
     `<div class="stat"><b>${esc(crest[1].toFixed(1))} ft</b><span>Highest forecast, ${esc(fFull.format(crest[0]))} · ${esc(catOf(crest[1]))}</span></div>`+
     (preds.length?(()=>{const pk=preds.reduce((a,p)=>p[1]>a[1]?p:a,preds[0]);return `<div class="stat"><b>${esc(pk[1].toFixed(1))} ft</b><span>Highest predicted tide after that, ${esc(fFull.format(pk[0]))}</span></div>`})():'');
   document.getElementById('legcats').innerHTML=Object.keys(CAT).filter(k=>cats[k]!=null).map(k=>`<span style="margin-right:12px"><i style="border-color:${CAT[k][1]}"></i>${CAT[k][0]} ${esc(cats[k])} ft</span>`).join('');
-  document.getElementById('foot').innerHTML=`Forecast issued ${esc(fFull.format(D.fcIssued))}. Data loaded ${esc(fFull.format(D.built))}, refreshes every 10 minutes. Source: <a href="https://water.noaa.gov/gauges/pvhm3" target="_blank" rel="noopener">NOAA National Water Prediction Service</a>. The dotted teal line is NOAA's astronomical tide prediction for Provincetown (station 8446121), shown from now on. Where the two lines are apart, that gap is the forecast surge. Past the forecast, only the astronomical prediction continues, and it does not include wind or storm surge, so real levels can differ.${D.predErr?' <b>Tide predictions could not be loaded ('+esc(D.predErr)+').</b>':''}`;
+  const staleNotes=[];
+  if(D.obsStale)staleNotes.push('Observed feed may be stale (>'+Math.round(pin.services.observed_max_age_seconds/60)+' min)');
+  if(D.fcStale)staleNotes.push('Forecast guidance may be stale (>'+Math.round(pin.services.forecast_max_age_seconds/3600)+'h)');
+  document.getElementById('foot').innerHTML=`Forecast issued ${esc(isFinite(D.fcIssued)?fFull.format(D.fcIssued):'unavailable')}. Data loaded ${esc(fFull.format(D.built))}, refreshes every 10 minutes. Source: <a href="${esc(pin.services.nwps_web_url)}" target="_blank" rel="noopener">${esc(pin.attribution)}</a> (catalog ${esc(pin.release_version)} · ${esc(pin.canonical_edition)}). The dotted teal line is NOAA's astronomical tide prediction for ${esc(pin.station.station_name)} (station ${esc(pin.station.coops_station_id)}), shown from now on. Where the two lines are apart, that gap is the forecast surge. Past the forecast, only the astronomical prediction continues, and it does not include wind or storm surge, so real levels can differ.${staleNotes.length?' <b>'+esc(staleNotes.join('; '))+'.</b>':''}${D.predErr?' <b>Tide predictions could not be loaded ('+esc(D.predErr)+').</b>':''}`;
   const d0=obs[0][0],d1=Math.max(fcEnd,lastObs[0],predsAll.length?predsAll[predsAll.length-1][0]:0);
   const vals=obs.concat(fc,predsAll).map(p=>p[1]);
   const yLo=Math.floor(Math.min(...vals))-2,yHi=Math.ceil(Math.max(Math.max(...vals),...Object.values(cats)))+1;
@@ -175,7 +185,8 @@ function draw(){
   if(!M)return;
   const {obs,fc,preds,cats,fcEnd,yLo,yHi,ext}=M;
   const W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;
-  const w0=win.a,w1=win.b,m={l:36,r:W<520?8:74,t:70,b:40},plotW=W-m.l-m.r;
+  const layout=getLayoutConfig(W);
+  const w0=win.a,w1=win.b,m={l:36,r:layout.marginRight,t:70,b:40},plotW=W-m.l-m.r;
   const X=t=>m.l+(t-w0)/(w1-w0)*plotW,Y=v=>m.t+(yHi-v)/(yHi-yLo)*(H-m.t-m.b);
   geo={X,Y,m,W,H,w0,w1};
   const pxDay=plotW/((w1-w0)/DAY);
@@ -185,7 +196,7 @@ function draw(){
   const keys=Object.keys(CAT).filter(k=>cats[k]!=null);
   keys.forEach((k,i)=>{const lo=cats[k],hi=i<keys.length-1?cats[keys[i+1]]:yHi;
     g+=`<rect x="${m.l}" y="${Y(hi)}" width="${plotW}" height="${Y(lo)-Y(hi)}" fill="${CAT[k][1]}" opacity=".13"/><line x1="${m.l}" x2="${W-m.r}" y1="${Y(lo)}" y2="${Y(lo)}" stroke="${CAT[k][1]}" stroke-width="1.5"/>`});
-  if(W>=520){let last=1e9;for(const k of keys.slice().reverse()){const y=Math.min(Y(cats[k])+4,last-12);last=y;g+=`<text x="${W-m.r+6}" y="${y}" style="fill:${CAT[k][1]};font-weight:600">${CAT[k][0]}</text>`}}
+  if(layout.showRightCategoryLabels){let last=1e9;for(const k of keys.slice().reverse()){const y=Math.min(Y(cats[k])+4,last-12);last=y;g+=`<text x="${W-m.r+6}" y="${y}" style="fill:${CAT[k][1]};font-weight:600">${CAT[k][0]}</text>`}}
   const step=(yHi-yLo)>12?2:1;
   for(let v=Math.ceil(yLo/step)*step;v<=yHi;v+=step)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
   // time axis (Eastern)
@@ -304,8 +315,7 @@ const moreEl=document.getElementById('more');
 function moreHint(){const el=document.documentElement,over=el.scrollHeight-innerHeight>12,atEnd=(window.scrollY||el.scrollTop)+innerHeight>=el.scrollHeight-8;moreEl.style.opacity=(over&&!atEnd)?'1':'0'}
 addEventListener('scroll',moreHint,{passive:true});addEventListener('resize',moreHint);
 new ResizeObserver(moreHint).observe(document.body);
-load();setInterval(load,600000);
-}
+load();setInterval(load,pin.services.poll_interval_ms);
 </script>
 </body>
 </html>
