@@ -1,0 +1,28 @@
+name: Build Alpha tools
+on:
+  push:
+    branches: [development]
+    paths: ['bid-manager/**', 'lex-lean/**', '.github/workflows/alpha.yml', 'scripts/build-alpha.sh']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.ref == 'refs/heads/development'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install -g pnpm@12.15.0
+      - name: Build Alpha sites
+        run: scripts/build-alpha.sh "$RUNNER_TEMP/alpha"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alpha
+          path: ${{ runner.temp }}/alpha
+          if-no-files-found: error
