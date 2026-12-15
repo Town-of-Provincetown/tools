@@ -63,8 +63,10 @@ test('offline fallback, synthetic label, and embedded snapshot preserved', async
   assert.equal(fallback.pin.synthetic, true);
 
   const html = fs.readFileSync(indexPath, 'utf8');
-  assert.ok(html.includes("from './catalog.mjs'"));
+  const app = fs.readFileSync(path.resolve(__dirname, '../app.js'), 'utf8');
+  const geography = fs.readFileSync(path.resolve(__dirname, '../local-data.js'), 'utf8');
+  assert.ok(app.includes("from './catalog.mjs'"));
   assert.ok(html.includes('Simulated weather &amp; water levels'));
-  assert.ok(html.includes("atob('H4sI"));
+  assert.ok(geography.includes("PAYLOAD_B64 = 'H4sI"));
   assert.ok(!html.includes('api.water.noaa.gov'));
 });
