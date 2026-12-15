@@ -15,9 +15,11 @@ jobs:
       - name: Restrict maintenance to release infrastructure
         run: |
           git merge-base --is-ancestor origin/production HEAD
-          git diff --exit-code origin/production HEAD -- . ':!README.md' ':!ROLLBACK.md' ':!scripts/**' ':!.github/workflows/**'
+          git diff --exit-code origin/production HEAD -- . ':!README.md' ':!ROLLBACK.md' ':!AGENTS.md' ':!scripts/**' ':!.github/workflows/**'
+          grep -Fq 'https://github.com/Town-of-Provincetown/.github/blob/production/CI-CD-standard.md' AGENTS.md
           for file in scripts/*.sh; do bash -n "$file"; done
           bash scripts/test-alpha-check.sh
+          bash scripts/test-pages-artifact.sh
           bash scripts/test-pages-recovery.sh
           bash scripts/test-tool-release.sh
   review:
