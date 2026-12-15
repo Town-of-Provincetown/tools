@@ -31,6 +31,7 @@ jobs:
         run: |
           test "$(git rev-parse origin/development)" = "$CANDIDATE"
           echo "BASE=$(git rev-parse origin/$STAGE)" >> "$GITHUB_ENV"
+      - run: bash scripts/pages-recovery.sh open
       - uses: actions/download-artifact@v4
         with:
           name: alpha
@@ -41,6 +42,7 @@ jobs:
         env:
           WINDY_MAP_KEY: ${{ secrets.WINDY_MAP_KEY }}
         run: scripts/assemble-alpha.sh "$STAGE" "$CANDIDATE" bundles site
+      - run: echo "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$STAGE" > site/publication.txt
       - uses: actions/upload-pages-artifact@v3
         with:
           name: pages-development
@@ -82,6 +84,7 @@ jobs:
         env:
           WINDY_MAP_KEY: ${{ secrets.WINDY_MAP_KEY }}
         run: scripts/assemble-alpha.sh "$STAGE" "$CANDIDATE" bundles site
+      - run: echo "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$STAGE" > site/publication.txt
       - uses: actions/upload-pages-artifact@v3
         with:
           name: pages-staging
@@ -94,7 +97,7 @@ jobs:
   production:
     needs: staging
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 45
     permissions:
       contents: write
       actions: read
@@ -123,12 +126,31 @@ jobs:
         env:
           WINDY_MAP_KEY: ${{ secrets.WINDY_MAP_KEY }}
         run: scripts/assemble-alpha.sh "$STAGE" "$CANDIDATE" bundles site
+      - run: echo "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$STAGE" > site/publication.txt
       - uses: actions/upload-pages-artifact@v3
         with:
           name: pages-production
           path: site
+      - name: Verify previous production and lock publication
+        id: guard
+        run: bash scripts/pages-recovery.sh prepare
       - uses: actions/deploy-pages@v4
         with:
           artifact_name: pages-production
+      - run: bash scripts/pages-recovery.sh published
       - name: Verify publication and record the release
         run: scripts/finish-alpha.sh "$STAGE" "$CANDIDATE" "$BASE"
+      - run: bash scripts/pages-recovery.sh success
+      - name: Identify a failed publication still eligible for recovery
+        id: recovery
+        if: failure() && steps.guard.outcome == 'success'
+        run: bash scripts/pages-recovery.sh failed
+      - name: Restore the verified archive from this run
+        if: failure() && steps.recovery.outputs.restore == 'true'
+        uses: actions/deploy-pages@v4
+        id: restore
+        with:
+          artifact_name: pages-staging
+      - name: Verify restored production
+        if: failure() && steps.restore.outcome == 'success'
+        run: bash scripts/pages-recovery.sh restored
