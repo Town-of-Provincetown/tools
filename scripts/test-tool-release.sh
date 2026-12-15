@@ -30,7 +30,7 @@ gh() {
 }
 curl() { echo "$live"; }
 export -f gh curl
-run() { MOCK_HEAD="$HEAD_SHA" bash "$root/scripts/tool-release.sh" "$@"; }
+run() { MOCK_HEAD="$HEAD_SHA" bash "$root/scripts/tool-release.sh" "$@" 2>&1 | sed "s/::error::/simulated error - /g"; }
 reject() { if run "$1"; then echo "Unexpected success $1"; exit 1; fi; }
 for TOOL in water-level harbormaster-forecast; do
   export TOOL HEAD_SHA="$CANDIDATE"

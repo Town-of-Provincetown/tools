@@ -41,3 +41,9 @@ The command builds a PR with just the selected paths from the source branch and 
 Only Water Level production waits for **water-level-production** review. Inspect the PR, candidate SHA, staging checks and [recovery instructions](ROLLBACK.md) before approving. A rejected review leaves production untouched. An unavailable NOAA feed stops Water Level promotion. Use a fresh run after service returns.
 
 The publisher serializes writes with Alpha. The alpha-development and checked-development tags identify the last published development sources. Do not use them as permanent version tags. For a fresh development run, dispatch **Release protected tools** on production with both and development. Run bash scripts/test-tool-release.sh for the mixed-PR and recovery tests.
+
+## Branch enforcement
+
+The active staging and production rules require the matching Tools verified check from GitHub Actions. Both reject deletion and force pushes. Run bash scripts/test-alpha-check.sh to exercise a changed Alpha tree against a disposable remote. A simulation cannot certify the public deployment.
+
+Bid Manager and Lex Lean are Alpha experiments. Forecast and its Wind and Tide redirect are Beta because the operator can validate the scoped change on staging. Water Level is GA because operational decisions depend on its readings. Only a human changes those levels. Maintenance must preserve the shared Pages lock and the production check. Never mix publisher edits into a tool promotion.
