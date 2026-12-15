@@ -4,7 +4,7 @@
 set -euo pipefail
 out=$1
 mkdir -p "$out"
-for ref in HEAD origin/staging origin/production; do
+for ref in "${2:-HEAD}" origin/staging origin/production; do
   lean=$(git rev-parse "$ref:lex-lean")
   if [[ ! -d "$out/$lean" ]]; then
     mkdir "$out/$lean"

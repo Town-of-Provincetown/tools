@@ -23,3 +23,21 @@ Run `scripts/test-alpha.sh` to check a mixed change. Retry a failed release by r
 - For local work, copy `config.example.js` to `config.js`. Git ignores `config.js`.
 - See [docs/windy-and-secrets.md](docs/windy-and-secrets.md) for Windy API options, secret rules, and how to add new keys.
 
+
+## Forecast (Beta) and Water Level (GA)
+
+Push to development. The development checks run for Forecast, its legacy redirect and Water Level. Their Pages preview is published together after both pass. The two releases advance independently from there. Run the following from the repository root with a signed-in GitHub CLI, waiting for the staging run to pass before starting production.
+
+```sh
+bash scripts/promote-tool.sh harbormaster-forecast staging
+bash scripts/promote-tool.sh harbormaster-forecast production
+
+bash scripts/promote-tool.sh water-level staging
+bash scripts/promote-tool.sh water-level production
+```
+
+The command builds a PR with just the selected paths from the source branch and starts **Release protected tools** on production. It uses your GitHub identity for PR creation. GitHub Actions validates the exact PR tree and source revision, checks the source site in Chrome, publishes the selected paths and verifies the destination before merging. Staging and production require different release checks. A changed source or target invalidates a pending promotion. Close stale PRs and run the command again.
+
+Only Water Level production waits for **water-level-production** review. Inspect the PR, candidate SHA, staging checks and [recovery instructions](ROLLBACK.md) before approving. A rejected review leaves production untouched. An unavailable NOAA feed stops Water Level promotion. Use a fresh run after service returns.
+
+The publisher serializes writes with Alpha. The alpha-development and checked-development tags identify the last published development sources. Do not use them as permanent version tags. For a fresh development run, dispatch **Release protected tools** on production with both and development. Run bash scripts/test-tool-release.sh for the mixed-PR and recovery tests.

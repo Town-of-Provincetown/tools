@@ -7,6 +7,7 @@ trap 'rm -rf "$tmp"' EXIT
 git clone --quiet --no-local "$root" "$tmp/repo"
 cd "$tmp/repo"
 base=$(git rev-parse HEAD)
+git update-ref refs/tags/checked-development "$base"
 git update-ref refs/remotes/origin/production "$base"
 git update-ref refs/remotes/origin/staging "$base"
 for tool in water-level harbormaster-forecast lex-lean; do echo pending >> "$tool/index.html"; done

@@ -6,7 +6,7 @@ export GITHUB_RUN_ID=123 GITHUB_RUN_ATTEMPT=1 GITHUB_OUTPUT="$tmp/output"
 export BASE=$(git rev-parse HEAD) CANDIDATE=$(git rev-parse HEAD)
 export remote="$tmp/remote" live=123-1-staging
 git init --bare -q "$remote"
-git push -q "$remote" HEAD:production
+git push -q "$remote" HEAD:refs/heads/production
 git() {
   if [[ $1 == ls-remote || $1 == push ]]; then
     local args=()

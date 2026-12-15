@@ -14,7 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     permissions:
-      contents: read
+      contents: write
+      checks: write
       actions: read
       pages: write
       id-token: write
@@ -51,6 +52,8 @@ jobs:
         with:
           artifact_name: pages-development
       - name: Verify publication and record the release
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: scripts/finish-alpha.sh "$STAGE" "$CANDIDATE" "$BASE"
   staging:
     needs: development
@@ -58,6 +61,7 @@ jobs:
     timeout-minutes: 12
     permissions:
       contents: write
+      checks: write
       actions: read
       pages: write
       id-token: write
@@ -93,6 +97,8 @@ jobs:
         with:
           artifact_name: pages-staging
       - name: Verify publication and record the release
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: scripts/finish-alpha.sh "$STAGE" "$CANDIDATE" "$BASE"
   production:
     needs: staging
@@ -100,6 +106,7 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: write
+      checks: write
       actions: read
       pages: write
       id-token: write
@@ -139,6 +146,8 @@ jobs:
           artifact_name: pages-production
       - run: bash scripts/pages-recovery.sh published
       - name: Verify publication and record the release
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: scripts/finish-alpha.sh "$STAGE" "$CANDIDATE" "$BASE"
       - run: bash scripts/pages-recovery.sh success
       - name: Identify a failed publication still eligible for recovery

@@ -11,7 +11,10 @@ for env in production staging development; do
   dir=$out
   if [[ $env != production ]]; then dir=$out/$env; mkdir "$dir"; fi
   # Keep each environment's own portal and non-Alpha tools.
-  git archive "origin/$env" index.html catalog-pin.json harbormaster-forecast wind-and-tide water-level docs | tar -xf - -C "$dir"
+  git archive "origin/$env" index.html catalog-pin.json docs | tar -xf - -C "$dir"
+  protected=origin/$env
+  if [[ $env == development ]]; then protected=refs/tags/checked-development; fi
+  git archive "$protected" harbormaster-forecast wind-and-tide water-level | tar -xf - -C "$dir"
   ref=origin/$env
   if [[ $stage == production || $env == development || $stage == "$env" ]]; then ref=$candidate; fi
   tree=$(git rev-parse "$ref:bid-manager")
