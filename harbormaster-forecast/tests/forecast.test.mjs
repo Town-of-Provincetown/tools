@@ -10,7 +10,7 @@ import {
   latLonToWorld,
   worldToLatLon,
 } from '../geo.js';
-import { isRegionalLand } from '../coastlines.js';
+import { LAND_POLYGONS, isRegionalLand } from '../coastlines.js';
 import { extractIsobars } from '../contours.js';
 import { createSimulatedProvider, mbToInHg } from '../provider.js';
 
@@ -44,13 +44,60 @@ test('geo.js: isInLocalDemCoverage and formatScaleBar', () => {
   assert.ok(regBar.label.endsWith('nm'));
 });
 
-test('coastlines.js: isRegionalLand accurately separates water and land', () => {
+test('coastlines.js: LAND_POLYGONS are simple (no self-intersections) and Cape Cod water/land classification is accurate', () => {
+  const orient = (ax, ay, bx, by, cx, cy) => (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+  const onSeg = (ax, ay, bx, by, px, py) =>
+    Math.min(ax, bx) <= px + 1e-12 &&
+    px <= Math.max(ax, bx) + 1e-12 &&
+    Math.min(ay, by) <= py + 1e-12 &&
+    py <= Math.max(ay, by) + 1e-12;
+  const intersects = (a, b, c, d) => {
+    const o1 = orient(a[0], a[1], b[0], b[1], c[0], c[1]);
+    const o2 = orient(a[0], a[1], b[0], b[1], d[0], d[1]);
+    const o3 = orient(c[0], c[1], d[0], d[1], a[0], a[1]);
+    const o4 = orient(c[0], c[1], d[0], d[1], b[0], b[1]);
+    if (((o1 > 0 && o2 < 0) || (o1 < 0 && o2 > 0)) && ((o3 > 0 && o4 < 0) || (o3 < 0 && o4 > 0))) return true;
+    if (Math.abs(o1) < 1e-12 && onSeg(a[0], a[1], b[0], b[1], c[0], c[1])) return true;
+    if (Math.abs(o2) < 1e-12 && onSeg(a[0], a[1], b[0], b[1], d[0], d[1])) return true;
+    if (Math.abs(o3) < 1e-12 && onSeg(c[0], c[1], d[0], d[1], a[0], a[1])) return true;
+    if (Math.abs(o4) < 1e-12 && onSeg(c[0], c[1], d[0], d[1], b[0], b[1])) return true;
+    return false;
+  };
+
+  for (const poly of LAND_POLYGONS) {
+    const r = poly.ring;
+    const n = r.length - 1;
+    let signedArea = 0;
+    for (let i = 0; i < n; i++) {
+      signedArea += r[i][0] * r[i + 1][1] - r[i + 1][0] * r[i][1];
+      for (let j = i + 2; j < n; j++) {
+        if (i === 0 && j === n - 1) continue;
+        assert.equal(
+          intersects(r[i], r[i + 1], r[j], r[j + 1]),
+          false,
+          `${poly.id} self-intersects between edges ${i} and ${j}`
+        );
+      }
+    }
+    assert.ok(Math.abs(signedArea) > 0, `${poly.id} has non-zero area`);
+    if (poly.id === 'us-mainland-east') {
+      assert.ok(signedArea > 0, 'us-mainland-east should have positive CCW area');
+    }
+  }
+
   assert.equal(isRegionalLand(41.90, -70.30), false, 'Cape Cod Bay should be water');
   assert.equal(isRegionalLand(42.04, -70.18), false, 'Provincetown Harbor should be water');
+  assert.equal(isRegionalLand(42.0485, -70.1844), false, 'MacMillan Pier end should be water');
+  assert.equal(isRegionalLand(41.60, -70.75), false, 'Buzzards Bay should be water');
+  assert.equal(isRegionalLand(41.50, -70.25), false, 'Nantucket Sound should be water');
   assert.equal(isRegionalLand(41.50, -68.50), false, 'Open Atlantic should be water');
 
+  assert.equal(isRegionalLand(42.0525, -70.1840), true, '361 Commercial St should be land');
   assert.equal(isRegionalLand(42.20, -71.20), true, 'Mainland MA should be land');
   assert.equal(isRegionalLand(41.70, -70.20), true, 'Mid-Cape Cod should be land');
+  assert.equal(isRegionalLand(41.58, -70.60), true, 'Falmouth should be land');
+  assert.equal(isRegionalLand(41.74, -70.56), true, 'Bourne/Sandwich neck should be land');
+  assert.equal(isRegionalLand(41.95, -70.70), true, 'Plymouth should be land');
   assert.equal(isRegionalLand(44.80, -63.60), true, 'Nova Scotia should be land');
 });
 
