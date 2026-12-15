@@ -26,7 +26,7 @@ curl() {
 }
 sleep() { :; }
 export -f git curl sleep
-run() { bash scripts/pages-recovery.sh "$1"; }
+run() { bash scripts/pages-recovery.sh "$1" 2>&1 | sed "s/::error::/simulated error - /g"; }
 reject() { if run "$1" 2>/dev/null; then echo "unexpected success: $1"; exit 1; fi; }
 run open
 live=unknown
