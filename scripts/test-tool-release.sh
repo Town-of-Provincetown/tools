@@ -61,3 +61,4 @@ for TOOL in water-level harbormaster-forecast; do
   git push -q origin :refs/tags/production-hold :refs/pull/5/head
 done
 echo 'Both recovery decisions passed. Mixed candidates and stale publications refused.'
+bash "$root/scripts/test-bigboard-pages.sh"

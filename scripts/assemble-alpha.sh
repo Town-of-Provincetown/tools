@@ -12,6 +12,12 @@ for env in production staging development; do
   if [[ $env != production ]]; then dir=$out/$env; mkdir "$dir"; fi
   # Keep each environment's own portal and non-Alpha tools.
   git archive "origin/$env" index.html catalog-pin.json docs | tar -xf - -C "$dir"
+  # Bigboard reads public GitHub data in the browser. Keep each environment's
+  # own version, including during rollouts where an older ref has no board.
+  if git cat-file -e "origin/$env:bigboard" 2>/dev/null; then
+    git archive "origin/$env" bigboard/index.html bigboard/assets | tar -xf - -C "$dir"
+    test -s "$dir/bigboard/index.html"
+  fi
   protected=origin/$env
   if [[ $env == development ]]; then protected=refs/tags/checked-development; fi
   git archive "$protected" harbormaster-forecast wind-and-tide water-level | tar -xf - -C "$dir"
