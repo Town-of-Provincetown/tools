@@ -45,7 +45,7 @@ The publisher serializes writes with Alpha. The alpha-development and checked-de
 
 ## Branch enforcement
 
-The active staging and production rules require the matching Tools verified check from GitHub Actions. Both reject deletion and force pushes. Run bash scripts/test-alpha-check.sh to exercise a changed Alpha tree against a disposable remote. A simulation cannot certify the public deployment.
+Follow the [Town CI/CD standard](https://github.com/Town-of-Provincetown/.github/blob/production/CI-CD-standard.md) even when GitHub permits direct pushes. The release workflows record the matching Tools verified check before advancing a changed tree. Run `bash scripts/test-alpha-check.sh` against a disposable remote. Verify the live deployment separately.
 
 Bid Manager, Lex Lean and Bigboard are Alpha experiments. Bigboard is a read-only tracker and GitHub remains available if the dashboard fails. Forecast and its Wind and Tide redirect are Beta because the operator can validate the scoped change on staging. Water Level is GA because operational decisions depend on its readings. Only a human changes those levels. Maintenance must preserve the shared Pages lock and the production check. Never mix publisher edits into a tool promotion.
 
