@@ -38,6 +38,7 @@ gh() {
     */actions/runs/555*) echo success; return ;;
   esac
   [[ "$*" == *"name=Tools verified production "* && "$*" == *"head_sha=$(git rev-parse HEAD) "* && "$*" == *"conclusion=success"* ]] || return 1
+  [[ "$*" == *"external_id=$GITHUB_RUN_ID:$base "* ]] || return 1
   git rev-parse HEAD > "$proof"
 }
 curl() {
