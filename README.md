@@ -2,6 +2,7 @@
 
 Small static web tools for the Provincetown Harbormaster office. Deployed to GitHub Pages from `main`.
 
+- [Harbormaster Forecast](harbormaster-forecast/) simulates wind and water levels in Provincetown Harbor. The previous `wind-and-tide/` address redirects here.
 - `water-level/` Provincetown Harbor water level and surge forecast (NOAA NWPS gauge PVHM3) in Eastern Time. Static page; the browser fetches live data from `api.water.noaa.gov` and refreshes every 10 minutes. No build step, no server.
 
 ## Configuration
