@@ -778,9 +778,26 @@ const Bigboard = (() => {
     return res.ok ? (await res.text()).trim() : null
   }
 
-  async function recentRuns(api, path, name, heads, repo) {
+  async function recentRuns(api, path, name, heads, repo, scheduled) {
+    // Scheduled syncs can fill the entire recent-runs page on a quiet tools
+    // repository. Read the release workflows directly and retain them for tabs.
+    if (name === 'tools' && scheduled) {
+      const releases = []
+      for (const file of ['alpha.yml', 'pages.yml', 'checked-dev.yml', 'release.yml', 'maintenance.yml']) {
+        const page = await api.get(path + 'actions/workflows/' + file + '/runs?per_page=40')
+        releases.push(...page.workflow_runs.map(simplifyRun))
+      }
+      repo.releaseRuns = releases.sort(byNewest).slice(0, 40)
+      return repo.releaseRuns
+    }
     const list = await api.get(path + 'actions/runs?per_page=40')
     const runs = list.workflow_runs.map(simplifyRun)
+    if (name === 'tools') {
+      const merged = new Map((repo.releaseRuns || []).map((r) => [r.id, r]))
+      for (const run of runs) if (run.file !== 'bigboard-sync.yml') merged.set(run.id, run)
+      repo.releaseRuns = [...merged.values()].sort(byNewest).slice(0, 40)
+      return repo.releaseRuns
+    }
     // Production can see dozens of catalog checks between preview builds.
     // Look up missing branch tips directly instead of dropping their evidence.
     if (name === 'data-catalog') {
@@ -806,8 +823,15 @@ const Bigboard = (() => {
     return runs.sort(byNewest)
   }
 
-  async function refreshRepo(api, name, repo, changedPR, getMarker, full = false) {
+  async function refreshRepo(api, name, repo, changedPR, getMarker, full = false, scheduled = false) {
     const path = `repos/${org}/${name}/`
+    if (scheduled) {
+      // The repository feed bypasses Search indexing lag and the Search cap.
+      // The issues endpoint includes PRs, which are reconciled separately below.
+      const items = await api.pages(path + 'issues?state=all&sort=created&direction=asc')
+      repo.issues = {}
+      for (const item of items) if (!item.pull_request) repo.issues[name + '#' + item.number] = issue(item)
+    }
     if (full || changedPR || !repo.pullsAt) {
       const rows = await api.pages(
         path + 'pulls?state=all&sort=updated&direction=desc',
@@ -822,7 +846,7 @@ const Bigboard = (() => {
     }
     const refs = await api.pages(path + 'branches')
     const heads = branches.map((b) => refs.find((x) => x.name === b)?.commit.sha || null)
-    const runs = await recentRuns(api, path, name, heads, repo)
+    const runs = await recentRuns(api, path, name, heads, repo, scheduled)
     repo.prChecks = {}
     for (const run of runs) {
       if (run.event === 'pull_request') {
@@ -877,18 +901,18 @@ const Bigboard = (() => {
   async function sync(
     api,
     previous,
-    { progress = () => {}, preview, force = false, getMarker = readMarker } = {},
+    { progress = () => {}, preview, force = false, getMarker = readMarker, scheduled = false } = {},
   ) {
     const cache = previous ? structuredClone(previous) : { version: 1, repos: {} }
     const start = time()
     const due = (at, minutes) => !at || Date.parse(start) - Date.parse(at) >= minutes * minute
-    const full = due(cache.fullAt, 24 * 60)
-    const changes = await workUpdates(api, full ? null : cache.started, progress)
+    const full = scheduled || due(cache.fullAt, 24 * 60)
+    const changes = scheduled ? new Map() : await workUpdates(api, full ? null : cache.started, progress)
     // Keep Search polling even when core API requests have been exhausted.
     // A repository refresh is atomic. Retry unfinished repositories on reset.
     delete cache.limitedUntil
     const defer = (e) => {
-      if (!(e instanceof Limit) || e.pool !== 'core' || !Object.keys(cache.repos).length) throw e
+      if (scheduled || !(e instanceof Limit) || e.pool !== 'core' || !Object.keys(cache.repos).length) throw e
       cache.limitedUntil = e.retryAt
     }
     for (const r of Object.values(cache.repos)) {
@@ -965,7 +989,7 @@ const Bigboard = (() => {
         progress('Reading ' + name)
         const copy = structuredClone(r)
         try {
-          await refreshRepo(api, name, copy, force || r.refreshPulls, getMarker, r.reloadPulls)
+          await refreshRepo(api, name, copy, force || r.refreshPulls, getMarker, r.reloadPulls, scheduled)
           delete copy.dirty
           delete copy.refreshPulls
           delete copy.reloadPulls
@@ -979,14 +1003,43 @@ const Bigboard = (() => {
     const workers = await Promise.allSettled([worker(), worker()])
     const failed = workers.find((x) => x.status === 'rejected')
     if (failed) throw failed.reason
-    if (!cache.limitedUntil) await backfill(api, cache, 2).catch(defer)
+    if (!cache.limitedUntil) await backfill(api, cache, scheduled ? 30 : 2).catch(defer)
     if (full) cache.fullAt = start
     // An unknown repository requires an inventory retry before advancing.
     if (!missingRepo || !cache.limitedUntil) cache.started = start
     cache.at = time()
+    if (scheduled) cache.sharedAt = cache.at
     return cache
   }
+  // A partial browser refresh must never become the shared snapshot.
+  function isSnapshot(data) {
+    const at = Date.parse(data?.at),
+      started = Date.parse(data?.started)
+    if (
+      data?.version !== 1 ||
+      data.sharedAt !== data.at ||
+      data.limitedUntil ||
+      !(started <= at && at <= Date.now() + minute) ||
+      !data.repos?.tools
+    )
+      return false
+    return Object.entries(data.repos).every(
+      ([name, r]) =>
+        /^[\w.-]+$/.test(name) &&
+        !(name in Object.prototype) &&
+        Date.parse(r?.checked) >= started &&
+        Date.parse(r.checked) <= at &&
+        r.issues &&
+        r.pulls &&
+        r.graph &&
+        r.archive &&
+        r.pipeline?.ci &&
+        r.pipeline.gates?.length === 3 &&
+        r.pipeline.events?.length === 3,
+    )
+  }
   return {
+    isSnapshot,
     client,
     sync,
     model,
