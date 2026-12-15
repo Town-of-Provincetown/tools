@@ -2,6 +2,7 @@
 // response becomes part of the cache. Keep the ephemeral job token out of Pages.
 'use strict'
 const fs = require('node:fs')
+const { createHash } = require('node:crypto')
 const { isDeepStrictEqual } = require('node:util')
 const Bigboard = require('./assets/github.js')
 
@@ -34,6 +35,58 @@ function githubFetch(token, transport = fetch) {
   }
 }
 
+// Keep the extra reads in the scheduled job. The browser can still render
+// workflow evidence from older snapshots or a direct, rate-limited API read.
+async function checkPages(api, gates, read = fetch) {
+  async function compare(file, expected, i) {
+    if (!expected) return { state: 'different', file }
+    try {
+      const response = await read(Bigboard.siteURL(i, file), {
+        redirect: 'error',
+        cache: 'no-store',
+        signal: AbortSignal.timeout(10000),
+      })
+      if (!response.ok)
+        return { state: response.status === 404 ? 'failed' : 'unknown', file, status: response.status }
+      const bytes = Buffer.from(await response.arrayBuffer())
+      // The Alpha publisher writes directory IDs. Static Pages files can be
+      // compared directly to the Git blob IDs for this exact branch tip.
+      const actual = file.endsWith('/revision.txt')
+        ? bytes.toString().trim()
+        : createHash('sha1')
+            .update('blob ' + bytes.length + '\0')
+            .update(bytes)
+            .digest('hex')
+      return actual === expected ? { state: 'ok' } : { state: 'different', file }
+    } catch {
+      return { state: 'unknown', file }
+    }
+  }
+  const results = []
+  for (const [i, { head }] of gates.entries()) {
+    if (!head) {
+      results.push(null)
+      continue
+    }
+    const tree = await api.get('repos/Town-of-Provincetown/tools/git/trees/' + head + '?recursive=1')
+    if (tree.truncated) throw Error('Incomplete Tools tree')
+    const ids = new Map(tree.tree.map(({ path, sha }) => [path, sha]))
+    const checks = {}
+    for (const { id, files } of Bigboard.projects) {
+      if (id === 'bigboard' && !ids.has(id)) {
+        checks[id] = { state: 'na' }
+        continue
+      }
+      const matches = await Promise.all(
+        files.map((file) => compare(file, ids.get(file.replace(/\/revision\.txt$/, '')), i)),
+      )
+      checks[id] = Bigboard.worst(matches)
+    }
+    results.push({ head, checks })
+  }
+  return results
+}
+
 function content(cache) {
   return Object.fromEntries(
     Object.entries(cache.repos).map(([name, repo]) => {
@@ -58,6 +111,9 @@ async function run(previousPath, outPath) {
   const token = process.env.BIGBOARD_READ_TOKEN
   const api = Bigboard.client(githubFetch(token))
   const next = await Bigboard.sync(api, previous, { scheduled: true, progress: console.log })
+  const tools = next.repos.tools
+  tools.pages = await checkPages(api, tools.pipeline.gates)
+  next.at = next.sharedAt = new Date().toISOString()
   const data = Bigboard.model(next)
   const summary =
     Object.keys(data.repos).length +
@@ -77,7 +133,7 @@ async function run(previousPath, outPath) {
   if (token && body.includes(token)) throw Error('Unsafe snapshot content')
   fs.writeFileSync(outPath, body, { flag: 'wx' })
 }
-module.exports = { run, shouldPublish, githubFetch }
+module.exports = { run, shouldPublish, githubFetch, checkPages }
 if (require.main === module)
   run(...process.argv.slice(2)).catch((e) => {
     console.error(e.message)

@@ -83,6 +83,8 @@ const states = {
   skipped: ['Skipped', 'skip'],
   running: ['Running', 'clock'],
   unknown: ['No record', 'unknown'],
+  different: ['Differs', 'alert'],
+  na: ['N/A', 'skip'],
   branch: ['Branch only', 'branch'],
   job: ['Job passed', 'check'],
   D: ['Deployed', 'check'],
@@ -124,6 +126,41 @@ let repos = [],
   shaToPR = {},
   index = [],
   byKey = {}
+const projectLabel = (state) => (state === 'unknown' ? 'Unverified' : label(state))
+const health = (state) => (state === 'ok' ? 'Healthy' : projectLabel(state))
+const projectSteps = ['Checks', ...envs]
+function workCount([issues, prs]) {
+  return [issues.length, prs.length]
+    .map((n, i) => (n ? n + ' ' + (i ? 'PR' : 'issue') + (n === 1 ? '' : 's') : ''))
+    .filter(Boolean)
+    .join(' · ')
+}
+function projectRows(projects) {
+  const open = $('tool-projects')?.open ?? true
+  const passed = projects.filter((p) => p.state === 'ok').length
+  const rows = projects.map((p) => {
+    const steps = [p.check, ...p.stages]
+    const count = workCount(p.work)
+    const captions = steps.map(({ state }, i) => (!i && state === 'ok' ? 'Passed' : projectLabel(state)))
+    const results = steps.map(({ state }, i) => {
+      const text = captions[i]
+      return `<span class="mini ${state}"><span class="mobile">${['Check', ...short][i]}</span>${node(state)}<span class="step-label">${text}</span></span>`
+    })
+    const description = captions.map((text, i) => projectSteps[i] + ' ' + text).join(', ')
+    const heading = [p.name, p.level || 'Pages', count, health(p.state)].filter(Boolean).join(', ')
+    return `<button class="gridline project" data-project="${p.id}" aria-label="${esc(heading + '. ' + description)}">
+      <span class="project-info"><span class="project-name">${esc(p.name)} <small>${p.level || 'Pages'}</small>
+        ${count ? `<small class="work-count">${count}</small>` : ''}</span>
+      ${tag(p.state, health(p.state))}</span>
+      ${results.join('')}<span class="arr">${icon('right')}</span></button>`
+  })
+  return `<details id="tool-projects" ${open ? 'open' : ''}>
+    <summary class="gridline"><span class="project-info"><b>${icon('down')} Project health</b>
+      <span>${passed} of ${projects.length} healthy</span></span>
+      ${projectSteps.map((step) => `<span class="desktop" aria-hidden="true">${step}</span>`).join('')}
+    </summary>${rows.join('')}</details>`
+}
+
 function overview() {
   repos = Object.keys(D.repos).sort((a, b) => (names.indexOf(a) + 1 || 99) - (names.indexOf(b) + 1 || 99))
   problems = repos.flatMap((r) =>
@@ -148,25 +185,25 @@ function overview() {
       const lane = (s, i) => {
         const state = s.state,
           gateName = ['Checks', ...short][i]
-        let text = i ? label(state) : state === 'ok' ? 'Passed' : label(state)
-        let sub =
-          i === 0
+        const text = s.total ? projectLabel(state) : !i && state === 'ok' ? 'Passed' : label(state)
+        const sub = s.total
+          ? s.passed + ' of ' + s.total + ' projects'
+          : i === 0
             ? s.label
-            : state === 'tool'
-              ? '3 groups'
-              : state === 'skipped'
-                ? 'Upstream'
-                : sha(state === 'failed' ? s.sha : s.head)
+            : state === 'skipped'
+              ? 'Upstream'
+              : sha(state === 'failed' ? s.sha : s.head)
         const ttl =
           (i ? envs[i - 1] + ' · ' + s.gate : s.label) + (x.checked ? ' · Checked ' + stamp(x.checked) : '')
         return `<button class="lane ${state} ${i === 0 ? 'start' : i === 3 ? 'end' : ''}" data-repo="${esc(r)}" aria-label="${esc(r + ' · ' + gateName + ' · ' + text + ' · ' + sub)}" title="${esc(ttl)}">
-    <span class="mobile">${gateName}</span>${node(state)}<span class="stat"><b>${text}</b><small class="${i && state !== 'skipped' && state !== 'tool' ? 'mono' : ''}">${esc(sub)}</small></span></button>`
+    <span class="mobile">${gateName}</span>${node(state)}<span class="stat"><b>${text}</b><small class="${i && state !== 'skipped' && !s.total ? 'mono' : ''}">${esc(sub)}</small></span></button>`
       }
       return `<div class="gridline repo">
    <button data-repo="${esc(r)}" class="rname">${mark(r)}<span><b>${esc(r)}</b><small>${esc(x.service)}</small></span></button>
    ${qty(x.open[0], 'open', 'issue', 'issues') + qty(x.open[1], 'review', 'pr', 'PRs')}
    ${[x.ci, ...x.gates].map(lane).join('')}
-   <button data-repo="${esc(r)}" class="arr" aria-label="View ${esc(r)} pipeline">${icon('right')}</button></div>`
+   <button data-repo="${esc(r)}" class="arr" aria-label="View ${esc(r)} pipeline">${icon('right')}</button></div>
+   ${x.projects ? projectRows(x.projects) : ''}`
     })
     .join('')
   let sums = [0, 1].map((i) => repos.reduce((n, r) => n + D.repos[r].open[i], 0))
@@ -384,6 +421,68 @@ function sourceTitle(r) {
 function errors(s) {
   return s.error ? `<div class="err">Failed step · ${esc(s.error)}</div>` : ''
 }
+function projectView(id) {
+  const x = D.repos.tools
+  const p = x?.projects.find((p) => p.id === id)
+  if (!p) return
+  let h = `<button class="textbtn" data-repo="tools">${icon('left')} Tools pipeline</button>
+    <h2 id="dtitle">${esc(p.name)}</h2>
+    <div class="row">${tag(p.state, health(p.state), states[p.state][1])} ${p.level || 'GitHub Pages'}</div>
+    <p>${esc(p.note)}</p>`
+  if (x.pagesAt) h += '<div class="small">Published files checked ' + stamp(x.pagesAt) + '</div>'
+  h += '<div class="timeline">'
+  if (p.check.state !== 'na') {
+    const title = p.level === 'Alpha' ? 'Shared Alpha build' : 'Forecast and Water Level tests'
+    h += stop(
+      p.check.state,
+      title,
+      '',
+      logLink(p.check) + errors(p.check),
+      p.check.state === 'ok' ? 'Passed' : null,
+    )
+  }
+  for (const [i, { state, head, run, page }] of p.stages.entries()) {
+    if (state === 'na') {
+      h += stop(state, envs[i], 'This branch does not include ' + p.name + '.')
+      continue
+    }
+    let body = '<div class="small">Branch · ' + shaLink('tools', head) + '</div>'
+    if (run) {
+      const shared = p.level === 'Alpha' || !i
+      const pr = 'tools#' + run.pr
+      if (D.pulls[pr])
+        body += `<div class="small">${action(pr, 'PR #' + run.pr)}${run.source ? ' · Source ' + shaLink('tools', run.source) : ''}</div>`
+      body += run.link
+        ? logLink(run, (shared ? 'Shared run' : 'Promotion') + ' · ' + label(run.state)) + errors(run)
+        : '<div class="small">No matching release run.</div>'
+      if (run.reason) body += '<div class="small">' + esc(run.reason) + '</div>'
+    }
+    const msg =
+      {
+        ok: 'Published files match the branch.',
+        failed: 'Published file missing.',
+        different: 'Published files differ from the branch.',
+        unknown: 'Could not verify published files.',
+      }[page?.state] || 'Waiting for the next scheduled file check.'
+    const files = page?.file ? [page.file] : p.files
+    body += '<div class="small">' + msg + (page?.status ? ' HTTP ' + esc(page.status) : '') + '</div>'
+    body +=
+      '<div class="small row wrap">' +
+      files.map((file) => ext(Bigboard.siteURL(i, file), file)).join('') +
+      '</div>'
+    h += stop(state, envs[i], '', body, projectLabel(state))
+  }
+  h += '</div>'
+  const work = p.work.flat()
+  if (work.length) h += '<h3>Open work</h3>' + linkedList(work)
+  const path = p.id === 'portal' ? '' : p.id + '/'
+  h +=
+    '<div class="links row wrap">' +
+    ext(Bigboard.siteURL(2, path), 'Open site') +
+    ext(git('tools', '/tree/production/' + path), 'Source') +
+    '</div>'
+  show('Tools project', h, 'project:' + id)
+}
 function repoView(r) {
   const x = D.repos[r]
   if (!Object.hasOwn(D.repos, r)) return
@@ -397,6 +496,12 @@ function repoView(r) {
       '<div class="note">Older commit history is still loading. Some changes may have no matching branch evidence yet.</div>'
   if (!x.checked)
     h += '<div class="note">Waiting for GitHub to provide pull requests and release evidence.</div>'
+  if (x.projects) {
+    h += '<h3>Project health</h3>'
+    for (const p of x.projects)
+      h += `<button class="project-link between" data-project="${p.id}"><span>${esc(p.name)}</span>
+        <span class="row">${tag(p.state, health(p.state))}${icon('right')}</span></button>`
+  }
   h += '<div class="timeline">'
   h += stop(
     x.ci.state,
@@ -418,11 +523,19 @@ function repoView(r) {
         let a = p.stages[i]
         body += line(
           ext(a.link, p.name) + ' ' + (a.pr ? action(r + '#' + a.pr, '#' + a.pr) : ''),
-          label(a.state) + ' · ' + clock(a.at) + (a.source ? ' · ' + sha(a.source) : ''),
+          [label(a.state), clock(a.at), a.source && sha(a.source)].filter(Boolean).join(' · '),
         )
       }
     }
-    h += stop(g.state, envs[i], g.gate, body)
+    for (const p of x.projects || []) {
+      const stage = p.stages[i]
+      if (!['ok', 'na'].includes(stage.state) && stage.state !== stage.run?.state)
+        body += line(
+          `<button data-project="${p.id}">${esc(p.name)} files</button>`,
+          projectLabel(stage.state),
+        )
+    }
+    h += stop(g.state, envs[i], g.gate, body, x.projects && projectLabel(g.state))
   }
   h += '</div>'
   if (Object.keys(x.evidence).length) {
@@ -654,7 +767,9 @@ function problemView() {
       i = x.gates.indexOf(g)
     const commitKey = r + '#' + g.sha,
       k = shaToPR[commitKey] || commitKey
+    const affected = x.projects?.filter((p) => (i < 0 ? p.check : p.stages[i]).state === 'failed') || []
     h += `<h3>${esc(r)} · ${envs[i] || 'Checks'}</h3>${errors(g)}
+  ${affected.map((p) => `<button class="project-link between" data-project="${p.id}">${esc(p.name)} ${icon('right')}</button>`).join('')}
   ${g.sha && byKey[k] ? line(action(k, (D.pulls[k] ? k : sha(g.sha)) + ' · ' + get(k).title), sha(g.sha)) : ''}
   ${logLink(g, 'Inspect failure')}
   ${g.verified ? '<p class="small">Last success · ' + shaLink(r, g.verified) + ' · ' + stamp(g.verifiedAt) + '</p>' : ''}
@@ -666,7 +781,9 @@ function help() {
   let h = `<h2 id="dtitle">Reading the tracker</h2>
  <p>Open Activity to follow public issues, pull requests, pushes, workflow jobs and deployments. A live connection shows signed GitHub deliveries as they arrive. The checked time marks the last data read. Select a repository for its release check time.</p>
  <h3>Repository pipelines</h3><p>Issue and PR counts show open work. The named check is one release gate. Click a repository to inspect its triggers, specific runs, and branch tips. Stage results can refer to different commits.</p>
- <p>For tools, each column covers three publishing groups. Open the pipeline to see individual runs. For Lex, skipped stages belong to the latest development attempt. They do not describe the uptime of an older release.</p>
+ <h3>Tools project health</h3><p>Choose a project to see its latest runs, promotion PRs and published files. Healthy means its available release checks passed and the scheduled file comparisons matched. A shared build or preview affects both projects. N/A marks a stage or check that does not apply.</p>
+ <p>A failure takes priority over a running job, a file difference, a skipped step or an unverified result. A difference can occur while a release is catching up. Before the first shared snapshot, the board can only show workflow results. These checks cover releases and selected files. They cannot confirm service uptime or the freshness of weather data.</p>
+ <p>Project rows show open work when a title prefix, label or branch path names the project. All open work counts toward the repository total. Issue and PR counts do not affect release health.</p>
  <h3>Tracing a change</h3><p>Search for a number such as <code>#222</code>, a full identifier such as <code>pierkeeper#817</code>, or a GitHub URL. All changes groups related work under its issue. Select an issue to switch between its PRs and commits. The list shows its most recent linked change.</p>
  <p>Links use references in PR titles, closing keywords and explicit references in PR or commit messages. Other mentions stay separate. Manually linked work without a text reference may be missing.</p>`
   for (let f of ['D', 'I', 'A', 'P', 'T', 'B', 'F', 'S', 'R', '-'])
@@ -688,6 +805,7 @@ function route(key) {
   }
   if (h === 'about') help()
   else if (h === 'problems') problemView()
+  else if (h.startsWith('project:')) projectView(h.slice(8))
   else if (h.startsWith('repo:')) repoView(h.slice(5))
   else if (h.startsWith('work:')) workView(...h.slice(5).split('|'))
 }
@@ -696,6 +814,7 @@ document.addEventListener('click', (e) => {
   if (!b) return
   const a = b.dataset
   if (a.work) workView(a.work, a.pick)
+  else if (a.project) projectView(a.project)
   else if (a.repo) repoView(a.repo)
   else if ('filter' in a) filter(a.r, a.filter)
   else if ('about' in a) help()
@@ -909,7 +1028,13 @@ function paint(value, partial = false) {
       .forEach((x, i) => (x.open = !!expanded[i]))
     $('drawer').scrollTop = offset
   } else if (!cache && !partial) route()
-  if (focus?.dataset?.work || focus?.dataset?.repo) {
+  if (focus?.matches('#tool-projects summary')) {
+    $('tool-projects')?.querySelector('summary').focus({ preventScroll: true })
+  } else if (focus?.dataset?.project) {
+    document
+      .querySelector(`${wasOpen ? '#inside' : '#pipelines'} [data-project="${focus.dataset.project}"]`)
+      ?.focus({ preventScroll: true })
+  } else if (focus?.dataset?.work || focus?.dataset?.repo) {
     const next = [...document.querySelectorAll('button')].find(
       (b) =>
         b.className === focus.className &&

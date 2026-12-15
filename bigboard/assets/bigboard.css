@@ -289,6 +289,7 @@ main.outer {
 }
 .skipped,
 .S,
+.na,
 .unknown,
 .empty {
   --tone: #67798b;
@@ -303,6 +304,7 @@ main.outer {
 }
 .running,
 .R,
+.different,
 .job {
   --tone: #935003;
   --fill: #b86b11;
@@ -324,6 +326,7 @@ main.outer {
   stroke-width: 2.5;
 }
 .skipped .node,
+.na .node,
 .unknown .node,
 .branch .node,
 .empty .node,
@@ -516,6 +519,101 @@ main.outer {
 }
 .arr:hover {
   color: var(--blue);
+}
+#tool-projects {
+  border-bottom: 1px solid var(--rule);
+  background: var(--soft);
+}
+#tool-projects summary,
+.project {
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  font-size: 13px;
+}
+#tool-projects summary {
+  cursor: pointer;
+  background: #edf4f7;
+  color: #345773;
+}
+#tool-projects summary::-webkit-details-marker {
+  display: none;
+}
+#tool-projects summary b {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+#tool-projects:not([open]) summary .ico {
+  transform: rotate(-90deg);
+}
+#tool-projects:not([open]) summary .desktop {
+  visibility: hidden;
+}
+#tool-projects summary .desktop {
+  font-size: 11px;
+  font-weight: 600;
+  padding-left: 8px;
+}
+#tool-projects summary:hover,
+.project:hover {
+  background: #e7f1f6;
+}
+#tool-projects :focus-visible {
+  outline-offset: -3px;
+}
+.project {
+  border-top: 1px solid #e5edf1;
+}
+.project-info {
+  grid-column: span 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-right: 24px;
+}
+summary .project-info > span {
+  font-size: 12px;
+}
+.project-name {
+  font-weight: 600;
+  padding-left: 25px;
+}
+.project-name small {
+  margin-left: 5px;
+  font-weight: 450;
+}
+.project-name .work-count {
+  color: var(--blue);
+  font-weight: 550;
+  display: inline-block;
+}
+.project:hover .project-name {
+  color: var(--blue);
+}
+.project .mini {
+  padding-left: 8px;
+}
+#tool-projects .project-info + .mini,
+#tool-projects summary .desktop:nth-child(2) {
+  margin-left: 10px;
+}
+.project .mini.na {
+  color: var(--muted);
+}
+:is(#tool-projects, #inside) :is(.na, .unknown, .skipped) {
+  --tone: #536778;
+}
+#inside .project-link {
+  width: 100%;
+  border-bottom: 1px solid var(--rule);
+  min-height: 44px;
+  color: var(--blue);
+  font-weight: 550;
+}
+#inside .project-link:hover {
+  background: var(--soft);
 }
 .foot {
   color: var(--muted);
@@ -839,6 +937,11 @@ dialog::backdrop {
   height: 13px;
   vertical-align: -2px;
 }
+#inside .small:not(.row) a,
+#inside .small .textbtn {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 #inside .item small {
   flex-shrink: 0;
   max-width: 42%;
@@ -963,6 +1066,26 @@ dialog::backdrop {
   display: none;
 }
 @media (max-width: 1100px) {
+  #tool-projects .project-info + .mini,
+  #tool-projects summary .desktop:nth-child(2) {
+    margin-left: 4px;
+  }
+  .project-name .work-count {
+    margin: 0;
+    display: block;
+  }
+  .project {
+    padding-block: 5px;
+  }
+  .project-info {
+    padding-right: 9px;
+  }
+  .project-name {
+    padding-left: 16px;
+  }
+  .project-name small {
+    margin-left: 2px;
+  }
   .outer {
     padding-inline: 22px;
   }
@@ -1009,6 +1132,18 @@ dialog::backdrop {
   }
 }
 @media (max-width: 920px) {
+  .project-info {
+    font-size: 12px;
+  }
+  .project-name {
+    padding-left: 5px;
+  }
+  .project-name small {
+    font-size: 11px;
+  }
+  .project .mini {
+    padding-left: 4px;
+  }
   .outer {
     padding-inline: 18px;
   }
@@ -1080,6 +1215,45 @@ dialog::backdrop {
   }
 }
 @media (max-width: 760px) {
+  #tool-projects .project-info + .mini {
+    margin-left: 0;
+  }
+  #tool-projects summary,
+  .project {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 9px 14px;
+    row-gap: 7px;
+  }
+  .project-info {
+    grid-column: 1/-1;
+    padding-right: 0;
+    font-size: 13px;
+  }
+  .project-name {
+    padding-left: 0;
+  }
+  .project .mini {
+    justify-content: center;
+    gap: 4px;
+    font-size: 11px;
+    padding-left: 0;
+  }
+  .project .mini .mobile {
+    color: var(--muted);
+    order: 1;
+  }
+  .project .mini .node {
+    width: 16px;
+    height: 16px;
+  }
+  .project .step-label,
+  .project .arr {
+    display: none;
+  }
+  .project .tag,
+  summary .project-info > span {
+    font-size: 11px;
+  }
   .mobile {
     display: inline;
   }
