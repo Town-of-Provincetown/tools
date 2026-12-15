@@ -20,12 +20,22 @@ jobs:
           bash scripts/test-alpha-check.sh
           bash scripts/test-pages-recovery.sh
           bash scripts/test-tool-release.sh
-  verified:
+  review:
     needs: scope
     environment: tools-release-maintenance
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Reviewed $GITHUB_SHA"
+  verified:
+    needs: [scope, review]
+    if: always()
     name: Tools verified production
     runs-on: ubuntu-latest
     steps:
+      - run: test "$SCOPE" = success && test "$REVIEW" = success
+        env:
+          SCOPE: ${{ needs.scope.result }}
+          REVIEW: ${{ needs.review.result }}
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
