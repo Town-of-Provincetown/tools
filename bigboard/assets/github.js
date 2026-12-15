@@ -702,6 +702,90 @@ const Bigboard = (() => {
         .join('')
   }
 
+  // Apply recent signed deliveries to an in-memory view. The next GitHub read
+  // reconciles it. Never persist tentative events as a successful API response.
+  function overlay(cache, events) {
+    const view = { ...cache, repos: { ...cache.repos } }
+    for (const e of [...events].reverse()) {
+      if (!Object.hasOwn(cache.repos, e.repo)) continue
+      const checked = e.type === 'issues' ? cache.started : cache.repos[e.repo].checked
+      if (Date.parse(e.at) <= Date.parse(checked)) continue
+      if (view.repos[e.repo] === cache.repos[e.repo])
+        view.repos[e.repo] = structuredClone(cache.repos[e.repo])
+      const r = view.repos[e.repo],
+        pipe = r.pipeline
+      const key = e.repo + '#' + e.number
+      if ((e.type === 'issues' || e.type === 'pull_request') && Number.isSafeInteger(e.number)) {
+        const isPR = e.type === 'pull_request'
+        const items = isPR ? r.pulls : r.issues
+        const last = items[key]
+        if (last && Date.parse(last.at) > Date.parse(e.updated)) continue
+        if (e.action === 'deleted' || e.action === 'transferred') {
+          delete items[key]
+          continue
+        }
+        const item = {
+          labels: [],
+          ...last,
+          at: e.updated || e.at,
+          title: e.title,
+          state: e.state.toUpperCase(),
+        }
+        if (isPR) {
+          item.base = e.branch
+          item.branch = last?.branch || 'Pull request'
+          item.sha = e.sha || last?.sha
+          item.issues = { ...last?.issues, ...links(e.repo, e.title) }
+          if (e.state === 'merged') item.merged = last?.merged || item.at
+          else item.head = item.sha
+        }
+        items[key] = item
+      }
+      if (!validSHA(e.sha)) continue
+      if (e.type === 'push' && branches.includes(e.branch)) {
+        const i = branches.indexOf(e.branch),
+          gate = pipe.gates[i]
+        if (gate.head !== e.sha) {
+          gate.head = e.sha
+          if (!pipe.parts.length) {
+            gate.state = 'branch'
+            for (const field of ['sha', 'at', 'link', 'error']) delete gate[field]
+          }
+          r.graph[e.sha] ??= {
+            title: e.title || 'New commit',
+            at: e.at,
+            parents: [],
+            issues: links(e.repo, '', e.title),
+          }
+        }
+      }
+      if (e.type === 'deployment_status' && e.repo === 'pierkeeper') {
+        const i = ['pierkeeper / dev', 'pierkeeper / staging', 'pierkeeper / production'].indexOf(e.title)
+        if (
+          i >= 0 &&
+          pipe.gates[i].head === e.sha &&
+          outcome(e.action) !== 'unknown' &&
+          !(Date.parse(pipe.gates[i].at) > Date.parse(e.updated))
+        ) {
+          record(pipe, i, {
+            sha: e.sha,
+            state: outcome(e.action),
+            at: e.updated || e.at,
+            id: e.deployment,
+            link: base + e.repo + '/deployments',
+          })
+        }
+      }
+      if (e.run && e.title) {
+        const checks = (pipe.checks[e.sha] ??= {})
+        const link = base + e.repo + '/actions/runs/' + e.run + (e.job ? '/job/' + e.job : '')
+        if (e.title !== '__proto__')
+          checks[e.title] = { state: outcome(e.action), at: e.at, link, sha: e.sha }
+      }
+    }
+    return view
+  }
+
   function model(cache) {
     const data = { started: cache.started, at: cache.at, repos: {}, issues: {}, pulls: {}, commits: {} }
     for (const [name, repo] of Object.entries(cache.repos)) {
@@ -1040,6 +1124,7 @@ const Bigboard = (() => {
   }
   return {
     isSnapshot,
+    overlay,
     client,
     sync,
     model,
