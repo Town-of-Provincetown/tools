@@ -4,6 +4,58 @@ const Bigboard = (() => {
   const org = 'Town-of-Provincetown'
   const base = 'https://github.com/' + org + '/'
   const branches = ['development', 'staging', 'production']
+  const toolsSite = 'https://town-of-provincetown.github.io/tools/'
+  const siteURL = (i, file) => toolsSite + (i === 2 ? '' : branches[i] + '/') + file
+  // Both Alpha projects use one release group in v1 snapshots, but each
+  // has its own published revision. The redirect belongs to Forecast.
+  const alphaGroup = 'Bid Manager + Lex Lean'
+  const projects = [
+    {
+      id: 'bid-manager',
+      name: 'Bid Manager',
+      level: 'Alpha',
+      files: ['bid-manager/revision.txt'],
+      note: 'Bid Manager builds and promotes with Lex Lean. Its revision file identifies the Bid Manager source tree.',
+    },
+    {
+      id: 'lex-lean',
+      name: 'Lex Lean',
+      level: 'Alpha',
+      files: ['lex-lean/revision.txt'],
+      note: 'Lex Lean builds and promotes with Bid Manager. Its revision file identifies the Lex Lean source tree.',
+    },
+    {
+      id: 'harbormaster-forecast',
+      name: 'Harbormaster Forecast',
+      level: 'Beta',
+      files: ['harbormaster-forecast/index.html', 'wind-and-tide/index.html'],
+      note: 'Forecast shares tests and development with Water Level. Its own promotion PRs also publish the Wind and Tide redirect.',
+    },
+    {
+      id: 'water-level',
+      name: 'Water Level',
+      level: 'GA',
+      files: ['water-level/index.html'],
+      note: 'Water Level shares tests and development with Forecast. It has separate promotion PRs and requires production approval.',
+    },
+    {
+      id: 'bigboard',
+      name: 'Bigboard',
+      files: [
+        'bigboard/index.html',
+        'bigboard/assets/board.js',
+        'bigboard/assets/github.js',
+        'bigboard/assets/bigboard.css',
+      ],
+      note: 'Bigboard follows the portal. The scheduled check compares its page, scripts and stylesheet on branches that include it.',
+    },
+    {
+      id: 'portal',
+      name: 'Harbor Tools portal',
+      files: ['index.html', 'catalog-pin.json'],
+      note: 'The portal follows each branch. The scheduled check compares its home page and catalog pin.',
+    },
+  ]
   const minute = 60_000
   const routes = {
     pierkeeper: [
@@ -49,7 +101,7 @@ const Bigboard = (() => {
     tools: [
       'GitHub Pages',
       'Tool tests',
-      'Bid Manager and Lex Lean advance together. Forecast and Water Level share a development preview, then use separate promotion PRs. Water Level requires production approval. Bigboard follows the portal on each branch.',
+      'Bid Manager and Lex Lean advance together. Forecast and Water Level share a development preview, then use separate promotion PRs. Bigboard and the Harbor Tools portal follow each branch.',
       'Build Alpha and test protected tools',
       'Promote by tool and check the URL',
       'Publish selected paths with recovery checks',
@@ -378,15 +430,25 @@ const Bigboard = (() => {
     }
   }
 
+  function worst(results) {
+    for (const state of ['failed', 'running', 'different', 'skipped', 'unknown', 'ok']) {
+      const match = results.find((r) => r?.state === state)
+      if (match) return match
+    }
+    return { state: 'na' }
+  }
+
   function tools(out, runs, pulls, graph, find, jobs) {
     const lines = [
-      ['Bid Manager + Lex Lean', 'alpha'],
+      [alphaGroup, 'alpha'],
       ['Harbormaster Forecast', 'harbormaster-forecast'],
       ['Water Level', 'water-level'],
     ]
     const proof = new Map()
     for (const run of runs) {
-      const match = run.name.match(/^(harbormaster-forecast|water-level) to (staging|production) (\d+)$/)
+      const match = run.name
+        .trim()
+        .match(/^(harbormaster-forecast|water-level) to (staging|production) (\d+)$/)
       if (
         !match ||
         run.conclusion !== 'success' ||
@@ -432,10 +494,8 @@ const Bigboard = (() => {
           return j ? result('tools', alpha, j) : { state: 'unknown' }
         }
         const prefix = (i ? slug : 'both') + ' to ' + b
-        const x = find(
-          'release.yml',
-          (r) => r.name.trim().startsWith(prefix) && r.head_branch === 'production',
-        )
+        const pattern = new RegExp('^' + prefix + (i ? ' [1-9]\\d*' : '') + '$')
+        const x = find('release.yml', (r) => pattern.test(r.name.trim()) && r.head_branch === 'production')
         const info = result('tools', x)
         const number = Number(x?.name.trim().slice(prefix.length))
         if (number) {
@@ -447,13 +507,13 @@ const Bigboard = (() => {
       out.parts.push({ name, stages })
     }
     for (const [i, g] of out.gates.entries()) {
-      const group = out.parts.map((p) => p.stages[i])
-      const problem = ['failed', 'running', 'skipped', 'unknown']
-        .map((s) => group.find((a) => a.state === s))
-        .find(Boolean)
-      Object.assign(g, problem || { state: 'tool' })
+      const result = worst(out.parts.map((p) => p.stages[i]))
+      Object.assign(g, result.state === 'ok' ? { state: 'tool' } : result)
     }
-    out.evidence['Alpha build'] = result('tools', find('alpha.yml'))
+    out.evidence['Alpha build'] = result(
+      'tools',
+      find('alpha.yml', (r) => r.head_branch === 'development'),
+    )
     out.evidence['Maintenance review'] = result('tools', find('maintenance.yml'))
   }
 
@@ -665,7 +725,8 @@ const Bigboard = (() => {
       }
     }
     if (name === 'tools') {
-      check(onHead('checked-dev.yml', 0))
+      // A later Alpha-only change does not run the protected tools' tests.
+      check(find('checked-dev.yml', (r) => r.head_branch === 'development' && r.event === 'push'))
       await getJobs(find('pages.yml', (x) => x.name === 'Promote Alpha'))
       tools(out, runs, pulls, graph, find, job)
     }
@@ -786,6 +847,72 @@ const Bigboard = (() => {
     return view
   }
 
+  // Count only explicit project names, labels and branch paths. Do not
+  // assign unscoped repository work to every project or score it as a failure.
+  function projectWork(project, current) {
+    const ids = project.id === 'harbormaster-forecast' ? [project.id, 'wind-and-tide'] : [project.id]
+    const names = ids.map((id) => (id === 'portal' ? project.name.toLowerCase() : id.replaceAll('-', ' ')))
+    const normalize = (s = '') => s.toLowerCase().replaceAll('-', ' ')
+    const matches = (item) => {
+      if (!['OPEN', 'DRAFT'].includes(item.state)) return false
+      const title = normalize(item.title).replace(/^\[([^\]]+)\]/, '$1:')
+      return (
+        names.some((name) => title === name || title.startsWith(name + ':')) ||
+        item.labels?.some((l) => names.includes(normalize(l))) ||
+        item.branch?.split('/').some((part) => ids.includes(part))
+      )
+    }
+    return [current.issues, current.pulls].map((items) => Object.keys(items).filter((k) => matches(items[k])))
+  }
+
+  // Expand the existing group records at render time, including snapshots
+  // cached before per-project Pages comparisons were available.
+  function toolModel(out, current, sharedAt) {
+    const builds = { alpha: out.evidence['Alpha build'] || { state: 'unknown' }, protected: out.ci }
+    out.projects = projects.map((project) => {
+      const alpha = project.level === 'Alpha'
+      const group = out.parts.find((p) => p.name === (alpha ? alphaGroup : project.name))
+      const check = project.level ? (alpha ? builds.alpha : builds.protected) : { state: 'na' }
+      const stages = out.gates.map(({ head }, i) => {
+        const run = project.level ? group?.stages[i] || { state: 'unknown' } : null
+        // Require the corresponding promotion PR even for older snapshots.
+        if (run?.state === 'ok' && i && !alpha) {
+          const pull = current.pulls['tools#' + run.pr]
+          const proof = out.events[i][pull?.sha]
+          if (!pull?.merged || proof?.[3] !== project.name || proof[4] !== run.pr || proof[2] !== run.link) {
+            run.state = 'unknown'
+            run.reason = 'No matching merged promotion PR'
+          }
+        }
+        const sample = current.pages?.[i]
+        // An earlier comparison cannot certify a newer branch or release.
+        const page =
+          sample?.head === head && !(Date.parse(run?.at) > Date.parse(sharedAt))
+            ? sample?.checks[project.id]
+            : null
+        const workflowOnly = !current.pages && run
+        const state = workflowOnly ? run.state : worst([run, page || { state: 'unknown' }]).state
+        return { state, run, page, head }
+      })
+      const work = projectWork(project, current)
+      return { ...project, work, check, stages, state: worst([check, ...stages]).state }
+    })
+    out.pagesAt = current.pages && sharedAt
+    out.evidence['Forecast + Water Level tests'] = builds.protected
+    out.ci = { state: worst(Object.values(builds)).state, label: 'Shared checks' }
+    out.gates = out.gates.map(({ head, gate }, i) => {
+      const results = out.projects.map((p) => p.stages[i]).filter((s) => s.state !== 'na')
+      const { state } = worst(results)
+      return {
+        head,
+        gate,
+        state: state === 'ok' ? 'tool' : state,
+        passed: results.filter((s) => s.state === 'ok').length,
+        total: results.length,
+      }
+    })
+  }
+
   function model(cache) {
     const data = { started: cache.started, at: cache.at, repos: {}, issues: {}, pulls: {}, commits: {} }
     for (const [name, repo] of Object.entries(cache.repos)) {
@@ -797,6 +924,7 @@ const Bigboard = (() => {
       Object.fromEntries(Object.entries(refs || {}).filter(([k]) => Object.hasOwn(data.issues, k)))
     for (const [name, current] of Object.entries(cache.repos)) {
       const out = data.repos[name]
+      if (name === 'tools') toolModel(out, current, cache.sharedAt)
       const locate = locator(out, current.graph)
       out.counts = [Object.keys(current.issues).length, Object.keys(current.pulls).length]
       out.open = [current.issues, current.pulls].map(
@@ -1123,6 +1251,9 @@ const Bigboard = (() => {
     )
   }
   return {
+    projects,
+    siteURL,
+    worst,
     isSnapshot,
     overlay,
     client,

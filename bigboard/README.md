@@ -10,6 +10,22 @@
 - A merged PR follows its merge commit. Other PRs follow their current head. Issue links come from PR titles, closing keywords and explicit references such as `Refs #123` in PRs and commits. Other mentions are listed separately. GitHub sidebar links without a text reference can be absent.
 - Expand **Activity** for recent events and their timestamps. **Live activity** means this tab has a connection to the Railway receiver and that instance has received a signed GitHub delivery. When deliveries are unavailable the list shows recent workflow runs. The checked time above the board shows the latest complete data read.
 
+## Compare projects in Tools
+
+Expand **Project health** under **tools**. Choose a row to inspect its checks, promotion PRs, published files and open work. Copy the page address to share the project. The repository totals count each issue and PR once. A project shows open work with a matching title prefix such as `Harbormaster Forecast:` or `[Bigboard]`, an exact project label or a matching branch path segment.
+
+| Project | Release evidence | Files compared with each branch |
+| --- | --- | --- |
+| Bid Manager and Lex Lean · Alpha | Shared build and promotion jobs | Each project’s own `revision.txt` against its directory ID |
+| Harbormaster Forecast · Beta | Shared tests and development preview with Water Level, then Forecast promotion PRs | Forecast and Wind and Tide redirect entry pages |
+| Water Level · GA | Shared tests and development preview, then separate PRs and production approval | Water Level entry page |
+| Bigboard | Published with the portal on branches that include it | Entry page, scripts and stylesheet |
+| Harbor Tools portal | Published from each branch | Entry page and catalog pin |
+
+**Healthy** means all applicable results passed. A failure takes priority over running, differing, skipped or unverified results, in that order. **Differs** can mean publication is still catching up. An HTTP 404 for an expected file is a failure. An unavailable comparison is unverified. **N/A** excludes an inapplicable check or environment from the comparison.
+
+The scheduled sync compares public Pages files with the exact Git trees for the three branch tips. No extra browser requests are required. Until the first snapshot with comparisons arrives, the four managed tools use their workflow records alone. A newer branch or release invalidates the corresponding file comparison until the next sync. Open work, service uptime and the freshness of external feeds do not determine release health.
+
 ## How Bigboard identifies a release
 
 | Repository | Evidence |
