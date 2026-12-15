@@ -177,7 +177,7 @@ function github() {
     base: { ref: 'development' },
     updated_at: now,
   }
-  const state = { issue, pr, calls, changes: [], limit: false, fail: false }
+  const state = { issue, pr, calls, queries: [], changes: [], limit: false, fail: false }
   const fetcher = async (url, init) => {
     const { pathname, searchParams } = new URL(url)
     const path = pathname.replace(`/repos/${org}/sample/`, '/')
@@ -185,7 +185,13 @@ function github() {
     assert.equal(init.credentials, 'omit')
     assert.equal(init.referrerPolicy, 'no-referrer')
     if (path === '/search/issues') {
-      const items = searchParams.get('q').includes('is:issue') ? [issue] : state.changes
+      const query = searchParams.get('q')
+      const kinds = query.match(/\bis:(?:issue|pr)\b/g)
+      if (kinds?.length !== 1) return response({ message: 'A search type is required' }, {}, 422)
+      state.queries.push(kinds[0])
+      const items = query.includes('updated:2008-')
+        ? [issue]
+        : state.changes.filter((i) => Boolean(i.pull_request) === (kinds[0] === 'is:pr'))
       return response({ items, total_count: items.length })
     }
     if (state.limit)
@@ -224,7 +230,7 @@ test('discovery, pagination and incremental PR updates use the public API withou
   x.calls.length = 0
   x.changes = [{ ...x.issue, title: 'Renamed' }]
   const next = await B.sync(x.api, initial)
-  assert.deepEqual(x.calls, ['/search/issues'])
+  assert.deepEqual(x.calls, ['/search/issues', '/search/issues'])
   assert.equal(B.model(next).issues['sample#1'].title, 'Renamed')
   assert.equal(B.model(initial).issues['sample#1'].title, 'First issue')
   x.pr.updated_at = new Date(Date.now() + 1000).toISOString()
@@ -234,6 +240,15 @@ test('discovery, pagination and incremental PR updates use the public API withou
   const merged = B.model(await B.sync(x.api, next))
   assert.deepEqual(merged.repos.sample.open, [1, 0])
   assert.equal(merged.pulls['sample#2'].flags, 'B--')
+})
+
+test('the first load uses one typed search and each refresh requests issues and PRs separately', async () => {
+  const x = github()
+  const initial = await B.sync(x.api, null)
+  assert.deepEqual(x.queries, ['is:issue'])
+  const next = await B.sync(x.api, initial)
+  await B.sync(x.api, next)
+  assert.deepEqual(x.queries, ['is:issue', 'is:issue', 'is:pr', 'is:issue', 'is:pr'])
 })
 
 test('core exhaustion preserves evidence, continues issue updates and retries outstanding PRs', async () => {

@@ -244,9 +244,9 @@ const Bigboard = (() => {
     // avoid silently discarding GitHub Search results beyond its 1,000-row cap.
     const rows = new Map()
     const first = since ? Date.parse(since) - 2 * minute : Date.UTC(2008, 0, 1)
-    async function windowOfWork(from, to) {
+    async function windowOfWork(from, to, kind) {
       const iso = (t) => new Date(t).toISOString().slice(0, 19) + 'Z'
-      const query = `org:${org} is:public ${since ? '' : 'is:issue '}updated:${iso(from)}..${iso(to)}`
+      const query = `org:${org} is:public is:${kind} updated:${iso(from)}..${iso(to)}`
       for (let page = 1; ; page++) {
         // A large initial read can take more than one Search rate window.
         // Wait between pages so the next attempt doesn't restart at page one.
@@ -278,11 +278,15 @@ const Bigboard = (() => {
           // Repeat the last second on the next window to keep timestamp ties.
           const end = Date.parse(response.items.at(-1)?.updated_at)
           if (!(end < to && end >= from)) throw new Error('Too many updates in one second')
-          return windowOfWork(from, end)
+          return windowOfWork(from, end, kind)
         }
       }
     }
-    await windowOfWork(first, Date.now() + minute)
+    // App-backed GitHub connections return HTTP 422 for a mixed-type search.
+    // A full read gets all PRs from /pulls, so it only needs the issue search.
+    const end = Date.now() + minute
+    await windowOfWork(first, end, 'issue')
+    if (since) await windowOfWork(first, end, 'pr')
     return rows
   }
 
