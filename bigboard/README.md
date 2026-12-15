@@ -12,7 +12,7 @@
 
 ## Compare projects in Tools
 
-Expand **Project health** under **tools**. Choose a row to inspect its checks, promotion PRs, published files and open work. Copy the page address to share the project. The repository totals count each issue and PR once. A project shows open work with a matching title prefix such as `Harbormaster Forecast:` or `[Bigboard]`, an exact project label or a matching branch path segment.
+Select **6 projects** beside **tools** to expand the project list. Choose a row to inspect its checks, promotion PRs, published files and open work. Copy the page address to share the project. The repository totals count each issue and PR once. A project shows open work with a matching title prefix such as `Harbormaster Forecast:` or `[Bigboard]`, an exact project label or a matching branch path segment.
 
 | Project | Release evidence | Files compared with each branch |
 | --- | --- | --- |

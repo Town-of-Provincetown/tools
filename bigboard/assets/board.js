@@ -136,8 +136,6 @@ function workCount([issues, prs]) {
     .join(' · ')
 }
 function projectRows(projects) {
-  const open = $('tool-projects')?.open ?? true
-  const passed = projects.filter((p) => p.state === 'ok').length
   const rows = projects.map((p) => {
     const steps = [p.check, ...p.stages]
     const count = workCount(p.work)
@@ -154,11 +152,17 @@ function projectRows(projects) {
       ${tag(p.state, health(p.state))}</span>
       ${results.join('')}<span class="arr">${icon('right')}</span></button>`
   })
-  return `<details id="tool-projects" ${open ? 'open' : ''}>
-    <summary class="gridline"><span class="project-info"><b>${icon('down')} Project health</b>
-      <span>${passed} of ${projects.length} healthy</span></span>
-      ${projectSteps.map((step) => `<span class="desktop" aria-hidden="true">${step}</span>`).join('')}
-    </summary>${rows.join('')}</details>`
+  return `<div id="tool-projects" ${$('tool-projects')?.hidden === false ? '' : 'hidden'}>${rows.join('')}</div>`
+}
+
+function repoName(r, x) {
+  const name = `<button data-repo="${esc(r)}" class="rname">${mark(r)}<span><b>${esc(r)}</b><small>${esc(x.service)}</small></span></button>`
+  if (!x.projects) return name
+  const count = x.projects.length
+  const passed = x.projects.filter((p) => p.state === 'ok').length
+  return `<div class="tools-name">${name}
+    <button id="project-toggle" aria-controls="tool-projects" aria-expanded="${$('tool-projects')?.hidden === false}"
+      aria-label="${count} projects, ${passed} healthy" title="${passed} of ${count} healthy">${count} projects ${icon('down')}</button></div>`
 }
 
 function overview() {
@@ -199,7 +203,7 @@ function overview() {
     <span class="mobile">${gateName}</span>${node(state)}<span class="stat"><b>${text}</b><small class="${i && state !== 'skipped' && !s.total ? 'mono' : ''}">${esc(sub)}</small></span></button>`
       }
       return `<div class="gridline repo">
-   <button data-repo="${esc(r)}" class="rname">${mark(r)}<span><b>${esc(r)}</b><small>${esc(x.service)}</small></span></button>
+   ${repoName(r, x)}
    ${qty(x.open[0], 'open', 'issue', 'issues') + qty(x.open[1], 'review', 'pr', 'PRs')}
    ${[x.ci, ...x.gates].map(lane).join('')}
    <button data-repo="${esc(r)}" class="arr" aria-label="View ${esc(r)} pipeline">${icon('right')}</button></div>
@@ -813,7 +817,11 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('button')
   if (!b) return
   const a = b.dataset
-  if (a.work) workView(a.work, a.pick)
+  if (b.id === 'project-toggle') {
+    const rows = $('tool-projects')
+    rows.hidden = !rows.hidden
+    b.setAttribute('aria-expanded', String(!rows.hidden))
+  } else if (a.work) workView(a.work, a.pick)
   else if (a.project) projectView(a.project)
   else if (a.repo) repoView(a.repo)
   else if ('filter' in a) filter(a.r, a.filter)
@@ -1028,8 +1036,8 @@ function paint(value, partial = false) {
       .forEach((x, i) => (x.open = !!expanded[i]))
     $('drawer').scrollTop = offset
   } else if (!cache && !partial) route()
-  if (focus?.matches('#tool-projects summary')) {
-    $('tool-projects')?.querySelector('summary').focus({ preventScroll: true })
+  if (focus?.id === 'project-toggle') {
+    $('project-toggle')?.focus({ preventScroll: true })
   } else if (focus?.dataset?.project) {
     document
       .querySelector(`${wasOpen ? '#inside' : '#pipelines'} [data-project="${focus.dataset.project}"]`)
