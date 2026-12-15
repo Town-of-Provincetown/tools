@@ -6,23 +6,23 @@ const Bigboard = (() => {
   const branches = ['development', 'staging', 'production']
   const toolsSite = 'https://town-of-provincetown.github.io/tools/'
   const siteURL = (i, file) => toolsSite + (i === 2 ? '' : branches[i] + '/') + file
-  // Both Alpha projects use one release group in v1 snapshots, but each
-  // has its own published revision. The redirect belongs to Forecast.
-  const alphaGroup = 'Bid Manager + Lex Lean'
+  // Older v1 snapshots predate Bigboard's inclusion in the Alpha build.
+  const legacyAlphaGroup = 'Bid Manager + Lex Lean'
+  const alphaGroup = legacyAlphaGroup + ' + Bigboard'
   const projects = [
     {
       id: 'bid-manager',
       name: 'Bid Manager',
       level: 'Alpha',
       files: ['bid-manager/revision.txt'],
-      note: 'Bid Manager builds and promotes with Lex Lean. Its revision file identifies the Bid Manager source tree.',
+      note: 'Bid Manager shares the Alpha build with Lex Lean and Bigboard. Its revision file identifies the Bid Manager source tree.',
     },
     {
       id: 'lex-lean',
       name: 'Lex Lean',
       level: 'Alpha',
       files: ['lex-lean/revision.txt'],
-      note: 'Lex Lean builds and promotes with Bid Manager. Its revision file identifies the Lex Lean source tree.',
+      note: 'Lex Lean shares the Alpha build with Bid Manager and Bigboard. Its revision file identifies the Lex Lean source tree.',
     },
     {
       id: 'harbormaster-forecast',
@@ -41,13 +41,15 @@ const Bigboard = (() => {
     {
       id: 'bigboard',
       name: 'Bigboard',
+      level: 'Alpha',
       files: [
+        'bigboard/revision.txt',
         'bigboard/index.html',
         'bigboard/assets/board.js',
         'bigboard/assets/github.js',
         'bigboard/assets/bigboard.css',
       ],
-      note: 'Bigboard follows the portal. The scheduled check compares its page, scripts and stylesheet on branches that include it.',
+      note: 'Bigboard shares the Alpha build with Bid Manager and Lex Lean. Each environment checks its revision, page, scripts and stylesheet.',
     },
     {
       id: 'portal',
@@ -101,7 +103,7 @@ const Bigboard = (() => {
     tools: [
       'GitHub Pages',
       'Tool tests',
-      'Bid Manager and Lex Lean advance together. Forecast and Water Level share a development preview, then use separate promotion PRs. Bigboard and the Harbor Tools portal follow each branch.',
+      'Bid Manager, Lex Lean and Bigboard advance together. Forecast and Water Level share a development preview, then use separate promotion PRs. The Harbor Tools portal follows each branch.',
       'Build Alpha and test protected tools',
       'Promote by tool and check the URL',
       'Publish selected paths with recovery checks',
@@ -871,8 +873,13 @@ const Bigboard = (() => {
     const builds = { alpha: out.evidence['Alpha build'] || { state: 'unknown' }, protected: out.ci }
     out.projects = projects.map((project) => {
       const alpha = project.level === 'Alpha'
-      const group = out.parts.find((p) => p.name === (alpha ? alphaGroup : project.name))
-      const check = project.level ? (alpha ? builds.alpha : builds.protected) : { state: 'na' }
+      const group = out.parts.find((p) =>
+        alpha
+          ? p.name === alphaGroup || (p.name === legacyAlphaGroup && project.id !== 'bigboard')
+          : p.name === project.name,
+      )
+      const build = alpha ? builds.alpha : builds.protected
+      const check = group ? build : { state: project.level ? 'unknown' : 'na' }
       const stages = out.gates.map(({ head }, i) => {
         const run = project.level ? group?.stages[i] || { state: 'unknown' } : null
         // Require the corresponding promotion PR even for older snapshots.
@@ -890,8 +897,9 @@ const Bigboard = (() => {
           sample?.head === head && !(Date.parse(run?.at) > Date.parse(sharedAt))
             ? sample?.checks[project.id]
             : null
-        const workflowOnly = !current.pages && run
-        const state = workflowOnly ? run.state : worst([run, page || { state: 'unknown' }]).state
+        let state = worst([run, page || { state: 'unknown' }]).state
+        if (!current.pages && run) state = run.state
+        if (page?.state === 'na') state = 'na'
         return { state, run, page, head }
       })
       const work = projectWork(project, current)

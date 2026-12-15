@@ -58,8 +58,8 @@ const treeAPI = {
   async get(path) {
     const head = path.match(/^repos\/Town-of-Provincetown\/tools\/git\/trees\/(\w+)\?recursive=1$/)[1]
     const tree = []
+    assert.ok(heads.includes(head))
     for (const project of B.projects) {
-      if (project.id === 'bigboard' && head !== heads[2]) continue
       tree.push({ path: project.id, sha: heads[0] })
       for (const file of project.files) tree.push({ path: file, sha: blob })
     }
@@ -82,6 +82,7 @@ function projects(cache) {
 
 test('legacy group evidence expands to projects without inventing portal releases or changing totals', async () => {
   const c = await fixture()
+  c.repos.tools.pipeline.parts[0].name = 'Bid Manager + Lex Lean'
   const original = structuredClone(c)
   const p = projects(c)
   assert.equal(p['bid-manager'].check.link, p['lex-lean'].check.link)
@@ -95,7 +96,35 @@ test('legacy group evidence expands to projects without inventing portal release
   assert.deepEqual(c, original)
 })
 
-test('actual file checks distinguish Alpha projects and exclude absent portal branches', async () => {
+test('Bigboard shows promotion evidence before the first scheduled file comparison', async () => {
+  const c = await fixture()
+  const p = projects(c)
+  assert.equal(p.bigboard.state, 'ok')
+  assert.equal(p.bigboard.check.link, p['bid-manager'].check.link)
+  assert.deepEqual(
+    p.bigboard.stages.map((s) => s.run.link),
+    p['lex-lean'].stages.map((s) => s.run.link),
+  )
+  assert.equal(p.portal.state, 'unknown')
+})
+
+test('a legacy branch with no Bigboard directory has no published dashboard to check', async () => {
+  const c = await fixture()
+  const { pipeline } = c.repos.tools
+  const legacy = {
+    async get(path) {
+      const { tree } = await treeAPI.get(path)
+      return { tree: tree.filter((entry) => !entry.path.startsWith('bigboard')) }
+    },
+  }
+  c.repos.tools.pages = await checkPages(legacy, pipeline.gates, async () => new Response(body))
+  assert.deepEqual(
+    projects(c).bigboard.stages.map((s) => s.state),
+    ['na', 'na', 'na'],
+  )
+})
+
+test('actual file checks distinguish all three Alpha projects', async () => {
   const c = await fixture()
   await pages(c, { 'staging/lex-lean/revision.txt': () => new Response(heads[1]) })
   const p = projects(c)
@@ -105,19 +134,36 @@ test('actual file checks distinguish Alpha projects and exclude absent portal br
   assert.equal(p['lex-lean'].stages[1].page.file, 'lex-lean/revision.txt')
   assert.deepEqual(
     p.bigboard.stages.map((s) => s.state),
-    ['na', 'na', 'ok'],
+    ['ok', 'ok', 'ok'],
   )
+  assert.equal(p.bigboard.level, 'Alpha')
+  assert.equal(p.bigboard.check.link, p['bid-manager'].check.link)
+  assert.equal(p.bigboard.stages[2].run.link, p['lex-lean'].stages[2].run.link)
   assert.equal(p.bigboard.state, 'ok')
   assert.equal(p.portal.state, 'ok')
   const { gates } = B.model(c).repos.tools
   assert.deepEqual(
     gates.map((g) => [g.state, g.passed, g.total]),
     [
-      ['tool', 5, 5],
-      ['different', 4, 5],
+      ['tool', 6, 6],
+      ['different', 5, 6],
       ['tool', 6, 6],
     ],
   )
+})
+
+test('a stale Bigboard revision or asset affects only its own published site', async () => {
+  const c = await fixture()
+  await pages(c, {
+    'staging/bigboard/revision.txt': () => new Response(heads[1]),
+    'bigboard/assets/github.js': () => new Response('stale'),
+  })
+  const p = projects(c)
+  assert.equal(p.bigboard.stages[1].page.file, 'bigboard/revision.txt')
+  assert.equal(p.bigboard.stages[2].page.file, 'bigboard/assets/github.js')
+  assert.equal(p.bigboard.state, 'different')
+  assert.equal(p['lex-lean'].state, 'ok')
+  assert.equal(p['bid-manager'].state, 'ok')
 })
 
 test('missing and unreadable files are distinct and the legacy redirect affects only Forecast', async () => {
@@ -153,6 +199,7 @@ test('shared failures, active jobs, skipped jobs and unmatched promotions stay s
   const p = projects(c)
   assert.equal(p['bid-manager'].state, 'failed')
   assert.equal(p['lex-lean'].state, 'failed')
+  assert.equal(p.bigboard.state, 'failed')
   assert.equal(p['lex-lean'].stages[1].state, 'skipped')
   assert.equal(p['water-level'].state, 'running')
   assert.equal(p['harbormaster-forecast'].state, 'unknown')
