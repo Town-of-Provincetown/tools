@@ -96,6 +96,34 @@ test('legacy group evidence expands to projects without inventing portal release
   assert.deepEqual(c, original)
 })
 
+test('Bigboard shows promotion evidence before the first scheduled file comparison', async () => {
+  const c = await fixture()
+  const p = projects(c)
+  assert.equal(p.bigboard.state, 'ok')
+  assert.equal(p.bigboard.check.link, p['bid-manager'].check.link)
+  assert.deepEqual(
+    p.bigboard.stages.map((s) => s.run.link),
+    p['lex-lean'].stages.map((s) => s.run.link),
+  )
+  assert.equal(p.portal.state, 'unknown')
+})
+
+test('a legacy branch with no Bigboard directory has no published dashboard to check', async () => {
+  const c = await fixture()
+  const { pipeline } = c.repos.tools
+  const legacy = {
+    async get(path) {
+      const { tree } = await treeAPI.get(path)
+      return { tree: tree.filter((entry) => !entry.path.startsWith('bigboard')) }
+    },
+  }
+  c.repos.tools.pages = await checkPages(legacy, pipeline.gates, async () => new Response(body))
+  assert.deepEqual(
+    projects(c).bigboard.stages.map((s) => s.state),
+    ['na', 'na', 'na'],
+  )
+})
+
 test('actual file checks distinguish all three Alpha projects', async () => {
   const c = await fixture()
   await pages(c, { 'staging/lex-lean/revision.txt': () => new Response(heads[1]) })
