@@ -17,7 +17,8 @@ while read -r old new ref; do
 done
 HOOK
 chmod +x "$tmp/remote/hooks/pre-receive"
-echo changed >> lex-lean/index.html
+echo changed >> bigboard/assets/board.js
+echo retained >> water-level/index.html
 git -c user.name=test -c user.email=test@example.invalid commit -qam changed
 candidate=$(git rev-parse HEAD)
 if git push origin HEAD:production 2>/dev/null; then exit 1; fi
@@ -29,11 +30,21 @@ curl() {
   case "$*" in
     *bid-manager/revision.txt*) git rev-parse "$candidate:bid-manager";;
     *lex-lean/revision.txt*) git rev-parse "$candidate:lex-lean";;
+    *bigboard/revision.txt*) git rev-parse "${board_ref:-$candidate}:bigboard";;
+    *bigboard/*\?check=*)
+      local path="${!#}"
+      path="${path#*bigboard/}"
+      git show "$candidate:bigboard/${path%%\?*}" ;;
   esac
 }
+sleep() { :; }
 export candidate
-export -f gh curl
+export -f gh curl sleep
+if board_ref="$base" bash scripts/finish-alpha.sh production "$candidate" "$base"; then exit 1; fi
+test ! -e "$proof"
+test "$(git rev-parse origin/production)" = "$base"
 bash scripts/finish-alpha.sh production "$candidate" "$base"
 test "$(git rev-parse origin/production)" = "$(cat "$proof")"
-git diff --exit-code "$candidate" origin/production -- lex-lean
-echo 'Unchecked push refused and changed Alpha commit verified before push'
+git diff --exit-code "$candidate" origin/production -- bid-manager lex-lean bigboard
+git diff --exit-code "$base" origin/production -- water-level
+echo 'Unchecked push and stale Bigboard refused. Only the verified Alpha change advanced.'

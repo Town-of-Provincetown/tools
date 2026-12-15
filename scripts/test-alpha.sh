@@ -10,7 +10,7 @@ base=$(git rev-parse HEAD)
 git update-ref refs/tags/checked-development "$base"
 git update-ref refs/remotes/origin/production "$base"
 git update-ref refs/remotes/origin/staging "$base"
-for tool in water-level harbormaster-forecast lex-lean; do echo pending >> "$tool/index.html"; done
+for tool in water-level harbormaster-forecast lex-lean bigboard; do echo pending >> "$tool/index.html"; done
 echo pending >> index.html
 git -c user.name=Test -c user.email=test@example.invalid commit -qam 'Mixed change'
 git update-ref refs/remotes/origin/development HEAD
@@ -34,5 +34,15 @@ for env in development staging production; do
     git show "$base:lex-lean/index.html" | cmp - "$site/lex-lean/index.html"
   fi
   diff -qr "$site/bid-manager" "$site/development/bid-manager"
+  for suffix in '' staging/ development/; do
+    ref=$base
+    if [[ $env == production || $suffix == development/ || $suffix == "$env/" ]]; then ref=HEAD; fi
+    dir="$site/${suffix}bigboard"
+    git show "$ref:bigboard/index.html" | cmp - "$dir/index.html"
+    git rev-parse "$ref:bigboard" | cmp - "$dir/revision.txt"
+    test ! -e "$dir/sync.cjs"
+    test ! -e "$dir/receiver"
+    test ! -e "$dir/tests"
+  done
 done
 echo 'PASS: Alpha moved in order. Beta, GA and the portal stayed at their released versions.'

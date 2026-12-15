@@ -1,10 +1,18 @@
 #!/usr/bin/env bash
-# Compile each distinct Bid Manager source tree once, including a prior release
-# when it must stay online during the first two steps.
+# Package each distinct Alpha source tree once, including prior releases
+# that must stay online until the corresponding promotion succeeds.
 set -euo pipefail
 out=$1
 mkdir -p "$out"
 for ref in "${2:-HEAD}" origin/staging origin/production; do
+  board=$(git rev-parse "$ref:bigboard")
+  if [[ ! -d "$out/$board" ]]; then
+    mkdir "$out/$board"
+    git archive "$board" index.html assets | tar -xf - -C "$out/$board"
+    for file in index.html assets/{board.js,github.js,bigboard.css}; do
+      test -s "$out/$board/$file"
+    done
+  fi
   lean=$(git rev-parse "$ref:lex-lean")
   if [[ ! -d "$out/$lean" ]]; then
     mkdir "$out/$lean"
