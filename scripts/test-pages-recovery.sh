@@ -19,8 +19,13 @@ curl() {
     *publication.txt*) echo "$live" ;;
     *bid-manager/revision.txt*) git rev-parse "$BASE:bid-manager" ;;
     *lex-lean/revision.txt*) git rev-parse "$BASE:lex-lean" ;;
+    *bigboard/revision.txt*) git rev-parse "$BASE:bigboard" ;;
     *revision.txt*) echo "$BASE" ;;
-    *index.html*) local path="${!#}"; path="${path#*tools/}"; git show "$BASE:${path%%\?*}" ;;
+    *bigboard/assets/*|*index.html*)
+      local path="${!#}"
+      path="${path#*tools/}"
+      if [[ ${damaged:-} && $path == bigboard/assets/board.js* ]]; then echo corrupt; return; fi
+      git show "$BASE:${path%%\?*}" ;;
     *) return 0 ;;
   esac
 }
@@ -32,6 +37,9 @@ run open
 live=unknown
 reject prepare
 live=123-1-staging
+export damaged=1
+reject prepare
+unset damaged
 run prepare
 reject open
 run failed
@@ -43,6 +51,9 @@ live=123-1-production
 run failed
 grep -qx 'restore=true' "$GITHUB_OUTPUT"
 live=123-1-staging
+export damaged=1
+reject restored
+unset damaged
 run restored
 live=123-1-production
 run success

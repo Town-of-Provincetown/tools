@@ -2,7 +2,7 @@ name: Build Alpha tools
 on:
   push:
     branches: [development]
-    paths: ['bid-manager/**', 'lex-lean/**', '.github/workflows/alpha.yml', 'scripts/build-alpha.sh']
+    paths: ['bid-manager/**', 'lex-lean/**', 'bigboard/**', '.github/workflows/alpha.yml', 'scripts/build-alpha.sh']
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,6 +18,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Check Bigboard before packaging
+        run: |
+          node --check bigboard/assets/board.js
+          node --check bigboard/assets/github.js
+          node --test bigboard/tests/*.test.cjs
       - run: npm install -g pnpm@12.15.0
       - name: Build Alpha sites
         run: scripts/build-alpha.sh "$RUNNER_TEMP/alpha"

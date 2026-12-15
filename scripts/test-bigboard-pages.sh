@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# All three publishers must retain only the portal files on the respective ref.
+# Promote one bundle at a time and keep every portal at its own revision.
 set -euo pipefail
 root=$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)
 tmp=$(mktemp -d)
@@ -20,31 +20,38 @@ base=$(git rev-parse HEAD)
 git tag checked-development "$base"
 mkdir -p "../bundles/$(git rev-parse HEAD:bid-manager)"
 echo bundled >"../bundles/$(git rev-parse HEAD:bid-manager)/index.html"
-for env in development staging production; do
-  git update-ref "refs/remotes/origin/$env" "$base"
-done
-bash "$root/scripts/assemble-alpha.sh" development HEAD ../bundles ../before
-test ! -e ../before/bigboard
 mkdir -p bigboard/assets
-echo private-test >bigboard/test.js
-for env in development staging production; do
-  echo "$env" >bigboard/index.html
-  echo "$env" >bigboard/assets/app.js
-  git add bigboard
+echo excluded >bigboard/sync.cjs
+for env in development staging production candidate; do
+  echo "$env" >index.html
+  for file in index.html assets/{board.js,github.js,bigboard.css}; do
+    echo "$env" >"bigboard/$file"
+  done
+  git add index.html bigboard
   git commit -qm "$env"
   git update-ref "refs/remotes/origin/$env" HEAD
+  cp -R bigboard "../bundles/$(git rev-parse HEAD:bigboard)"
 done
-echo unpromoted >bigboard/index.html
-git commit -qam candidate
 for target in development staging production; do
   out="../$target"
   bash "$root/scripts/assemble-alpha.sh" "$target" HEAD ../bundles "$out"
   for env in development staging production; do
     dir="$out/$env"
     if [[ $env == production ]]; then dir=$out; fi
-    grep -Fxq "$env" "$dir/bigboard/index.html"
-    grep -Fxq "$env" "$dir/bigboard/assets/app.js"
-    test ! -e "$dir/bigboard/test.js"
+    grep -Fxq "$env" "$dir/index.html"
+    expected=$env
+    if [[ $target == production || $env == development || $env == "$target" ]]; then expected=candidate; fi
+    grep -Fxq "$expected" "$dir/bigboard/index.html"
+    grep -Fxq "$expected" "$dir/bigboard/assets/board.js"
+    git rev-parse "origin/$expected:bigboard" | cmp - "$dir/bigboard/revision.txt"
+    test ! -e "$dir/bigboard/sync.cjs"
   done
 done
-echo 'Bigboard follows each portal ref and excludes tests and unreleased changes.'
+# A protected release must keep the last published development bundle.
+bash "$root/scripts/assemble-alpha.sh" development origin/development ../bundles ../protected
+grep -Fxq development ../protected/development/bigboard/index.html
+grep -Fxq staging ../protected/staging/bigboard/index.html
+grep -Fxq production ../protected/bigboard/index.html
+echo corrupt >"../bundles/$(git rev-parse HEAD:bigboard)/assets/board.js"
+if bash "$root/scripts/assemble-alpha.sh" development HEAD ../bundles ../broken; then exit 1; fi
+echo 'Bigboard advances in order. The portal stays put and a corrupt bundle is rejected.'
