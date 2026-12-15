@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Trusted publisher. Only these two folders can come from an Alpha candidate.
+# The three Alpha tools move together. Never take the portal or protected
+# tools from an Alpha candidate.
 set -euo pipefail
 stage=${1:?stage}
 candidate=${2:?commit}
@@ -17,6 +18,15 @@ for env in production staging development; do
   git archive "$protected" harbormaster-forecast wind-and-tide water-level | tar -xf - -C "$dir"
   ref=origin/$env
   if [[ $stage == production || $env == development || $stage == "$env" ]]; then ref=$candidate; fi
+  board=$(git rev-parse "$ref:bigboard")
+  mkdir -p "$dir/bigboard/assets"
+  # Only expose the public client, even if a bundle contains extra files.
+  for file in index.html assets/{board.js,github.js,bigboard.css}; do
+    test -s "$bundles/$board/$file"
+    git show "$board:$file" | cmp - "$bundles/$board/$file"
+    cp "$bundles/$board/$file" "$dir/bigboard/$file"
+  done
+  printf '%s\n' "$board" > "$dir/bigboard/revision.txt"
   tree=$(git rev-parse "$ref:bid-manager")
   test -s "$bundles/$tree/index.html"
   cp -R "$bundles/$tree" "$dir/bid-manager"

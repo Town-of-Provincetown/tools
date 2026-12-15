@@ -30,7 +30,7 @@ gh() {
 }
 curl() { echo "$live"; }
 export -f gh curl
-run() { MOCK_HEAD="$HEAD_SHA" bash "$root/scripts/tool-release.sh" "$@"; }
+run() { MOCK_HEAD="$HEAD_SHA" bash "$root/scripts/tool-release.sh" "$@" 2>&1 | sed "s/::error::/simulated error - /g"; }
 reject() { if run "$1"; then echo "Unexpected success $1"; exit 1; fi; }
 for TOOL in water-level harbormaster-forecast; do
   export TOOL HEAD_SHA="$CANDIDATE"
@@ -42,6 +42,14 @@ for TOOL in water-level harbormaster-forecast; do
   git push -q -f origin "$HEAD_SHA:refs/pull/5/head"
   run select
   rm -rf "$tmp/local/candidate"
+  # A review for the original HEAD_SHA cannot authorize a replaced PR or staging tip.
+  git push -q -f origin "$CANDIDATE:refs/pull/5/head"
+  reject guard
+  git push -q -f origin "$HEAD_SHA:refs/pull/5/head"
+  git push -q -f origin "$BASE:refs/heads/staging"
+  reject guard
+  git push -q origin "$CANDIDATE:refs/heads/staging"
+  test -z "$(git ls-remote origin refs/tags/production-hold)"
   git push -q origin "$HEAD_SHA:refs/tags/production-hold"
   : > "$GITHUB_OUTPUT"
   live=121-1-production
@@ -53,3 +61,4 @@ for TOOL in water-level harbormaster-forecast; do
   git push -q origin :refs/tags/production-hold :refs/pull/5/head
 done
 echo 'Both recovery decisions passed. Mixed candidates and stale publications refused.'
+bash "$root/scripts/test-bigboard-pages.sh"

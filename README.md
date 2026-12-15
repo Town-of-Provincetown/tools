@@ -7,10 +7,11 @@ Small static web tools for the Provincetown Harbormaster office. GitHub Pages pu
 
 ## Alpha promotion
 
-Push Bid Manager and Lex Lean changes to `development`. The build packages each source tree once.
+Push Bid Manager, Lex Lean and [Bigboard](bigboard/) changes to `development`. The build packages each source tree once.
 The production workflow publishes development, staging and production in sequence.
-It verifies the two tool revisions at each URL before recording the release on the target branch.
-Only `bid-manager/` and `lex-lean/` can advance through this workflow.
+Before advancing, it checks each tool’s `revision.txt` against its Git directory ID and compares Bigboard’s public files byte for byte.
+Only `bid-manager/`, `lex-lean/` and `bigboard/` advance. The publisher records those directories on each target branch.
+One development push starts the entire sequence. Stop if a check fails and inspect the run before retrying.
 Harbormaster Forecast and the Wind and Tide redirect are Beta. Water Level is GA.
 The portal and those tools retain their target branch versions. Changes to classifications require human approval.
 Run `scripts/test-alpha.sh` to check a mixed change. Retry a failed release by running **Build Alpha tools** on development.
@@ -41,3 +42,11 @@ The command builds a PR with just the selected paths from the source branch and 
 Only Water Level production waits for **water-level-production** review. Inspect the PR, candidate SHA, staging checks and [recovery instructions](ROLLBACK.md) before approving. A rejected review leaves production untouched. An unavailable NOAA feed stops Water Level promotion. Use a fresh run after service returns.
 
 The publisher serializes writes with Alpha. The alpha-development and checked-development tags identify the last published development sources. Do not use them as permanent version tags. For a fresh development run, dispatch **Release protected tools** on production with both and development. Run bash scripts/test-tool-release.sh for the mixed-PR and recovery tests.
+
+## Branch enforcement
+
+The active staging and production rules require the matching Tools verified check from GitHub Actions. Both reject deletion and force pushes. Run bash scripts/test-alpha-check.sh to exercise a changed Alpha tree against a disposable remote. A simulation cannot certify the public deployment.
+
+Bid Manager, Lex Lean and Bigboard are Alpha experiments. Bigboard is a read-only tracker and GitHub remains available if the dashboard fails. Forecast and its Wind and Tide redirect are Beta because the operator can validate the scoped change on staging. Water Level is GA because operational decisions depend on its readings. Only a human changes those levels. Maintenance must preserve the shared Pages lock and the production check. Never mix publisher edits into a tool promotion.
+
+Branch from current production under maintenance/ for release scripts, workflows or release documentation. Open a PR to production. The maintenance workflow rejects application changes, runs the isolation and recovery drills and requires tools-release-maintenance review for the tested commit. Rebase after any production change. Wait for pending tool releases to finish before merging. Application promotions use their own workflows.

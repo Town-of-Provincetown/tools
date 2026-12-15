@@ -9,18 +9,13 @@ tip() { git ls-remote --exit-code origin "$1" | cut -f1; }
 marker() { curl --max-time 10 -fsS "$url/publication.txt?fresh=$run-$RANDOM"; }
 
 verify_previous() {
-  local expected actual
+  local path
   for attempt in {1..12}; do
     if [[ $(marker) == "$run-staging" ]]; then break; fi
     sleep 4
   done
   test "$(marker)" = "$run-staging"
-  for tool in bid-manager lex-lean; do
-    expected=$(git rev-parse "$BASE:$tool")
-    actual=$(curl --max-time 12 -fsS "$url/$tool/revision.txt?check=$run-$RANDOM")
-    test "$actual" = "$expected"
-    curl --max-time 15 -fsSL "$url/$tool/" -o /dev/null
-  done
+  bash scripts/verify-alpha.sh production "$BASE"
   for path in index.html water-level/index.html harbormaster-forecast/index.html wind-and-tide/index.html; do
     curl --max-time 15 -fsS "$url/$path?check=$run-$RANDOM" | cmp - <(git show "$BASE:$path")
   done

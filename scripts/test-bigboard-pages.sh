@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Promote one bundle at a time and keep every portal at its own revision.
+set -euo pipefail
+root=$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+cd "$tmp"
+git init -q repo
+cd repo
+git config user.name Test
+git config user.email test@example.invalid
+for dir in docs harbormaster-forecast wind-and-tide water-level bid-manager lex-lean; do
+  mkdir "$dir"
+  echo original >"$dir/index.html"
+done
+touch index.html catalog-pin.json
+git add .
+git commit -qm base
+base=$(git rev-parse HEAD)
+git tag checked-development "$base"
+mkdir -p "../bundles/$(git rev-parse HEAD:bid-manager)"
+echo bundled >"../bundles/$(git rev-parse HEAD:bid-manager)/index.html"
+mkdir -p bigboard/assets
+echo excluded >bigboard/sync.cjs
+for env in development staging production candidate; do
+  echo "$env" >index.html
+  for file in index.html assets/{board.js,github.js,bigboard.css}; do
+    echo "$env" >"bigboard/$file"
+  done
+  git add index.html bigboard
+  git commit -qm "$env"
+  git update-ref "refs/remotes/origin/$env" HEAD
+  cp -R bigboard "../bundles/$(git rev-parse HEAD:bigboard)"
+done
+for target in development staging production; do
+  out="../$target"
+  bash "$root/scripts/assemble-alpha.sh" "$target" HEAD ../bundles "$out"
+  for env in development staging production; do
+    dir="$out/$env"
+    if [[ $env == production ]]; then dir=$out; fi
+    grep -Fxq "$env" "$dir/index.html"
+    expected=$env
+    if [[ $target == production || $env == development || $env == "$target" ]]; then expected=candidate; fi
+    grep -Fxq "$expected" "$dir/bigboard/index.html"
+    grep -Fxq "$expected" "$dir/bigboard/assets/board.js"
+    git rev-parse "origin/$expected:bigboard" | cmp - "$dir/bigboard/revision.txt"
+    test ! -e "$dir/bigboard/sync.cjs"
+  done
+done
+# A protected release must keep the last published development bundle.
+bash "$root/scripts/assemble-alpha.sh" development origin/development ../bundles ../protected
+grep -Fxq development ../protected/development/bigboard/index.html
+grep -Fxq staging ../protected/staging/bigboard/index.html
+grep -Fxq production ../protected/bigboard/index.html
+echo corrupt >"../bundles/$(git rev-parse HEAD:bigboard)/assets/board.js"
+if bash "$root/scripts/assemble-alpha.sh" development HEAD ../bundles ../broken; then exit 1; fi
+echo 'Bigboard advances in order. The portal stays put and a corrupt bundle is rejected.'
