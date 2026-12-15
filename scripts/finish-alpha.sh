@@ -19,6 +19,6 @@ git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@
 pending="refs/heads/alpha-pending/$GITHUB_RUN_ID/$stage"
 git push origin "HEAD:$pending"
 revision=$(git rev-parse HEAD)
-bash "$helpers/release-check.sh" "$stage" "$revision"
+bash "$helpers/release-check.sh" "$stage" "$revision" "$base"
 bash "$helpers/request.sh" "$stage" "$candidate" "$revision" "$base"
 git push --force-with-lease="$pending:$revision" origin ":$pending"

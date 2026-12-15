@@ -65,4 +65,6 @@ Push dashboard changes to `development`. The Tools Alpha workflow checks Bigboar
 
 To trace a protected branch update, open **Promote Alpha** and follow the controller link in the verification step. The Tools release app checks the pending commit against the approved Alpha directories and the matching staging or production check.
 
+If a check links back to itself, look up its `external_id` in the GitHub Checks API. The first part is the publisher run ID and the second is the previous branch commit. A successful check alone does not prove that the branch advanced.
+
 Run `node --test bigboard/tests/*.test.cjs` from the repository root with Node 22 or newer to check evidence mapping, public API pagination, refresh and failure recovery using local fixtures.
