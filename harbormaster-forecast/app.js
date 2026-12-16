@@ -13,7 +13,7 @@ import {
 } from './geo.js';
 import { LAND_POLYGONS, PLACE_LABELS, isRegionalLand } from './coastlines.js';
 import { extractIsobars } from './contours.js';
-import { createSimulatedProvider, mbToInHg } from './provider.js';
+import { WAVE_COVERAGE_BOUNDS, createSimulatedProvider, mbToInHg } from './provider.js';
 
 const el = (id) => document.getElementById(id);
 const slider = el('scrub');
@@ -319,6 +319,7 @@ function buildWaveComponentPicker() {
     btn.onclick = () => {
       waveComponent = val;
       renderLayerOptions();
+      modelList();
       update();
     };
     wrap.append(btn);
@@ -337,15 +338,16 @@ function renderLegend() {
     );
   }
   if (showWaveLayer()) {
+    const outCov = `<span><i style="background:#2c3e4c;border:1px dashed #94a3b8"></i>Outside model coverage</span>`;
     if (showWindLayer()) {
       bar.insertAdjacentHTML(
         'beforeend',
-        `<b>Waves (ft)</b><span><i style="background:#06b6d4"></i>Crests &amp; arrow show travel direction (toward · color shading uses Wind)</span>`
+        `<b>Waves (ft)</b><span><i style="background:#06b6d4"></i>Crests &amp; arrow show travel direction (toward · color shading uses Wind)</span>${outCov}`
       );
     } else {
       bar.insertAdjacentHTML(
         'beforeend',
-        `<b>Waves Hs (ft)</b><div class="wave-scale"><span>0</span><span>3</span><span>6</span><span>9</span><span>12</span><span>15+</span></div><span><i style="background:#06b6d4"></i>Crests &amp; arrow show travel direction (toward)</span>`
+        `<b>Waves Hs (ft)</b><div class="wave-scale"><span>0</span><span>3</span><span>6</span><span>9</span><span>12</span><span>15+</span></div><span><i style="background:#06b6d4"></i>Crests &amp; arrow show travel direction (toward)</span>${outCov}`
       );
     }
   }
@@ -532,6 +534,10 @@ function drawMap() {
   }
   ctx.restore();
 
+  if (showWaveLayer()) {
+    drawWaveCoverageMask();
+  }
+
   // 4. Local MacMillan DEM, roads, and buildings (only when local bounds intersect viewport)
   const [lx0, lz0] = screen(LOCAL_BOUNDS.minX, LOCAL_BOUNDS.minZ);
   const [lx1, lz1] = screen(LOCAL_BOUNDS.maxX, LOCAL_BOUNDS.maxZ);
@@ -649,6 +655,71 @@ function drawMap() {
 
   drawBarbs();
   particles(0);
+}
+
+function drawWaveCoverageMask() {
+  const sw = latLonToWorld(WAVE_COVERAGE_BOUNDS.minLat, WAVE_COVERAGE_BOUNDS.minLon);
+  const ne = latLonToWorld(WAVE_COVERAGE_BOUNDS.maxLat, WAVE_COVERAGE_BOUNDS.maxLon);
+  const [sx0, sy0] = screen(sw.x, sw.z);
+  const [sx1, sy1] = screen(ne.x, ne.z);
+  const left = Math.min(sx0, sx1);
+  const right = Math.max(sx0, sx1);
+  const top = Math.min(sy0, sy1);
+  const bottom = Math.max(sy0, sy1);
+
+  if (left <= 0 && top <= 0 && right >= W && bottom >= H) return;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, W, H);
+  ctx.rect(left, top, Math.max(0, right - left), Math.max(0, bottom - top));
+  ctx.clip('evenodd');
+  ctx.fillStyle = 'rgba(22, 40, 54, 0.52)';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let d = -H; d < W + H; d += 14) {
+    ctx.moveTo(d, 0);
+    ctx.lineTo(d + H, H);
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.save();
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([6, 4]);
+  ctx.strokeRect(left, top, Math.max(0, right - left), Math.max(0, bottom - top));
+  ctx.setLineDash([]);
+
+  const strips = [
+    { x: 0, y: 0, w: Math.min(W, left), h: H },
+    { x: Math.max(0, right), y: 0, w: Math.max(0, W - right), h: H },
+    { x: 0, y: 0, w: W, h: Math.min(H, top) },
+    { x: 0, y: Math.max(0, bottom), w: W, h: Math.max(0, H - bottom) },
+  ];
+  let best = strips[0];
+  for (const s of strips) {
+    if (s.w * s.h > best.w * best.h) best = s;
+  }
+  if (best.w >= 110 && best.h >= 30) {
+    const cxLbl = best.x + best.w / 2;
+    const cyLbl = best.y + best.h / 2;
+    ctx.font = '600 11px system-ui';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const lines = best.w >= 180 ? ['Outside wave model coverage'] : ['Outside wave', 'model coverage'];
+    lines.forEach((line, idx) => {
+      const ly = cyLbl + (idx - (lines.length - 1) / 2) * 14;
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#0f2534ee';
+      ctx.fillStyle = '#e2e8f0';
+      ctx.strokeText(line, cxLbl, ly);
+      ctx.fillText(line, cxLbl, ly);
+    });
+  }
+  ctx.restore();
 }
 
 function drawPressureOverlay(mWind) {
@@ -894,12 +965,40 @@ function particles(dt) {
 
   if (showWaveLayer()) {
     const mWave = activeWave()[0];
+    const sw = latLonToWorld(WAVE_COVERAGE_BOUNDS.minLat, WAVE_COVERAGE_BOUNDS.minLon);
+    const ne = latLonToWorld(WAVE_COVERAGE_BOUNDS.maxLat, WAVE_COVERAGE_BOUNDS.maxLon);
+    const [sx0, sy0] = screen(sw.x, sw.z);
+    const [sx1, sy1] = screen(ne.x, ne.z);
+    const left = Math.min(sx0, sx1);
+    const right = Math.max(sx0, sx1);
+    const top = Math.min(sy0, sy1);
+    const bottom = Math.max(sy0, sy1);
+
+    fx.save();
+    fx.beginPath();
+    fx.rect(left, top, Math.max(0, right - left), Math.max(0, bottom - top));
+    fx.clip();
+
+    fx.beginPath();
+    fx.rect(0, 0, W, H);
+    for (const poly of LAND_POLYGONS) {
+      poly.ring.forEach(([lon, lat], idx) => {
+        const wp = latLonToWorld(lat, lon);
+        const [sx, sy] = screen(wp.x, wp.z);
+        if (idx === 0) fx.moveTo(sx, sy);
+        else fx.lineTo(sx, sy);
+      });
+      fx.closePath();
+    }
+    fx.clip('evenodd');
+
     fx.globalAlpha = 0.85;
     for (const seed of waveSeeds) {
       let [x, y, q] = seed;
       const p = world(x * W, y * H);
       const { lat, lon } = worldToLatLon(p.x, p.z);
-      const isLand = isRegionalLand(lat, lon);
+      const isDryLocal = isInLocalDemCoverage(p.x, p.z) && reach(p.x, p.z) > 5.2;
+      const isLand = isDryLocal || isRegionalLand(lat, lon);
       const wv = provider.getWave(time, mWave, lat, lon, waveComponent, isLand);
       if (!wv.available) {
         if (dt > 0) {
@@ -928,6 +1027,7 @@ function particles(dt) {
       fx.stroke();
       fx.restore();
     }
+    fx.restore();
   }
   fx.globalAlpha = 1;
 }
@@ -1139,7 +1239,8 @@ function modelList() {
   const vTop = activeWave()[0];
   const waveHdr = document.createElement('div');
   waveHdr.className = 'model-band-hdr';
-  waveHdr.textContent = 'Mapped waves · ' + vTop;
+  const waveCompTag = waveComponent === 'wind' ? ' · Wind' : waveComponent === 'swell' ? ' · Swell' : '';
+  waveHdr.textContent = `Mapped waves · ${vTop}${waveCompTag}`;
   container.append(waveHdr);
 
   for (const m of rowOrder(waveOrder, activeWave)) {
@@ -1599,11 +1700,17 @@ function draw() {
 function openWaveGuide(focusModelId) {
   const body = el('wave-guide-body');
   body.replaceChildren();
+  let focusCard = null;
   for (const id of Object.keys(provider.waveModelGuides)) {
     const g = provider.waveModelGuides[id];
     const card = document.createElement('div');
     card.className = 'guide-card';
-    if (focusModelId === id) card.style.borderColor = provider.waveModels[id].color;
+    if (focusModelId === id) {
+      card.style.borderColor = provider.waveModels[id].color;
+      card.style.borderWidth = '2px';
+      card.style.background = '#eef9fa';
+      focusCard = card;
+    }
     card.innerHTML = `
       <h3 style="color:${provider.waveModels[id].color}">${g.name}</h3>
       <p><strong>Source:</strong> ${g.source}</p>
@@ -1614,10 +1721,14 @@ function openWaveGuide(focusModelId) {
     body.append(card);
   }
   el('wave-guide').showModal();
+  focusCard?.scrollIntoView({ block: 'nearest' });
 }
 
 el('open-wave-guide').onclick = () => openWaveGuide(activeWave()[0]);
 el('close-wave-guide').onclick = () => el('wave-guide').close();
+el('wave-guide').onclick = (e) => {
+  if (e.target === el('wave-guide')) el('wave-guide').close();
+};
 
 renderLayerOptions();
 modelList();
