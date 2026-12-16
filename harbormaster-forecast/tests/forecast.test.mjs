@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
+import { FALLBACK_CATALOG_PIN } from '../catalog.mjs';
 import {
   LAT0,
   LON0,
@@ -10,9 +15,30 @@ import {
   latLonToWorld,
   worldToLatLon,
 } from '../geo.js';
-import { LAND_POLYGONS, isRegionalLand } from '../coastlines.js';
+import {
+  LAND_MASK_METADATA,
+  LAND_POLYGONS,
+  isCatalogLand,
+} from '../maps/land-mask.mjs';
+import {
+  DEFAULT_STYLE_ID,
+  STYLE_IDS,
+  buildStyle,
+  decodeViewState,
+  encodeViewState,
+  loadManifest,
+  wgs84ToEpsg2249,
+} from '../maps/index.mjs';
 import { extractIsobars } from '../contours.js';
-import { WAVE_COVERAGE_BOUNDS, createSimulatedProvider, formatPressureDelta, mbToInHg } from '../provider.js';
+import {
+  WAVE_COVERAGE_BOUNDS,
+  createSimulatedProvider,
+  formatPressureDelta,
+  mbToInHg,
+} from '../provider.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const rootDir = path.resolve(__dirname, '..');
 
 test('geo.js: latLonToWorld and worldToLatLon round-trip within 0.001 deg', () => {
   const pts = [
@@ -44,7 +70,12 @@ test('geo.js: isInLocalDemCoverage and formatScaleBar', () => {
   assert.ok(regBar.label.endsWith('nm'));
 });
 
-test('coastlines.js: LAND_POLYGONS are simple (no self-intersections) and Cape Cod water/land classification is accurate', () => {
+test('maps/land-mask.mjs: catalog-derived polygons are simple CCW rings and classify Cape Cod accurately', () => {
+  assert.equal(LAND_MASK_METADATA.sourceAsset, 'basemap.global');
+  assert.equal(LAND_MASK_METADATA.manifestEdition, '2026-12-16.5');
+  assert.equal(LAND_POLYGONS.length, LAND_MASK_METADATA.polygonCount);
+  assert.ok(LAND_POLYGONS.length >= 20, 'Expected full catalog North Atlantic polygon set');
+
   const orient = (ax, ay, bx, by, cx, cy) => (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
   const onSeg = (ax, ay, bx, by, px, py) =>
     Math.min(ax, bx) <= px + 1e-12 &&
@@ -75,30 +106,96 @@ test('coastlines.js: LAND_POLYGONS are simple (no self-intersections) and Cape C
         assert.equal(
           intersects(r[i], r[i + 1], r[j], r[j + 1]),
           false,
-          `${poly.id} self-intersects between edges ${i} and ${j}`
+          `${poly.id} self-intersects between edges ${i} and ${j}`,
         );
       }
     }
-    assert.ok(Math.abs(signedArea) > 0, `${poly.id} has non-zero area`);
-    if (poly.id === 'us-mainland-east') {
-      assert.ok(signedArea > 0, 'us-mainland-east should have positive CCW area');
-    }
+    assert.ok(signedArea > 0, `${poly.id} must have positive CCW area`);
   }
 
-  assert.equal(isRegionalLand(41.90, -70.30), false, 'Cape Cod Bay should be water');
-  assert.equal(isRegionalLand(42.04, -70.18), false, 'Provincetown Harbor should be water');
-  assert.equal(isRegionalLand(42.0485, -70.1844), false, 'MacMillan Pier end should be water');
-  assert.equal(isRegionalLand(41.60, -70.75), false, 'Buzzards Bay should be water');
-  assert.equal(isRegionalLand(41.50, -70.25), false, 'Nantucket Sound should be water');
-  assert.equal(isRegionalLand(41.50, -68.50), false, 'Open Atlantic should be water');
+  assert.equal(isCatalogLand(41.90, -70.30), false, 'Cape Cod Bay should be water');
+  assert.equal(isCatalogLand(42.04, -70.18), false, 'Provincetown Harbor should be water');
+  assert.equal(isCatalogLand(42.0485, -70.1844), false, 'MacMillan Pier end should be water');
+  assert.equal(isCatalogLand(41.60, -70.75), false, 'Buzzards Bay should be water');
+  assert.equal(isCatalogLand(41.50, -70.25), false, 'Nantucket Sound should be water');
+  assert.equal(isCatalogLand(41.50, -68.50), false, 'Open Atlantic should be water');
 
-  assert.equal(isRegionalLand(42.0525, -70.1840), true, '361 Commercial St should be land');
-  assert.equal(isRegionalLand(42.20, -71.20), true, 'Mainland MA should be land');
-  assert.equal(isRegionalLand(41.70, -70.20), true, 'Mid-Cape Cod should be land');
-  assert.equal(isRegionalLand(41.58, -70.60), true, 'Falmouth should be land');
-  assert.equal(isRegionalLand(41.74, -70.56), true, 'Bourne/Sandwich neck should be land');
-  assert.equal(isRegionalLand(41.95, -70.70), true, 'Plymouth should be land');
-  assert.equal(isRegionalLand(44.80, -63.60), true, 'Nova Scotia should be land');
+  assert.equal(isCatalogLand(42.0525, -70.1840), true, '361 Commercial St should be land');
+  assert.equal(isCatalogLand(42.20, -71.20), true, 'Mainland MA should be land');
+  assert.equal(isCatalogLand(41.70, -70.20), true, 'Mid-Cape Cod should be land');
+  assert.equal(isCatalogLand(41.58, -70.60), true, 'Falmouth should be land');
+  assert.equal(isCatalogLand(41.74, -70.56), true, 'Bourne/Sandwich neck should be land');
+  assert.equal(isCatalogLand(41.95, -70.70), true, 'Plymouth should be land');
+  assert.equal(isCatalogLand(44.80, -63.60), true, 'Nova Scotia should be land');
+});
+
+test('maps/* pinned SHA-256 parity, catalog-pin.json === FALLBACK_CATALOG_PIN, and legacy coastlines removed', async () => {
+  const pin = JSON.parse(fs.readFileSync(path.join(rootDir, 'catalog-pin.json'), 'utf8'));
+  assert.deepEqual(pin, FALLBACK_CATALOG_PIN);
+  assert.equal(pin.map_client.repository, 'Town-of-Provincetown/data-catalog');
+  assert.match(pin.map_client.commit, /^[0-9a-f]{40}$/);
+  assert.equal(pin.map_client.edition, '2026-12-16.5');
+
+  const expectedFiles = [
+    'maps/coords.mjs',
+    'maps/resolver.mjs',
+    'maps/styles.mjs',
+    'maps/controls.mjs',
+    'maps/index.mjs',
+    'maps/manifest.json',
+    'maps/land-mask.mjs',
+  ];
+  for (const rel of expectedFiles) {
+    const entry = pin.modules[rel];
+    assert.ok(entry && typeof entry.sha256 === 'string', `Missing pin entry for ${rel}`);
+    const bytes = fs.readFileSync(path.join(rootDir, rel));
+    const digest = crypto.createHash('sha256').update(bytes).digest('hex');
+    assert.equal(digest, entry.sha256, `SHA-256 drift in ${rel}`);
+    assert.equal(bytes.length, entry.bytes, `Byte size drift in ${rel}`);
+  }
+
+  // Legacy coastlines.js must be removed and unreferenced; M6/M7 weather/flood modules must not be stubbed in M5
+  assert.equal(fs.existsSync(path.join(rootDir, 'coastlines.js')), false);
+  assert.equal(fs.existsSync(path.join(rootDir, 'maps/weather.mjs')), false);
+  assert.equal(fs.existsSync(path.join(rootDir, 'maps/flood.mjs')), false);
+  const appText = fs.readFileSync(path.join(rootDir, 'app.js'), 'utf8');
+  const htmlText = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
+  assert.equal(appText.includes('coastlines.js'), false);
+  assert.equal(htmlText.includes('coastlines.js'), false);
+  assert.equal(appText.includes('innerHTML'), false);
+  assert.equal(htmlText.includes('innerHTML'), false);
+
+  // Verify pinned manifest + 4 styles + CRS + URL view-state integration
+  const manifestDoc = JSON.parse(fs.readFileSync(path.join(rootDir, 'maps/manifest.json'), 'utf8'));
+  const loaded = await loadManifest(manifestDoc);
+  assert.equal(loaded.manifest.edition, '2026-12-16.5');
+  assert.equal(DEFAULT_STYLE_ID, 'forecast');
+  assert.deepEqual([...STYLE_IDS], ['forecast', 'nautical', 'satellite', 'terrain']);
+  for (const sid of STYLE_IDS) {
+    const st = buildStyle(sid, { resolver: loaded.resolver });
+    assert.equal(st.version, 8);
+    assert.ok(Object.keys(st.sources).length > 0);
+    assert.ok(st.layers.length > 0);
+    assert.equal(JSON.stringify(st).includes('"text-allow-overlap":true'), false);
+    if (sid === 'nautical') {
+      assert.match(JSON.stringify(st), /Not for navigation/i);
+    }
+  }
+  const [e, n] = wgs84ToEpsg2249(-70.184311611, 42.050976855);
+  assert.ok(Math.abs(e - 1013485.78) < 0.001 && Math.abs(n - 2846356.57) < 0.001);
+
+  const qs = encodeViewState({
+    lat: 42.051,
+    lon: -70.1843,
+    zoom: 13.5,
+    style: 'nautical',
+    unit: 'm',
+    time: '2026-12-14T15:45:00Z',
+  });
+  const dec = decodeViewState(qs);
+  assert.equal(dec.style, 'nautical');
+  assert.equal(dec.unit, 'm');
+  assert.ok(Math.abs(dec.lat - 42.051) < 1e-3);
 });
 
 test('provider.js: pressure field is reproducible, tracks storm, converts units, and checks 3h history', () => {

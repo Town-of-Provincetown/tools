@@ -25,20 +25,34 @@ button:disabled{opacity:.45;cursor:default}
 .chip-check{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;background:white;border:1px solid #cadae1;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;min-height:30px}
 .top{display:grid;grid-template-columns:1fr 345px;border:1px solid #d5e2e7;border-radius:13px;overflow:hidden}
 #map{position:relative;min-height:435px;overflow:hidden;background:#133a4f}
-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-#barbs{pointer-events:auto;touch-action:none;cursor:crosshair}
-.tools,.nav,.caption{position:absolute;z-index:1}
+.map-gl-host{position:absolute;inset:0;width:100%;height:100%;z-index:0;touch-action:none;cursor:crosshair}
+.map-gl-host canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:auto}
+#map>canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#base{z-index:1}
+#flow{z-index:2}
+#barbs{z-index:3}
+.tools,.nav,.caption{position:absolute;z-index:4}
 .tools{left:10px;top:10px;gap:4px}
 .nav{right:10px;top:10px;display:grid;gap:4px}
 .tools button,.nav button{box-shadow:0 1px 6px #011d3350;border:0}
 .nav button{font-size:18px;padding:3px;width:34px}
 .caption{bottom:9px;left:9px;background:#092d43e6;color:white;font-size:11px;padding:5px 9px;border-radius:5px;pointer-events:none;max-width:calc(100% - 140px)}
+.map-status-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 10px;margin-top:6px;padding:6px 10px;background:#f4f8fa;border:1px solid #d5e2e7;border-radius:8px;font-size:11.5px;color:#425e6f}
+.map-status-tags{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 aside{background:#f8fbfc;padding:13px 15px}
 #date{font-size:12px;color:#526d7c}
 #clock{font-weight:720;font-size:23px}
 .section{margin-top:9px;border-top:1px solid #dce5e9;padding-top:8px}
 #address{width:100%;font-size:14px}
 #reading{margin-top:5px}
+.inspector-card{margin-top:6px;padding:7px 9px;background:white;border:1px solid #d5e2e7;border-radius:7px;font-size:11.5px}
+.inspector-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:3px}
+.inspector-title{font-weight:700;font-size:12px;color:#15384d}
+.inspector-sub{margin:0 0 4px;font-size:11px;color:#506a7a}
+.inspector-dl{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;margin:0}
+.inspector-dl dt{color:#506a7a;font-weight:600}
+.inspector-dl dd{margin:0;color:#15384d;word-break:break-word}
+.inspector-warn{margin:5px 0 0;color:#86480a;font-weight:650;font-size:11px}
 .line{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .line b{display:block;font-size:20px;letter-spacing:-.5px}
 .reading-card{display:flex;flex-direction:column;gap:2px}
@@ -116,7 +130,7 @@ dialog::backdrop{background:#0a253660}
 #guide .badge{padding:10px 12px}
 .model-row .guide{border:0;background:none;font:inherit;font-weight:bold;text-align:left;text-decoration:underline}
 </style>
-<main>
+<main id="app-root" data-wind-mode="animated" data-reduced-motion="no-preference">
   <header>
     <div class="group brand">
       <h1>Harbormaster Forecast</h1>
@@ -126,44 +140,61 @@ dialog::backdrop{background:#0a253660}
     <span class="badge" id="sim-badge">Simulated weather &amp; water levels</span>
   </header>
 
-  <section class="controls-bar" aria-label="Map layers and regional views">
+  <section class="controls-bar" aria-label="Map layers, styles, and regional views">
     <div class="row">
       <div class="bar-group" role="group" aria-label="Map layer">
         <span class="bar-label">Layer</span>
-        <button data-layer="wind" aria-pressed="true">Wind</button>
-        <button data-layer="water" aria-pressed="false">Water</button>
-        <button data-layer="pressure" aria-pressed="false">Pressure</button>
-        <button data-layer="waves" aria-pressed="false">Waves</button>
-        <button data-layer="combined" aria-pressed="false">Combined</button>
+        <button type="button" data-layer="wind" aria-pressed="true">Wind</button>
+        <button type="button" data-layer="water" aria-pressed="false">Water</button>
+        <button type="button" data-layer="pressure" aria-pressed="false">Pressure</button>
+        <button type="button" data-layer="waves" aria-pressed="false">Waves</button>
+        <button type="button" data-layer="combined" aria-pressed="false">Combined</button>
       </div>
       <div class="bar-group" id="layer-options" aria-label="Layer options"></div>
     </div>
     <div class="row">
+      <div class="bar-group" role="group" aria-label="Base map style">
+        <span class="bar-label">Style</span>
+        <button type="button" data-style="forecast" aria-pressed="true">Forecast</button>
+        <button type="button" data-style="nautical" aria-pressed="false">Nautical</button>
+        <button type="button" data-style="satellite" aria-pressed="false">Satellite</button>
+        <button type="button" data-style="terrain" aria-pressed="false">Terrain</button>
+      </div>
+      <div class="bar-group" role="group" aria-label="Depth display units">
+        <span class="bar-label">Depth</span>
+        <button type="button" data-unit="ft" aria-pressed="true" aria-label="Depth in feet">ft</button>
+        <button type="button" data-unit="m" aria-pressed="false" aria-label="Depth in meters">m</button>
+        <button type="button" id="share-view">Share view</button>
+        <span id="share-status" class="muted" aria-live="polite"></span>
+      </div>
+    </div>
+    <div class="row">
       <div class="bar-group" role="group" aria-label="Regional and local views">
         <span class="bar-label">View</span>
-        <button data-preset="street" aria-pressed="true">Commercial St</button>
-        <button data-preset="town" aria-pressed="false">Town</button>
-        <button data-preset="harbor" aria-pressed="false">Harbor</button>
-        <button data-preset="bay" aria-pressed="false">Cape Cod Bay</button>
-        <button data-preset="new-england" aria-pressed="false">New England</button>
-        <button data-preset="northeast" aria-pressed="false">Northeast</button>
-        <button data-preset="north-atlantic" aria-pressed="false">North Atlantic</button>
+        <button type="button" data-preset="street" aria-pressed="true">Commercial St</button>
+        <button type="button" data-preset="town" aria-pressed="false">Town</button>
+        <button type="button" data-preset="harbor" aria-pressed="false">Harbor</button>
+        <button type="button" data-preset="bay" aria-pressed="false">Cape Cod Bay</button>
+        <button type="button" data-preset="new-england" aria-pressed="false">New England</button>
+        <button type="button" data-preset="northeast" aria-pressed="false">Northeast</button>
+        <button type="button" data-preset="north-atlantic" aria-pressed="false">North Atlantic</button>
       </div>
     </div>
   </section>
 
   <div class="top">
     <div id="map">
-      <canvas id="base"></canvas>
-      <canvas id="flow"></canvas>
-      <canvas id="barbs" aria-label="Select a building, harbor, or offshore point. Drag to pan and scroll to zoom."></canvas>
+      <div id="map-gl" class="map-gl-host" role="region" aria-label="Select a building, harbor, or offshore point. Drag to pan and scroll to zoom."></div>
+      <canvas id="base" aria-hidden="true"></canvas>
+      <canvas id="flow" aria-hidden="true"></canvas>
+      <canvas id="barbs" aria-hidden="true"></canvas>
       <div class="tools">
-        <button id="focus">Locate</button>
-        <button id="play" aria-label="Pause animation">Pause</button>
+        <button type="button" id="focus">Locate</button>
+        <button type="button" id="play" aria-label="Pause animation">Pause</button>
       </div>
       <div class="nav">
-        <button id="plus" aria-label="Zoom in">+</button>
-        <button id="minus" aria-label="Zoom out">−</button>
+        <button type="button" id="plus" aria-label="Zoom in">+</button>
+        <button type="button" id="minus" aria-label="Zoom out">−</button>
       </div>
       <div class="caption" id="caption">Loading MacMillan geography…</div>
     </div>
@@ -175,8 +206,8 @@ dialog::backdrop{background:#0a253660}
           <span id="clock"></span> ET
         </div>
         <div class="group">
-          <button id="prev" aria-label="Back 15 minutes">‹</button>
-          <button id="next" aria-label="Forward 15 minutes">›</button>
+          <button type="button" id="prev" aria-label="Back 15 minutes">‹</button>
+          <button type="button" id="next" aria-label="Forward 15 minutes">›</button>
         </div>
       </div>
 
@@ -184,6 +215,15 @@ dialog::backdrop{background:#0a253660}
         <input id="address" list="addresses" placeholder="Find an address or tap the map" aria-label="Find building by address">
         <datalist id="addresses"></datalist>
         <div id="reading" class="muted"></div>
+        <div id="inspector-panel" class="inspector-card" aria-live="polite" hidden>
+          <div class="inspector-head">
+            <span id="inspector-title" class="inspector-title"></span>
+            <button type="button" id="clear-inspector" class="inline-btn" aria-label="Clear inspected feature">Clear</button>
+          </div>
+          <p id="inspector-subtitle" class="inspector-sub"></p>
+          <dl id="inspector-fields" class="inspector-dl"></dl>
+          <p id="inspector-warning" class="inspector-warn" hidden></p>
+        </div>
       </div>
 
       <div class="section line">
@@ -235,6 +275,14 @@ dialog::backdrop{background:#0a253660}
     </aside>
   </div>
 
+  <div id="map-status-bar" class="map-status-bar" aria-label="Base map attribution and notices">
+    <div class="map-status-tags">
+      <span id="style-warning" class="pill-tag warn" hidden></span>
+      <span id="degraded-notice" class="pill-tag warn" role="status" aria-live="polite" hidden></span>
+    </div>
+    <span id="map-attribution" class="muted">OpenStreetMap contributors · MassGIS · NOAA · Town of Provincetown</span>
+  </div>
+
   <div class="legend" id="legend-bar"></div>
 
   <div class="row">
@@ -245,11 +293,11 @@ dialog::backdrop{background:#0a253660}
       <span><i style="background:#a6e8eb"></i>Grid overlap</span>
     </div>
     <div class="group">
-      <button id="low">Low tide</button>
-      <button id="high">High tide</button>
-      <button data-hours="12">12h</button>
-      <button data-hours="24" aria-pressed="true">24h</button>
-      <button data-hours="48">48h</button>
+      <button type="button" id="low">Low tide</button>
+      <button type="button" id="high">High tide</button>
+      <button type="button" data-hours="12">12h</button>
+      <button type="button" data-hours="24" aria-pressed="true">24h</button>
+      <button type="button" data-hours="48">48h</button>
     </div>
   </div>
 
@@ -266,8 +314,8 @@ dialog::backdrop{background:#0a253660}
 
   <details>
     <summary>Sources, scenario assumptions &amp; limitations</summary>
-    <p>Local harbor geography from <a href="https://github.com/Town-of-Provincetown/macmillan">MacMillan</a> (MassGIS footprints, streets, and baseline connected-water DEM grids, snapshot Dec 6, 2026). Local property and inundation detail is shown only within MacMillan DEM coverage; regional views use generalized shorelines for Cape Cod Bay, New England, the Northeast, and the North Atlantic.</p>
-    <p>All atmospheric, pressure, wave, and water-level values are <strong>simulated scenarios</strong> on this map. <a href="./models.html">Forecast data</a> shows the published models and NOAA readings separately. Tide and surge formulas are unchanged and never modified by barometric pressure or significant wave height (preventing double-counting). Regional wave models (WW3, WAM, GWAM) cannot resolve shelter behind the Provincetown breakwater or individual property exposure, and the extra-water scenario remains a separate uniform test.</p>
+    <p>Shared base map rendering uses the pinned <a href="https://github.com/Town-of-Provincetown/data-catalog">Town Data Catalog</a> MapLibre GL JS client (edition 2026-12-16.5, commit b2b3fe38: Natural Earth v5.1.2 global basemap, Protomaps New England, NOAA ENC nautical charts, MassGIS buildings/roads/2023 orthoimagery, USCG navigation aids, and USGS/NOAA topobathymetry). Local harbor inundation reach grids from <a href="https://github.com/Town-of-Provincetown/macmillan">MacMillan</a> (snapshot Dec 6, 2026, 5.28 ft local datum offset) remain intact until V5.4 connected-water parity is verified.</p>
+    <p>All atmospheric, pressure, wave, and water-level values are <strong>simulated scenarios</strong> on this map. <a href="./models.html">Forecast data</a> shows the published operational models and NOAA readings separately. Tide and surge formulas are unchanged and never modified by barometric pressure or significant wave height (preventing double-counting). Regional wave models (WW3, WAM, GWAM) cannot resolve shelter behind the Provincetown breakwater or individual property exposure, and the extra-water scenario remains a separate uniform test.</p>
   </details>
 </main>
 
