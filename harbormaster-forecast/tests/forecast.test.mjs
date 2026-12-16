@@ -12,7 +12,7 @@ import {
 } from '../geo.js';
 import { LAND_POLYGONS, isRegionalLand } from '../coastlines.js';
 import { extractIsobars } from '../contours.js';
-import { WAVE_COVERAGE_BOUNDS, createSimulatedProvider, mbToInHg } from '../provider.js';
+import { WAVE_COVERAGE_BOUNDS, createSimulatedProvider, formatPressureDelta, mbToInHg } from '../provider.js';
 
 test('geo.js: latLonToWorld and worldToLatLon round-trip within 0.001 deg', () => {
   const pts = [
@@ -105,6 +105,10 @@ test('provider.js: pressure field is reproducible, tracks storm, converts units,
   const p = createSimulatedProvider();
   assert.equal(p.meta.simulated, true);
   assert.ok(Math.abs(mbToInHg(1013.25) - 29.92) < 0.01);
+  assert.equal(formatPressureDelta(null), '3h change: Unavailable (requires ≥ 3h history)');
+  assert.equal(formatPressureDelta(-0.02), '3h change: 0.0 mb (0.00 inHg)');
+  assert.equal(formatPressureDelta(3.6), '3h change: +3.6 mb (+0.11 inHg)');
+  assert.equal(formatPressureDelta(-6.6), '3h change: -6.6 mb (-0.19 inHg)');
 
   const c0 = p.getPressureCenters(0, 'ECMWF')[0];
   const c12 = p.getPressureCenters(12, 'ECMWF')[0];
@@ -114,12 +118,32 @@ test('provider.js: pressure field is reproducible, tracks storm, converts units,
   assert.ok(c12.lon > c0.lon && c24.lon > c12.lon, 'Low should move eastward');
   assert.ok(c12.mb < c0.mb, 'Low should deepen approaching Cape Cod');
 
-  // Unavailable before 3h history
+  // Distinct reproducible tracks/readings across atmospheric models
+  const ecmwf12 = p.getPressureCenters(12, 'ECMWF')[0];
+  const gfs12 = p.getPressureCenters(12, 'GFS')[0];
+  const hrrr12 = p.getPressureCenters(12, 'HRRR')[0];
+  const icon12 = p.getPressureCenters(12, 'ICON')[0];
+  assert.notEqual(ecmwf12.mb, gfs12.mb);
+  assert.notEqual(gfs12.lat, hrrr12.lat);
+  assert.notEqual(hrrr12.lon, icon12.lon);
+
+  // Unavailable before 3h history, first available at t = 3
   for (const t of [0, 1.5, 2.75]) {
     const r = p.getPressureReading(t, 'ECMWF', LAT0, LON0);
     assert.equal(r.delta3h, null);
     assert.equal(r.tendency, 'unavailable');
   }
+  const r3 = p.getPressureReading(3, 'ECMWF', LAT0, LON0);
+  assert.equal(typeof r3.delta3h, 'number');
+  assert.ok(['rising', 'falling', 'steady'].includes(r3.tendency));
+
+  // Harbor-zoom pressure spread stays flat (< 0.15 mb across harbor, no invented local gradients)
+  const harborPressures = [
+    p.getPressure(12, 'ECMWF', 42.03, -70.20),
+    p.getPressure(12, 'ECMWF', 42.06, -70.16),
+    p.getPressure(12, 'ECMWF', 42.045, -70.18),
+  ];
+  assert.ok(Math.max(...harborPressures) - Math.min(...harborPressures) < 0.15);
 
   // Reproducible & valid tendency at t >= 3
   const r9a = p.getPressureReading(9, 'ECMWF', LAT0, LON0);
@@ -129,7 +153,7 @@ test('provider.js: pressure field is reproducible, tracks storm, converts units,
   assert.ok(['rising', 'falling', 'steady'].includes(r9a.tendency));
 });
 
-test('contours.js: extractIsobars extracts polylines for Gaussian low and returns empty when flat', () => {
+test('contours.js: extractIsobars extracts polylines for Gaussian low, increases density at 2mb vs 8mb, and returns empty when flat', () => {
   const cols = 20;
   const rows = 20;
   const grid = new Float32Array(cols * rows);
@@ -145,6 +169,26 @@ test('contours.js: extractIsobars extracts polylines for Gaussian low and return
   for (const c of contours) {
     assert.ok(c.points.length >= 2);
   }
+
+  // Regional simulated pressure grid produces strictly more contours at 2 mb than 8 mb
+  const p = createSimulatedProvider();
+  const regCols = 32;
+  const regRows = 24;
+  const regGrid = new Float32Array(regCols * regRows);
+  for (let j = 0; j < regRows; j++) {
+    const lat = 47 - (j / (regRows - 1)) * 12; // 47N..35N
+    for (let i = 0; i < regCols; i++) {
+      const lon = -78 + (i / (regCols - 1)) * 18; // 78W..60W
+      regGrid[j * regCols + i] = p.getPressure(12, 'ECMWF', lat, lon);
+    }
+  }
+  const lv2 = [];
+  for (let lv = 960; lv <= 1044; lv += 2) lv2.push(lv);
+  const lv8 = [];
+  for (let lv = 960; lv <= 1044; lv += 8) lv8.push(lv);
+  const c2 = extractIsobars(regGrid, regCols, regRows, lv2);
+  const c8 = extractIsobars(regGrid, regCols, regRows, lv8);
+  assert.ok(c2.length > c8.length, `Expected more 2 mb contours (${c2.length}) than 8 mb (${c8.length})`);
 
   // Harbor-zoom flat field case: no contour crosses [1004, 1008]
   const flat = new Float32Array(cols * rows).fill(1005.2);

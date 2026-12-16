@@ -8,6 +8,18 @@ export function mbToInHg(mb) {
   return mb * MB_TO_INHG;
 }
 
+export function formatPressureDelta(delta3h) {
+  if (delta3h === null || !Number.isFinite(delta3h)) {
+    return '3h change: Unavailable (requires ≥ 3h history)';
+  }
+  const mb = Math.abs(delta3h) < 0.05 ? 0 : delta3h;
+  const inHgRaw = mbToInHg(delta3h);
+  const inHg = Math.abs(inHgRaw) < 0.005 ? 0 : inHgRaw;
+  const mbStr = (mb > 0 ? '+' : '') + mb.toFixed(1);
+  const inHgStr = (inHg > 0 ? '+' : '') + inHg.toFixed(2);
+  return `3h change: ${mbStr} mb (${inHgStr} inHg)`;
+}
+
 export const WIND_MODELS = FALLBACK_CATALOG_PIN.simulation.models;
 
 export const WAVE_COVERAGE_BOUNDS = Object.freeze({
