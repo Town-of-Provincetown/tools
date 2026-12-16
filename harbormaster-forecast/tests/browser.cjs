@@ -54,11 +54,13 @@ async function exercise(browser, mobile) {
       const waveToggle=p.locator('#layer-options label:has-text("Waves") input');
       await waveToggle.click();
       assert.match(await read('legend-bar'),/color shading uses Wind/);
+      assert.match(await read('legend-bar'),/Outside model coverage/);
       assert.equal(await p.locator('#legend-bar .wave-scale').count(),0);
       for(const name of ['Wind','Water','Pressure','Waves']) await p.locator(`#layer-options label:has-text("${name}") input`).click();
       assert.match(await read('legend-bar'),/No map overlays selected/);
       for(const name of ['Wind','Water','Pressure']) await p.locator(`#layer-options label:has-text("${name}") input`).click();
     }
+    if(layer==='waves') assert.match(await read('legend-bar'),/Outside model coverage/);
   }
   await click('#focus');
   assert.deepEqual(await water(),before);
@@ -72,6 +74,19 @@ async function exercise(browser, mobile) {
   await click('[aria-label="Map wave ECMWF WAM"]');
   assert.match(await read('wave-model-lbl'),/WAM/);
   assert.notEqual(await read('wave-val'),wave);
+  await click('[aria-label="Display wave DWD GWAM"]');
+  assert.equal(await read('v-GWAM'),'Hidden');
+  assert.deepEqual(await water(),tide);
+  await click('[aria-label="Display wave DWD GWAM"]');
+  assert.notEqual(await read('v-GWAM'),'Hidden');
+  await click('#layer-options button:has-text("Wind waves")');
+  assert.match(await read('wave-model-lbl'),/Wind waves/);
+  const windWaveVal=await read('wave-val');
+  assert.match(await read('wave-detail'),/From .* → toward/);
+  await click('#layer-options button:has-text("Swell")');
+  assert.match(await read('wave-model-lbl'),/Swell/);
+  assert.notEqual(await read('wave-val'),windWaveVal);
+  await click('#layer-options button:has-text("Total")');
   await click('#layer-options button:has-text("Swell")');
   await click('[aria-label="Open guide for ECMWF WAM"]');
   await click('#close-wave-guide');

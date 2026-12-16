@@ -10,6 +10,13 @@ export function mbToInHg(mb) {
 
 export const WIND_MODELS = FALLBACK_CATALOG_PIN.simulation.models;
 
+export const WAVE_COVERAGE_BOUNDS = Object.freeze({
+  minLat: 22,
+  maxLat: 58,
+  minLon: -84,
+  maxLon: -36,
+});
+
 export const WAVE_MODELS = {
   WW3: { id: 'WW3', name: 'NOAA WAVEWATCH III', shortName: 'WW3', color: '#0e7490' },
   WAM: { id: 'WAM', name: 'ECMWF WAM', shortName: 'WAM', color: '#2563eb' },
@@ -252,7 +259,12 @@ export function createSimulatedProvider(models = WIND_MODELS) {
   }
 
   function isInWaveCoverage(lat, lon) {
-    return lat >= 22 && lat <= 58 && lon >= -84 && lon <= -36;
+    return (
+      lat >= WAVE_COVERAGE_BOUNDS.minLat &&
+      lat <= WAVE_COVERAGE_BOUNDS.maxLat &&
+      lon >= WAVE_COVERAGE_BOUNDS.minLon &&
+      lon <= WAVE_COVERAGE_BOUNDS.maxLon
+    );
   }
 
   function getWave(t, waveModel = 'WW3', lat = LAT0, lon = LON0, component = 'total', isLand = false) {
@@ -269,10 +281,10 @@ export function createSimulatedProvider(models = WIND_MODELS) {
     const params = WAVE_MODEL_PARAMS[waveModel] || WAVE_MODEL_PARAMS.WW3;
     const u = t - params.delay;
 
-    // Fetch factor: Cape Cod Bay (lat 41.7..42.1, lon -70.65..-70.0) is partially sheltered compared to open Atlantic
-    const inCapeCodBay = lat >= 41.7 && lat <= 42.12 && lon >= -70.72 && lon <= -70.02;
-    const inHarbor = lat >= 42.02 && lat <= 42.06 && lon >= -70.21 && lon <= -70.15;
-    const fetchFactor = inHarbor ? 0.58 : inCapeCodBay ? 0.72 : 1.0;
+    // Smooth Gaussian bay/harbor sheltering compared to open Atlantic (avoids artificial bounding-box edges)
+    const bayWeight = Math.exp(-(((lat - 41.88) / 0.22) ** 2 + ((lon + 70.30) / 0.30) ** 2));
+    const harborWeight = Math.exp(-(((lat - 42.04) / 0.035) ** 2 + ((lon + 70.18) / 0.045) ** 2));
+    const fetchFactor = clamp(1 - 0.28 * bayWeight - 0.28 * harborWeight, 0.52, 1.0);
 
     // Local wind forcing from storm
     const windAtPt = getWind(t - params.delay * 0.5, 'ECMWF', lat, lon);
@@ -293,7 +305,7 @@ export function createSimulatedProvider(models = WIND_MODELS) {
 
     // Swell: longer period, propagating from SE/ESE storm fetch, peaking slightly after wind peak
     const swellPulse = Math.exp(-(((u - 14.5) / 10.5) ** 2));
-    const swellAtten = inHarbor ? 0.42 : inCapeCodBay ? 0.55 : 1.0;
+    const swellAtten = clamp(1 - 0.45 * bayWeight - 0.35 * harborWeight, 0.38, 1.0);
     const swellHeight = clamp(
       (1.3 + 7.2 * swellPulse * (0.85 + 0.15 * Math.cos((lat - 41) * 0.25))) *
         swellAtten *
