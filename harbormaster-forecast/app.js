@@ -13,7 +13,12 @@ import {
 } from './geo.js';
 import { LAND_POLYGONS, PLACE_LABELS, isRegionalLand } from './coastlines.js';
 import { extractIsobars } from './contours.js';
-import { WAVE_COVERAGE_BOUNDS, createSimulatedProvider, mbToInHg } from './provider.js';
+import {
+  WAVE_COVERAGE_BOUNDS,
+  createSimulatedProvider,
+  formatPressureDelta,
+  mbToInHg,
+} from './provider.js';
 
 const el = (id) => document.getElementById(id);
 const slider = el('scrub');
@@ -208,6 +213,23 @@ const showPressureShading = () =>
   (activeLayer === 'combined' && combinedOverlays.pressure && !combinedOverlays.wind && !combinedOverlays.waves);
 const showWaveLayer = () => activeLayer === 'waves' || (activeLayer === 'combined' && combinedOverlays.waves);
 
+function buildIsobarIntervalSelect() {
+  const sel = document.createElement('select');
+  sel.setAttribute('aria-label', 'Isobar interval');
+  for (const iv of [2, 4, 8]) {
+    const opt = document.createElement('option');
+    opt.value = String(iv);
+    opt.textContent = `${iv} mb isobars`;
+    if (pressureOpts.interval === iv) opt.selected = true;
+    sel.append(opt);
+  }
+  sel.onchange = () => {
+    pressureOpts.interval = +sel.value;
+    update();
+  };
+  return sel;
+}
+
 function renderLayerOptions() {
   const container = el('layer-options');
   container.replaceChildren();
@@ -220,10 +242,14 @@ function renderLayerOptions() {
     cb.checked = windIsobars;
     cb.onchange = () => {
       windIsobars = cb.checked;
+      renderLayerOptions();
       update();
     };
     lbl.append(cb, 'Pressure isobars');
     container.append(lbl);
+    if (windIsobars) {
+      container.append(buildIsobarIntervalSelect());
+    }
   } else if (activeLayer === 'water') {
     const note = document.createElement('span');
     note.className = 'muted';
@@ -241,20 +267,6 @@ function renderLayerOptions() {
     };
     shLbl.append(shCb, 'Shading');
 
-    const sel = document.createElement('select');
-    sel.setAttribute('aria-label', 'Isobar interval');
-    for (const iv of [2, 4, 8]) {
-      const opt = document.createElement('option');
-      opt.value = String(iv);
-      opt.textContent = `${iv} mb isobars`;
-      if (pressureOpts.interval === iv) opt.selected = true;
-      sel.append(opt);
-    }
-    sel.onchange = () => {
-      pressureOpts.interval = +sel.value;
-      update();
-    };
-
     const trLbl = document.createElement('label');
     trLbl.className = 'chip-check';
     const trCb = document.createElement('input');
@@ -266,7 +278,7 @@ function renderLayerOptions() {
     };
     trLbl.append(trCb, 'Storm track');
 
-    container.append(shLbl, sel, trLbl);
+    container.append(shLbl, buildIsobarIntervalSelect(), trLbl);
   } else if (activeLayer === 'waves') {
     container.append(buildWaveComponentPicker());
     const guideBtn = document.createElement('button');
@@ -294,6 +306,9 @@ function renderLayerOptions() {
       };
       lbl.append(cb, label);
       container.append(lbl);
+    }
+    if (combinedOverlays.pressure) {
+      container.append(buildIsobarIntervalSelect());
     }
     if (combinedOverlays.waves) {
       container.append(buildWaveComponentPicker());
@@ -351,10 +366,16 @@ function renderLegend() {
       );
     }
   }
-  if (showPressureContours()) {
+  if (showPressureContours() || showPressureShading()) {
+    const scaleHtml = showPressureShading()
+      ? `<div class="pressure-scale"><span>984</span><span>998</span><span>1012</span><span>1020</span><span>1028</span></div>`
+      : '';
+    const contourHtml = showPressureContours()
+      ? `<span><i style="width:18px;height:0;border-top:2px solid #1b364a"></i>Isobars (${pressureOpts.interval} mb)</span><span><b style="color:#b91c1c">L</b> Low · <b style="color:#1d4ed8">H</b> High</span>`
+      : '';
     bar.insertAdjacentHTML(
       'beforeend',
-      `<b>Pressure (mb)</b><span><i style="width:18px;height:0;border-top:2px solid #1b364a"></i>Isobars (${pressureOpts.interval} mb)</span><span><b style="color:#b91c1c">L</b> Low · <b style="color:#1d4ed8">H</b> High</span>`
+      `<b>Pressure (mb / hPa)</b>${scaleHtml}${contourHtml}`
     );
   }
   if (showWaterLayer()) {
@@ -812,9 +833,17 @@ function drawPressureOverlay(mWind) {
     const [sx, sy] = screen(wp.x, wp.z);
     if (sx < -30 || sx > W + 30 || sy < -30 || sy > H + 30) continue;
     const isLow = c.type === 'L';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.86)';
+    ctx.strokeStyle = isLow ? '#b91c1c55' : '#1d4ed855';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(sx - 24, sy - 19, 48, 38, 8);
+    ctx.fill();
+    ctx.stroke();
+
     ctx.textAlign = 'center';
     ctx.font = '800 20px system-ui';
-    ctx.lineWidth = 4;
+    ctx.lineWidth = 3;
     ctx.strokeStyle = 'white';
     ctx.fillStyle = isLow ? '#b91c1c' : '#1d4ed8';
     ctx.strokeText(c.type, sx, sy);
@@ -1232,7 +1261,7 @@ function modelList() {
   pressHdr.style.height = '84px';
   pressHdr.style.alignItems = 'flex-start';
   pressHdr.style.paddingTop = '10px';
-  pressHdr.textContent = 'Pressure (mb)';
+  pressHdr.textContent = `Pressure (mb) · ${wTop}`;
   container.append(pressHdr);
 
   // Wave models band
@@ -1370,14 +1399,11 @@ function update() {
   // Barometric pressure reading
   const pRead = provider.getPressureReading(time, mWind, ptLL.lat, ptLL.lon);
   el('press-model').textContent = mWind;
-  el('press-val').textContent = `${pRead.mb.toFixed(1)} mb · ${pRead.inHg.toFixed(2)} inHg`;
+  el('press-val').textContent = `${pRead.mb.toFixed(1)} mb (hPa) · ${pRead.inHg.toFixed(2)} inHg`;
   const tendPill = el('press-tendency');
   tendPill.textContent = pRead.tendency === 'unavailable' ? 'Unavailable' : pRead.tendencyLabel;
   tendPill.className = 'pill-tag ' + (pRead.tendency === 'unavailable' ? 'warn' : pRead.tendency);
-  el('press-delta').textContent =
-    pRead.delta3h === null
-      ? '3h change: Unavailable (requires ≥ 3h history)'
-      : `3h change: ${pRead.delta3h >= 0 ? '+' : ''}${pRead.delta3h.toFixed(1)} mb (${(pRead.delta3h * 0.02953).toFixed(2)} inHg)`;
+  el('press-delta').textContent = formatPressureDelta(pRead.delta3h);
 
   // Wave reading
   const compLabel = waveComponent === 'wind' ? 'Wind waves' : waveComponent === 'swell' ? 'Swell' : 'Total';
