@@ -282,17 +282,23 @@ landShapes.forEach((l) => l.path.closePath());
 // Read-only URL state decoding on boot (NEVER mutates window.location during boot!)
 const initialLoc = safeReadSearchAndHash();
 const initialParams = new URLSearchParams(initialLoc.search);
+const hasHashCamera =
+  /^#-?\d+(?:\.\d+)?\/-?\d+(?:\.\d+)?\/-?\d+(?:\.\d+)?(?:\/-?\d+(?:\.\d+)?){0,2}$/.test(
+    initialLoc.hash,
+  );
 const hasExplicitShareParams =
   initialParams.has('style') ||
   initialParams.has('lat') ||
   initialParams.has('lon') ||
   initialParams.has('z') ||
   initialParams.has('zoom') ||
+  initialParams.has('layers') ||
   initialParams.has('unit') ||
   initialParams.has('t') ||
   initialParams.has('time') ||
   initialParams.has('feature') ||
-  /^#-?\d+(?:\.\d+)?\/-?\d+(?:\.\d+)?\/-?\d+(?:\.\d+)?$/.test(initialLoc.hash);
+  initialParams.has('featureId') ||
+  hasHashCamera;
 const decodedInitialView = hasExplicitShareParams
   ? decodeViewState(`${initialLoc.search}${initialLoc.hash}`)
   : null;
@@ -307,11 +313,20 @@ let selected =
 let lastProperty = selected;
 let point = { x: selected.x, z: selected.z };
 
+const VALID_LAYERS = new Set(['wind', 'water', 'pressure', 'waves', 'combined']);
 let activeLayer = 'wind'; // 'wind' | 'water' | 'pressure' | 'waves' | 'combined'
+if (Array.isArray(decodedInitialView?.layers) && decodedInitialView.layers.length > 0) {
+  const initialLayer = decodedInitialView.layers.find((l) => VALID_LAYERS.has(l));
+  if (initialLayer) activeLayer = initialLayer;
+}
 let activePreset = 'street';
 let activeStyleId = decodedInitialView?.style || 'forecast';
 let activeDepthUnit = decodedInitialView?.unit === 'm' ? 'm' : 'ft';
-let degradedNoticeText = isOfflineNow() ? 'Offline vector fallback' : '';
+let degradedNoticeText = isOfflineNow()
+  ? activeStyleId === 'satellite'
+    ? 'Imagery unavailable (offline) — showing vector fallback'
+    : 'Offline vector fallback'
+  : '';
 let inspectedFeature = null;
 
 function setActivePreset(id) {
@@ -378,32 +393,6 @@ const ctx = base.getContext('2d');
 const fx = flow.getContext('2d');
 const bc = barbs.getContext('2d');
 
-let W = 0;
-let H = 0;
-let cx = point.x + 100;
-let cz = point.z + 45;
-let scale = 0.78;
-let terrain = null;
-let lastContourCount = 0;
-let usingMapLibre = false;
-let syncingToMap = false;
-let catalogApp = null;
-let activeMap = null;
-let loadedCatalogResolver = null;
-let satelliteProbeToken = 0;
-
-if (decodedInitialView && Number.isFinite(decodedInitialView.lat) && Number.isFinite(decodedInitialView.lon)) {
-  if (initialParams.has('lat') && initialParams.has('lon')) {
-    const wp = latLonToWorld(decodedInitialView.lat, decodedInitialView.lon);
-    cx = wp.x;
-    cz = wp.z;
-    if (initialParams.has('z') || initialParams.has('zoom')) {
-      scale = zoomToScale(decodedInitialView.zoom);
-    }
-    activePreset = null;
-  }
-}
-
 function localToLonLat(x, z) {
   const [e, n] = townWorldToEpsg2249(x, z);
   const [lon, lat] = epsg2249ToWgs84(e, n);
@@ -414,6 +403,80 @@ function lonLatToLocal(lon, lat) {
   const [e, n] = wgs84ToEpsg2249(lon, lat);
   const [x, z] = epsg2249ToTownWorld(e, n);
   return { x, z };
+}
+
+function localToWorld(x, z) {
+  const ll = localToLonLat(x, z);
+  return latLonToWorld(ll.lat, ll.lon);
+}
+
+function worldToLocal(x, z) {
+  const ll = worldToLatLon(x, z);
+  return lonLatToLocal(ll.lon, ll.lat);
+}
+
+function pointToLonLat(p, isLocal = false) {
+  return isLocal || isInLocalDemCoverage(p.x, p.z)
+    ? localToLonLat(p.x, p.z)
+    : worldToLatLon(p.x, p.z);
+}
+
+function pointInRing(px, pz, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const xi = ring[i][0];
+    const zi = ring[i][1];
+    const xj = ring[j][0];
+    const zj = ring[j][1];
+    if ((zi > pz) !== (zj > pz) && px < ((xj - xi) * (pz - zi)) / (zj - zi) + xi) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
+const _l2w0 = localToWorld(0, 0);
+const _l2wX = localToWorld(1000, 0);
+const _l2wZ = localToWorld(0, 1000);
+const LOCAL_TO_WORLD_AFFINE = Object.freeze({
+  a: (_l2wX.x - _l2w0.x) / 1000,
+  b: (_l2wX.z - _l2w0.z) / 1000,
+  c: (_l2wZ.x - _l2w0.x) / 1000,
+  d: (_l2wZ.z - _l2w0.z) / 1000,
+  e: _l2w0.x,
+  f: _l2w0.z,
+});
+
+const bootWorldCenter = localToWorld(point.x + 100, point.z + 45);
+let W = 0;
+let H = 0;
+let cx = bootWorldCenter.x;
+let cz = bootWorldCenter.z;
+let scale = 0.78;
+let terrain = null;
+let lastContourCount = 0;
+let usingMapLibre = false;
+let syncingToMap = false;
+let catalogApp = null;
+let activeMap = null;
+let loadedCatalogResolver = null;
+let satelliteProbeToken = 0;
+
+const hasExplicitCamera =
+  (initialParams.has('lat') && initialParams.has('lon')) || hasHashCamera;
+if (
+  decodedInitialView &&
+  hasExplicitCamera &&
+  Number.isFinite(decodedInitialView.lat) &&
+  Number.isFinite(decodedInitialView.lon)
+) {
+  const wp = latLonToWorld(decodedInitialView.lat, decodedInitialView.lon);
+  cx = wp.x;
+  cz = wp.z;
+  if (initialParams.has('z') || initialParams.has('zoom') || hasHashCamera) {
+    scale = zoomToScale(decodedInitialView.zoom);
+  }
+  activePreset = null;
 }
 
 function screen(x, z) {
@@ -431,7 +494,8 @@ function screenLocal(x, z) {
     const pt = activeMap.project([lon, lat]);
     return [pt.x, pt.y];
   }
-  return [(x - cx) * scale + W / 2, (z - cz) * scale + H / 2];
+  const wp = localToWorld(x, z);
+  return [(wp.x - cx) * scale + W / 2, (wp.z - cz) * scale + H / 2];
 }
 
 function world(a, b) {
@@ -446,7 +510,7 @@ function syncReducedMotionDom() {
   const reduced = detectReducedMotion();
   if (appRoot) {
     appRoot.setAttribute('data-reduced-motion', reduced ? 'reduce' : 'no-preference');
-    appRoot.setAttribute('data-wind-mode', reduced || !playing ? 'static' : 'animated');
+    appRoot.setAttribute('data-wind-mode', !playing ? 'static' : 'animated');
   }
   return reduced;
 }
@@ -913,9 +977,8 @@ function locate(x, z, s) {
 }
 
 function locateLocalAware(x, z, s, isLocal) {
-  if (usingMapLibre && isLocal) {
-    const ll = localToLonLat(x, z);
-    const wp = latLonToWorld(ll.lat, ll.lon);
+  if (isLocal) {
+    const wp = localToWorld(x, z);
     locate(wp.x, wp.z, s);
     return;
   }
@@ -975,10 +1038,12 @@ async function switchBaseStyle(styleId) {
   satelliteProbeToken += 1;
   const token = satelliteProbeToken;
 
-  if (activeStyleId !== 'satellite' && activeStyleId !== 'terrain') {
-    setDegradedNotice(isOfflineNow() ? 'Offline vector fallback' : '');
-  } else if (activeStyleId === 'satellite' && isOfflineNow()) {
-    setDegradedNotice('Imagery unavailable (offline) — showing vector fallback');
+  if (isOfflineNow()) {
+    setDegradedNotice(
+      activeStyleId === 'satellite'
+        ? 'Imagery unavailable (offline) — showing vector fallback'
+        : 'Offline vector fallback',
+    );
   } else {
     setDegradedNotice('');
   }
@@ -1013,8 +1078,18 @@ for (const btn of document.querySelectorAll('[data-unit]')) {
 }
 
 el('share-view').onclick = () => {
-  const ll = worldToLatLon(cx, cz);
-  const z = scaleToZoom(scale);
+  let ll = worldToLatLon(cx, cz);
+  let z = scaleToZoom(scale);
+  if (usingMapLibre && activeMap && typeof activeMap.getCenter === 'function') {
+    const c = activeMap.getCenter();
+    if (c && Number.isFinite(c.lat) && Number.isFinite(c.lng)) {
+      ll = { lat: c.lat, lon: c.lng };
+    }
+    if (typeof activeMap.getZoom === 'function') {
+      const mz = activeMap.getZoom();
+      if (Number.isFinite(mz)) z = mz;
+    }
+  }
   const qs = encodeViewState({
     lat: ll.lat,
     lon: ll.lon,
@@ -1048,7 +1123,7 @@ el('clear-inspector').onclick = () => {
 el('focus').onclick = () => {
   setActivePreset(null);
   const target = selected || point;
-  const inLocal = isInLocalDemCoverage(target.x, target.z);
+  const inLocal = Boolean(selected) || isInLocalDemCoverage(target.x, target.z);
   const s = inLocal
     ? Math.min(W / 420, H / 340)
     : Math.max(scale, Math.min(W / 320000, H / 220000));
@@ -1063,32 +1138,35 @@ function terrainImage(level, extra, showInundation) {
   if (!w || !h) return;
   if (!terrain) {
     terrain = new Float32Array(w * h);
+    let p00;
+    let p10;
+    let p01;
     if (usingMapLibre && activeMap && typeof activeMap.unproject === 'function') {
       const ll00 = activeMap.unproject([0, 0]);
       const ll10 = activeMap.unproject([W, 0]);
       const ll01 = activeMap.unproject([0, H]);
-      const p00 = lonLatToLocal(ll00.lng, ll00.lat);
-      const p10 = lonLatToLocal(ll10.lng, ll10.lat);
-      const p01 = lonLatToLocal(ll01.lng, ll01.lat);
-      const dux = p10.x - p00.x;
-      const duz = p10.z - p00.z;
-      const dvx = p01.x - p00.x;
-      const dvz = p01.z - p00.z;
-      for (let j = 0; j < h; j++) {
-        const v = (j + 0.5) / h;
-        const bx = p00.x + v * dvx;
-        const bz = p00.z + v * dvz;
-        for (let i = 0; i < w; i++) {
-          const u = (i + 0.5) / w;
-          terrain[j * w + i] = reach(bx + u * dux, bz + u * duz);
-        }
-      }
+      p00 = lonLatToLocal(ll00.lng, ll00.lat);
+      p10 = lonLatToLocal(ll10.lng, ll10.lat);
+      p01 = lonLatToLocal(ll01.lng, ll01.lat);
     } else {
-      for (let j = 0; j < h; j++) {
-        for (let i = 0; i < w; i++) {
-          const p = world(((i + 0.5) * W) / w, ((j + 0.5) * H) / h);
-          terrain[j * w + i] = reach(p.x, p.z);
-        }
+      const w00 = world(0, 0);
+      const w10 = world(W, 0);
+      const w01 = world(0, H);
+      p00 = worldToLocal(w00.x, w00.z);
+      p10 = worldToLocal(w10.x, w10.z);
+      p01 = worldToLocal(w01.x, w01.z);
+    }
+    const dux = p10.x - p00.x;
+    const duz = p10.z - p00.z;
+    const dvx = p01.x - p00.x;
+    const dvz = p01.z - p00.z;
+    for (let j = 0; j < h; j++) {
+      const v = (j + 0.5) / h;
+      const bx = p00.x + v * dvx;
+      const bz = p00.z + v * dvz;
+      for (let i = 0; i < w; i++) {
+        const u = (i + 0.5) / w;
+        terrain[j * w + i] = reach(bx + u * dux, bz + u * duz);
       }
     }
   }
@@ -1280,10 +1358,19 @@ function drawMap() {
   } else {
     let roadLabel = null;
     if (localVisible && scale > 0.03) {
+      const localCenter = worldToLocal(cx, cz);
       ctx.save();
       ctx.translate(W / 2, H / 2);
       ctx.scale(scale, scale);
       ctx.translate(-cx, -cz);
+      ctx.transform(
+        LOCAL_TO_WORLD_AFFINE.a,
+        LOCAL_TO_WORLD_AFFINE.b,
+        LOCAL_TO_WORLD_AFFINE.c,
+        LOCAL_TO_WORLD_AFFINE.d,
+        LOCAL_TO_WORLD_AFFINE.e,
+        LOCAL_TO_WORLD_AFFINE.f,
+      );
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
       let best = Infinity;
@@ -1296,7 +1383,7 @@ function drawMap() {
           for (let i = 1; i < pts.length; i++) {
             const [x, z] = pts[i];
             const [u, v] = pts[i - 1];
-            const d = Math.hypot(x - cx, z - cz);
+            const d = Math.hypot(x - localCenter.x, z - localCenter.z);
             if (d < best) {
               best = d;
               roadLabel = [x, z, Math.atan2(z - v, x - u)];
@@ -1307,7 +1394,10 @@ function drawMap() {
       if (scale > 0.055) {
         ctx.lineWidth = 0.7 / scale;
         for (const b of homes) {
-          if (Math.abs(b.x - cx) > W / 2 / scale + b.r || Math.abs(b.z - cz) > H / 2 / scale + b.r)
+          if (
+            Math.abs(b.x - localCenter.x) > W / 2 / scale + b.r + 32 ||
+            Math.abs(b.z - localCenter.z) > H / 2 / scale + b.r + 32
+          )
             continue;
           ctx.fillStyle = '#324b5cbb';
           ctx.fill(b.path);
@@ -1316,15 +1406,24 @@ function drawMap() {
             ctx.stroke(b.path);
           }
         }
-        if (selected) {
-          ctx.fillStyle = '#ffdb58';
-          ctx.fill(selected.path);
-          ctx.strokeStyle = '#102c45';
-          ctx.lineWidth = 2 / scale;
-          ctx.stroke(selected.path);
-        }
       }
       ctx.restore();
+      if (selected && scale > 0.055) {
+        ctx.save();
+        ctx.beginPath();
+        selected.ring.forEach(([rx, rz], idx) => {
+          const [sx, sy] = screenLocal(rx, rz);
+          if (idx === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        });
+        ctx.closePath();
+        ctx.fillStyle = '#ffdb58';
+        ctx.fill();
+        ctx.strokeStyle = '#102c45';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+      }
     } else if (localVisible && lx1 - lx0 > 18) {
       ctx.save();
       ctx.strokeStyle = '#ffffff70';
@@ -1338,7 +1437,7 @@ function drawMap() {
       let [x, z, a] = roadLabel;
       if (Math.cos(a) < 0) a += Math.PI;
       ctx.save();
-      ctx.translate(...screen(x, z));
+      ctx.translate(...screenLocal(x, z));
       ctx.rotate(a);
       ctx.textAlign = 'center';
       ctx.font = '600 12px system-ui';
@@ -1377,7 +1476,7 @@ function drawMap() {
 
   // Caption
   const activeModel = activeLayer === 'waves' ? mWave : mWind;
-  const ptLL = worldToLatLon(point.x, point.z);
+  const ptLL = pointToLonLat(point, Boolean(selected));
   const pRead = provider.getPressureReading(time, mWind, ptLL.lat, ptLL.lon);
   const contourNote =
     showPressureContours() && lastContourCount === 0
@@ -1571,7 +1670,7 @@ function drawBarbs() {
   bc.clearRect(0, 0, W, H);
   const inLocalPt = Boolean(selected) || isInLocalDemCoverage(point.x, point.z);
   const [a, b] = inLocalPt ? screenLocal(point.x, point.z) : screen(point.x, point.z);
-  const ptLL = inLocalPt ? localToLonLat(point.x, point.z) : worldToLatLon(point.x, point.z);
+  const ptLL = pointToLonLat(point, Boolean(selected));
 
   bc.save();
   bc.translate(a, b);
@@ -1736,7 +1835,11 @@ function particles(dt) {
       let [x, y, q] = seed;
       const p = world(x * W, y * H);
       const { lat, lon } = worldToLatLon(p.x, p.z);
-      const isDryLocal = isInLocalDemCoverage(p.x, p.z) && reach(p.x, p.z) > 5.2;
+      let isDryLocal = false;
+      if (lat > 42.01 && lat < 42.11 && lon > -70.28 && lon < -70.12) {
+        const localP = lonLatToLocal(lon, lat);
+        isDryLocal = isInLocalDemCoverage(localP.x, localP.z) && reach(localP.x, localP.z) > 5.2;
+      }
       const isLand = isDryLocal || isCatalogLand(lat, lon);
       const wv = provider.getWave(time, mWave, lat, lon, waveComponent, isLand);
       if (!wv.available) {
@@ -1853,16 +1956,24 @@ el('address').onchange = (e) => {
 
 function handleMapClickAtScreen(sx, sy, renderedHits = null) {
   let p = world(sx, sy);
+  let isLocalClick = false;
+  let ll;
   if (usingMapLibre && activeMap && typeof activeMap.unproject === 'function') {
-    const ll = activeMap.unproject([sx, sy]);
+    ll = activeMap.unproject([sx, sy]);
+  } else {
+    const wll = worldToLatLon(p.x, p.z);
+    ll = { lng: wll.lon, lat: wll.lat };
+  }
+  if (ll && Number.isFinite(ll.lng) && Number.isFinite(ll.lat)) {
     const localCandidate = lonLatToLocal(ll.lng, ll.lat);
     if (isInLocalDemCoverage(localCandidate.x, localCandidate.z)) {
       p = localCandidate;
+      isLocalClick = true;
     }
   }
-  const b = isInLocalDemCoverage(p.x, p.z)
+  const b = isLocalClick
     ? homes.find(
-        (h) => Math.hypot(h.x - p.x, h.z - p.z) < h.r + 1 && ctx.isPointInPath(h.path, p.x, p.z),
+        (h) => Math.hypot(h.x - p.x, h.z - p.z) < h.r + 1 && pointInRing(p.x, p.z, h.ring),
       )
     : null;
 
@@ -1888,7 +1999,7 @@ function handleMapClickAtScreen(sx, sy, renderedHits = null) {
   pick(b, p, inspected);
   if (sx < 95 || sy < 112 || sx > W - 95 || sy > H - 98) {
     setActivePreset(null);
-    locate(p.x, p.z, scale);
+    locateLocalAware(p.x, p.z, scale, Boolean(b) || (isLocalClick && isInLocalDemCoverage(p.x, p.z)));
   }
 }
 
@@ -2076,23 +2187,75 @@ function createFallbackGeographicMap(container) {
 }
 
 function exposeWindowController(ctrl) {
+  const origGetState = typeof ctrl.getState === 'function' ? ctrl.getState.bind(ctrl) : null;
+  const getWindRenderMode = () => {
+    const reduced = detectReducedMotion();
+    const active = Boolean(playing);
+    return {
+      mode: active ? 'animated_particles' : 'static_barbs',
+      animating: active,
+      playing: active,
+      paused: !active,
+      static: !active,
+      reducedMotion: reduced,
+    };
+  };
   const wrapped = Object.assign(ctrl, {
-    getWindRenderMode() {
-      const reduced = detectReducedMotion();
-      return {
-        mode: reduced || !playing ? 'static_barbs' : 'animated_particles',
-        animating: !reduced && playing,
-        playing: !reduced && playing,
-        paused: reduced || !playing,
-        static: reduced || !playing,
-        reducedMotion: reduced,
-      };
-    },
+    getWindRenderMode,
+    ...(origGetState
+      ? {
+          getState() {
+            const state = origGetState();
+            return {
+              ...state,
+              windRenderMode: getWindRenderMode(),
+            };
+          },
+        }
+      : {}),
   });
   window.__mapsApp = wrapped;
   window.__map = wrapped.map;
   window.map = wrapped.map;
   return wrapped;
+}
+
+function restoreFallbackController(prevController = null) {
+  try {
+    prevController?.destroy?.();
+  } catch {
+    // Ignore teardown errors.
+  }
+  usingMapLibre = false;
+  activeMap = createFallbackGeographicMap(mapGlHost);
+  const fallbackCenter = worldToLatLon(cx, cz);
+  catalogApp = exposeWindowController(
+    createCatalogMap({
+      map: activeMap,
+      resolver: loadedCatalogResolver,
+      initialStyle: activeStyleId,
+      initialCamera: {
+        center: [fallbackCenter.lon, fallbackCenter.lat],
+        zoom: scaleToZoom(scale),
+        bearing: 0,
+        pitch: 0,
+      },
+      initialTime: simUtcIso(time),
+      initialDepthUnit: activeDepthUnit,
+      onDegraded: (info) => {
+        if (info?.message) setDegradedNotice(info.message);
+      },
+      onStyleChange: (sid) => {
+        activeStyleId = sid;
+        renderMapStatusBar();
+      },
+    }),
+  );
+  if (W && H && typeof activeMap.resize === 'function') {
+    activeMap.resize();
+  }
+  drawMap();
+  renderMapStatusBar();
 }
 
 // Initialize immediate offline-ready catalog controller on the 2D fallback map
@@ -2182,8 +2345,13 @@ async function upgradeToMapLibre() {
     });
 
     if (!glController.map) {
-      // Restore fallback map cleanly if WebGL failed
-      activeMap = createFallbackGeographicMap(mapGlHost);
+      // Restore fallback map & controller cleanly if WebGL failed without throwing
+      try {
+        glController.destroy?.();
+      } catch {
+        // Ignore teardown errors.
+      }
+      restoreFallbackController(prevApp);
       return;
     }
 
@@ -2243,27 +2411,7 @@ async function upgradeToMapLibre() {
     renderMapStatusBar();
   } catch {
     // Graceful fallback to genuine 2D geographic canvas renderer with zero uncaught pageerrors
-    usingMapLibre = false;
-    activeMap = createFallbackGeographicMap(mapGlHost);
-    catalogApp = exposeWindowController(
-      createCatalogMap({
-        map: activeMap,
-        resolver: loadedCatalogResolver,
-        initialStyle: activeStyleId,
-        initialCamera: {
-          center: [worldToLatLon(cx, cz).lon, worldToLatLon(cx, cz).lat],
-          zoom: scaleToZoom(scale),
-          bearing: 0,
-          pitch: 0,
-        },
-        initialTime: simUtcIso(time),
-        initialDepthUnit: activeDepthUnit,
-        onDegraded: (info) => {
-          if (info?.message) setDegradedNotice(info.message);
-        },
-      }),
-    );
-    drawMap();
+    restoreFallbackController(catalogApp);
   }
 }
 
@@ -2515,7 +2663,7 @@ function update() {
   time = start + slider.value / 4;
   catalogApp?.setTime?.(simUtcIso(time));
   const { height, total, surge } = provider.getWaterLevel(time);
-  const ptLL = worldToLatLon(point.x, point.z);
+  const ptLL = pointToLonLat(point, Boolean(selected));
   const inLocal = isInLocalDemCoverage(point.x, point.z);
   const isLand = isCatalogLand(ptLL.lat, ptLL.lon);
   const mWind = activeWind()[0];
@@ -2689,7 +2837,7 @@ function draw() {
   slider.style.width = width + 'px';
 
   const x = (t) => left + ((t - start) * width) / hours;
-  const ptLL = worldToLatLon(point.x, point.z);
+  const ptLL = pointToLonLat(point, Boolean(selected));
   const isLand = isCatalogLand(ptLL.lat, ptLL.lon);
   const wRows = rowOrder(windOrder, activeWind);
   const vRows = rowOrder(waveOrder, activeWave);
@@ -3116,6 +3264,10 @@ if (decodedInitialView?.featureId) {
   }
 }
 
+document
+  .querySelectorAll('[data-layer]')
+  .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.layer === activeLayer)));
+setActivePreset(activePreset);
 renderLayerOptions();
 modelList();
 renderMapStatusBar();

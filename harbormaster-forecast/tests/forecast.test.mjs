@@ -6,9 +6,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { FALLBACK_CATALOG_PIN } from '../catalog.mjs';
+import { loadLocalData } from '../local-data.js';
 import {
+  COS0,
   LAT0,
   LON0,
+  R_FT,
+  formatLatLon,
   formatScaleBar,
   getPresetView,
   isInLocalDemCoverage,
@@ -26,7 +30,10 @@ import {
   buildStyle,
   decodeViewState,
   encodeViewState,
+  epsg2249ToTownWorld,
+  epsg2249ToWgs84,
   loadManifest,
+  townWorldToEpsg2249,
   wgs84ToEpsg2249,
 } from '../maps/index.mjs';
 import { extractIsobars } from '../contours.js';
@@ -365,3 +372,107 @@ test('provider.js: water level formula is isolated from pressure and wave querie
     assert.deepEqual(p.getWaterLevel(t), baseline[idx++]);
   }
 });
+
+test('CRS alignment regressions (B1-B4, NB1-NB3): Town World vs WGS84 boot camera, MacMillan Pier water, and app.js invariants', async () => {
+  const localToLonLat = (x, z) => {
+    const [e, n] = townWorldToEpsg2249(x, z);
+    const [lon, lat] = epsg2249ToWgs84(e, n);
+    return { lon, lat };
+  };
+  const lonLatToLocal = (lon, lat) => {
+    const [e, n] = wgs84ToEpsg2249(lon, lat);
+    const [x, z] = epsg2249ToTownWorld(e, n);
+    return { x, z };
+  };
+
+  // B1 & B3: 361 Commercial St resolves to true WGS84 ~42.053°N and stays centered inside desktop & mobile viewports
+  const localData = await loadLocalData();
+  const home361 = localData.homes.find(([, addr]) => addr === '361 Commercial St');
+  assert.ok(home361, '361 Commercial St must exist in local-data.js');
+  const [, , x361, z361] = home361;
+  const ll361 = localToLonLat(x361, z361);
+  assert.equal(formatLatLon(ll361.lat, ll361.lon), '42.053°N, 70.183°W');
+  assert.equal(isCatalogLand(ll361.lat, ll361.lon), true);
+
+  const bootCamLL = localToLonLat(x361 + 100, z361 + 45);
+  assert.ok(Math.abs(bootCamLL.lat - 42.052965) < 0.0002, `Unexpected boot lat: ${bootCamLL.lat}`);
+  assert.ok(Math.abs(bootCamLL.lon - -70.183059) < 0.0002, `Unexpected boot lon: ${bootCamLL.lon}`);
+
+  const worldWidthFt = 2 * Math.PI * R_FT * COS0;
+  const bootZoom = Math.log2((0.78 * worldWidthFt) / 512);
+  const worldPx = 512 * Math.pow(2, bootZoom);
+  const mercX = (lon) => ((lon + 180) / 360) * worldPx;
+  const mercY = (lat) => {
+    const s = Math.sin((lat * Math.PI) / 180);
+    return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * worldPx;
+  };
+  for (const [vw, vh] of [
+    [870, 435],
+    [869, 649],
+    [370, 338],
+  ]) {
+    const sx = mercX(ll361.lon) - mercX(bootCamLL.lon) + vw / 2;
+    const sy = mercY(ll361.lat) - mercY(bootCamLL.lat) + vh / 2;
+    assert.ok(sx > 0 && sx < vw, `361 Commercial St sx=${sx} outside [0, ${vw}]`);
+    assert.ok(sy > 0 && sy < vh, `361 Commercial St sy=${sy} outside [0, ${vh}]`);
+  }
+
+  // B3: MacMillan Pier end (42.0485°N, -70.1844°W) round-trips through Town World and remains water (not land)
+  const pierLocal = lonLatToLocal(-70.1844, 42.0485);
+  assert.equal(isInLocalDemCoverage(pierLocal.x, pierLocal.z), true);
+  const pierTrueLL = localToLonLat(pierLocal.x, pierLocal.z);
+  assert.ok(Math.abs(pierTrueLL.lat - 42.0485) < 1e-6);
+  assert.ok(Math.abs(pierTrueLL.lon - -70.1844) < 1e-6);
+  assert.equal(isCatalogLand(pierTrueLL.lat, pierTrueLL.lon), false, 'MacMillan Pier end must classify as water');
+  // Confirm the unguarded geo.js bug that B3 fixed would have flipped it to land
+  const pierWrongLL = worldToLatLon(pierLocal.x, pierLocal.z);
+  assert.equal(isCatalogLand(pierWrongLL.lat, pierWrongLL.lon), true);
+
+  // Source invariants in app.js preventing regressions across B1-B4 & NB1-NB3
+  const appText = fs.readFileSync(path.join(rootDir, 'app.js'), 'utf8');
+  assert.match(appText, /function pointToLonLat\s*\(/, 'Shared pointToLonLat helper must exist');
+  assert.equal(
+    appText.includes('worldToLatLon(point.x, point.z)'),
+    false,
+    'Unguarded worldToLatLon(point.x, point.z) must not appear in app.js',
+  );
+  const pointToLonLatCalls = appText.match(/pointToLonLat\s*\(\s*point\b/g) || [];
+  assert.ok(
+    pointToLonLatCalls.length >= 4,
+    `Expected pointToLonLat(point, ...) in drawMap, drawBarbs, update, and draw (found ${pointToLonLatCalls.length})`,
+  );
+  assert.match(
+    appText,
+    /const bootWorldCenter = localToWorld\(point\.x \+ 100, point\.z \+ 45\)/,
+    'Boot camera must convert Town World offset via localToWorld (B1)',
+  );
+  assert.match(
+    appText,
+    /function locateLocalAware\(x, z, s, isLocal\)\s*\{\s*if \(isLocal\)/,
+    'locateLocalAware must convert local frames regardless of MapLibre mount timing (B1)',
+  );
+  assert.equal(
+    appText.includes('locate(p.x, p.z, scale)'),
+    false,
+    'Edge-click recentering must use locateLocalAware instead of raw locate(p.x, p.z, scale) (B2)',
+  );
+  assert.match(
+    appText,
+    /locateLocalAware\s*\(\s*p\.x\s*,\s*p\.z\s*,\s*scale\b/,
+    'Edge-click recentering must call locateLocalAware (B2)',
+  );
+  assert.match(
+    appText,
+    /const localP = lonLatToLocal\(lon, lat\);\s*isDryLocal = isInLocalDemCoverage\(localP\.x, localP\.z\) && reach\(localP\.x, localP\.z\) > 5\.2;/,
+    'particles() wave DEM masking must convert (lon, lat) via lonLatToLocal before reach() (B4)',
+  );
+  assert.equal(
+    appText.includes('ctx.isPointInPath'),
+    false,
+    'Building hit-testing must use CTM-independent pointInRing instead of ctx.isPointInPath (NB3)',
+  );
+  assert.match(appText, /function pointInRing\s*\(/, 'Pure-JS pointInRing hit-tester must exist (NB3)');
+  assert.match(appText, /initialParams\.has\('layers'\)/, 'Boot decoder must support ?layers= restore (NB1)');
+  assert.match(appText, /hasHashCamera/, 'Boot decoder must support #z/lat/lon hash restore (NB1)');
+});
+
