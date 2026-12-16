@@ -67,6 +67,44 @@ export const FALLBACK_CATALOG_PIN = Object.freeze({
       ICON: [0.75, -4, 12, '#165dc4'],
     },
   },
+  map_client: {
+    repository: 'Town-of-Provincetown/data-catalog',
+    commit: 'b2b3fe38e69b9f7b4a0541818524dd434a7fee22',
+    edition: '2026-12-16.5',
+    manifest_sha256: '7bd33d5f92884c1c2cc39e14c50dea2711a78f42f68bd1dba675d05dd85682c7',
+    renderer: 'maplibre-gl@5.1.0',
+    pmtiles: 'pmtiles@4.2.1',
+  },
+  modules: {
+    'maps/coords.mjs': {
+      sha256: 'e3ac3df8f03dddf092ecaac2865b9587985db7934441bacd8c1f767c8ad0157a',
+      bytes: 24722,
+    },
+    'maps/resolver.mjs': {
+      sha256: '39f5dc0494d2d86a5821caef581ff2cfc9e231aba5095b258dc5b1d877e5f3e4',
+      bytes: 44968,
+    },
+    'maps/styles.mjs': {
+      sha256: 'e0d87f3c76ee0c87e28d40060aedade9cf10a98b0d1bfa041c338dc8a28cd6a5',
+      bytes: 38168,
+    },
+    'maps/controls.mjs': {
+      sha256: '97447101dff834a1b9ae52a23215026f4e3e2f899059d43496533a3155a4a127',
+      bytes: 32637,
+    },
+    'maps/index.mjs': {
+      sha256: '994197fad3642dd1b40702edf0300fcca888da875de2d83d06c143bcd6d927eb',
+      bytes: 21019,
+    },
+    'maps/manifest.json': {
+      sha256: '7bd33d5f92884c1c2cc39e14c50dea2711a78f42f68bd1dba675d05dd85682c7',
+      bytes: 287149,
+    },
+    'maps/land-mask.mjs': {
+      sha256: '1bd9c919f5a8c5d3583367970ad6e0e0a89bbfbca22ef1e9b1a6453f0620763a',
+      bytes: 69752,
+    },
+  },
   attribution:
     'Town of Provincetown Harbor Tools / MacMillan Digital Twin (MassGIS footprints, roads, connected-water grids; synthetic weather & tide)',
 });
