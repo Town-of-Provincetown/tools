@@ -12,7 +12,7 @@ import {
 } from '../geo.js';
 import { LAND_POLYGONS, isRegionalLand } from '../coastlines.js';
 import { extractIsobars } from '../contours.js';
-import { createSimulatedProvider, mbToInHg } from '../provider.js';
+import { WAVE_COVERAGE_BOUNDS, createSimulatedProvider, mbToInHg } from '../provider.js';
 
 test('geo.js: latLonToWorld and worldToLatLon round-trip within 0.001 deg', () => {
   const pts = [
@@ -152,7 +152,7 @@ test('contours.js: extractIsobars extracts polylines for Gaussian low and return
   assert.equal(empty.length, 0);
 });
 
-test('provider.js: wave scenarios, direction convention, coverage, and guides', () => {
+test('provider.js: wave scenarios, direction convention, coverage, smooth transition, and guides', () => {
   const p = createSimulatedProvider();
   const ww3 = p.getWave(12, 'WW3', 41.9, -70.3, 'total', false);
   const wam = p.getWave(12, 'WAM', 41.9, -70.3, 'total', false);
@@ -169,9 +169,39 @@ test('provider.js: wave scenarios, direction convention, coverage, and guides', 
   assert.ok(Math.abs(ww3.total.heightFt - expectedTotal) <= 0.2);
   assert.equal(ww3.towardDeg, (ww3.fromDeg + 180) % 360);
 
-  // Land and out-of-domain unavailable
+  // Wind waves, swell, and total components are distinct and follow toward = (from + 180) % 360
+  const ww3Wind = p.getWave(12, 'WW3', 41.9, -70.3, 'wind', false);
+  const ww3Swell = p.getWave(12, 'WW3', 41.9, -70.3, 'swell', false);
+  assert.notEqual(ww3Wind.heightFt, ww3Swell.heightFt);
+  assert.notEqual(ww3Wind.periodSec, ww3Swell.periodSec);
+  assert.equal(ww3Wind.towardDeg, (ww3Wind.fromDeg + 180) % 360);
+  assert.equal(ww3Swell.towardDeg, (ww3Swell.fromDeg + 180) % 360);
+
+  // Smooth transition from Cape Cod Bay into Massachusetts Bay / open Atlantic (no rectangular step jump)
+  let prevSwell = null;
+  for (let lat = 41.88; lat <= 42.301; lat += 0.02) {
+    const sample = p.getWave(12, 'WW3', lat, -70.30, 'swell', false);
+    assert.equal(sample.available, true);
+    if (prevSwell !== null) {
+      assert.ok(Math.abs(sample.heightFt - prevSwell) <= 0.5, `Step jump too large at lat ${lat.toFixed(2)}: ${prevSwell} -> ${sample.heightFt}`);
+    }
+    prevSwell = sample.heightFt;
+  }
+  const harborSwell = p.getWave(12, 'WW3', 42.04, -70.18, 'swell', false).heightFt;
+  const baySwell = p.getWave(12, 'WW3', 41.88, -70.30, 'swell', false).heightFt;
+  const openSwell = p.getWave(12, 'WW3', 41.88, -69.50, 'swell', false).heightFt;
+  assert.ok(harborSwell < baySwell && baySwell < openSwell, `Expected harbor (${harborSwell}) < bay (${baySwell}) < open (${openSwell})`);
+
+  // Coverage bounds edges (all 4 sides)
+  assert.equal(p.getWave(12, 'WW3', WAVE_COVERAGE_BOUNDS.minLat, WAVE_COVERAGE_BOUNDS.minLon, 'total', false).available, true);
+  assert.equal(p.getWave(12, 'WW3', WAVE_COVERAGE_BOUNDS.maxLat, WAVE_COVERAGE_BOUNDS.maxLon, 'total', false).available, true);
+  assert.equal(p.getWave(12, 'WW3', WAVE_COVERAGE_BOUNDS.minLat - 0.1, -70.0, 'total', false).available, false);
+  assert.equal(p.getWave(12, 'WW3', WAVE_COVERAGE_BOUNDS.maxLat + 0.1, -70.0, 'total', false).available, false);
+  assert.equal(p.getWave(12, 'WW3', 40.0, WAVE_COVERAGE_BOUNDS.minLon - 0.1, 'total', false).available, false);
+  assert.equal(p.getWave(12, 'WW3', 40.0, WAVE_COVERAGE_BOUNDS.maxLon + 0.1, 'total', false).available, false);
+
+  // Land unavailable
   assert.equal(p.getWave(12, 'WW3', 42.2, -71.2, 'total', true).available, false);
-  assert.equal(p.getWave(12, 'WW3', 10.0, -70.0, 'total', false).available, false);
 
   for (const id of ['WW3', 'WAM', 'GWAM']) {
     const g = p.waveModelGuides[id];
