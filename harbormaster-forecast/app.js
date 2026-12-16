@@ -312,6 +312,7 @@ let selected =
   homes.find((b) => b.addr === pin.simulation.default_address) || homes[0];
 let lastProperty = selected;
 let point = { x: selected.x, z: selected.z };
+let pointIsLocal = true;
 
 const VALID_LAYERS = new Set(['wind', 'water', 'pressure', 'waves', 'combined']);
 let activeLayer = 'wind'; // 'wind' | 'water' | 'pressure' | 'waves' | 'combined'
@@ -416,9 +417,7 @@ function worldToLocal(x, z) {
 }
 
 function pointToLonLat(p, isLocal = false) {
-  return isLocal || isInLocalDemCoverage(p.x, p.z)
-    ? localToLonLat(p.x, p.z)
-    : worldToLatLon(p.x, p.z);
+  return isLocal ? localToLonLat(p.x, p.z) : worldToLatLon(p.x, p.z);
 }
 
 function pointInRing(px, pz, ring) {
@@ -435,17 +434,25 @@ function pointInRing(px, pz, ring) {
   return inside;
 }
 
-const _l2w0 = localToWorld(0, 0);
-const _l2wX = localToWorld(1000, 0);
-const _l2wZ = localToWorld(0, 1000);
-const LOCAL_TO_WORLD_AFFINE = Object.freeze({
-  a: (_l2wX.x - _l2w0.x) / 1000,
-  b: (_l2wX.z - _l2w0.z) / 1000,
-  c: (_l2wZ.x - _l2w0.x) / 1000,
-  d: (_l2wZ.z - _l2w0.z) / 1000,
-  e: _l2w0.x,
-  f: _l2w0.z,
-});
+function localToWorldAffineAt(lx, lz, h = 500) {
+  const p0 = localToWorld(lx, lz);
+  const pxPlus = localToWorld(lx + h, lz);
+  const pxMinus = localToWorld(lx - h, lz);
+  const pzPlus = localToWorld(lx, lz + h);
+  const pzMinus = localToWorld(lx, lz - h);
+  const a = (pxPlus.x - pxMinus.x) / (2 * h);
+  const b = (pxPlus.z - pxMinus.z) / (2 * h);
+  const c = (pzPlus.x - pzMinus.x) / (2 * h);
+  const d = (pzPlus.z - pzMinus.z) / (2 * h);
+  return {
+    a,
+    b,
+    c,
+    d,
+    e: p0.x - a * lx - c * lz,
+    f: p0.z - b * lx - d * lz,
+  };
+}
 
 const bootWorldCenter = localToWorld(point.x + 100, point.z + 45);
 let W = 0;
@@ -1123,7 +1130,7 @@ el('clear-inspector').onclick = () => {
 el('focus').onclick = () => {
   setActivePreset(null);
   const target = selected || point;
-  const inLocal = Boolean(selected) || isInLocalDemCoverage(target.x, target.z);
+  const inLocal = Boolean(selected) || pointIsLocal;
   const s = inLocal
     ? Math.min(W / 420, H / 340)
     : Math.max(scale, Math.min(W / 320000, H / 220000));
@@ -1359,17 +1366,20 @@ function drawMap() {
     let roadLabel = null;
     if (localVisible && scale > 0.03) {
       const localCenter = worldToLocal(cx, cz);
+      const affineAnchorX = clamp(localCenter.x, LOCAL_BOUNDS.minX, LOCAL_BOUNDS.maxX);
+      const affineAnchorZ = clamp(localCenter.z, LOCAL_BOUNDS.minZ, LOCAL_BOUNDS.maxZ);
+      const localAffine = localToWorldAffineAt(affineAnchorX, affineAnchorZ);
       ctx.save();
       ctx.translate(W / 2, H / 2);
       ctx.scale(scale, scale);
       ctx.translate(-cx, -cz);
       ctx.transform(
-        LOCAL_TO_WORLD_AFFINE.a,
-        LOCAL_TO_WORLD_AFFINE.b,
-        LOCAL_TO_WORLD_AFFINE.c,
-        LOCAL_TO_WORLD_AFFINE.d,
-        LOCAL_TO_WORLD_AFFINE.e,
-        LOCAL_TO_WORLD_AFFINE.f,
+        localAffine.a,
+        localAffine.b,
+        localAffine.c,
+        localAffine.d,
+        localAffine.e,
+        localAffine.f,
       );
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
@@ -1476,7 +1486,7 @@ function drawMap() {
 
   // Caption
   const activeModel = activeLayer === 'waves' ? mWave : mWind;
-  const ptLL = pointToLonLat(point, Boolean(selected));
+  const ptLL = pointToLonLat(point, pointIsLocal);
   const pRead = provider.getPressureReading(time, mWind, ptLL.lat, ptLL.lon);
   const contourNote =
     showPressureContours() && lastContourCount === 0
@@ -1668,9 +1678,9 @@ function drawPressureOverlay(mWind) {
 
 function drawBarbs() {
   bc.clearRect(0, 0, W, H);
-  const inLocalPt = Boolean(selected) || isInLocalDemCoverage(point.x, point.z);
+  const inLocalPt = Boolean(selected) || pointIsLocal;
   const [a, b] = inLocalPt ? screenLocal(point.x, point.z) : screen(point.x, point.z);
-  const ptLL = pointToLonLat(point, Boolean(selected));
+  const ptLL = pointToLonLat(point, inLocalPt);
 
   bc.save();
   bc.translate(a, b);
@@ -1907,10 +1917,11 @@ try {
   // Ignore unsupported matchMedia listeners.
 }
 
-function pick(b, p, extraFeature = null) {
+function pick(b, p, extraFeature = null, isLocal = Boolean(b)) {
   selected = b || null;
   if (b) lastProperty = b;
   point = p;
+  pointIsLocal = Boolean(b) || Boolean(isLocal);
   el('address').value = b?.addr || '';
   if (extraFeature) {
     renderInspectorPanel(extraFeature);
@@ -1946,7 +1957,7 @@ el('address').onchange = (e) => {
     }
   }
   if (b) {
-    pick(b, { x: b.x, z: b.z });
+    pick(b, { x: b.x, z: b.z }, null, true);
     el('focus').click();
   } else {
     el('address').value = selected?.addr || '';
@@ -1957,6 +1968,7 @@ el('address').onchange = (e) => {
 function handleMapClickAtScreen(sx, sy, renderedHits = null) {
   let p = world(sx, sy);
   let isLocalClick = false;
+  let b = null;
   let ll;
   if (usingMapLibre && activeMap && typeof activeMap.unproject === 'function') {
     ll = activeMap.unproject([sx, sy]);
@@ -1970,12 +1982,19 @@ function handleMapClickAtScreen(sx, sy, renderedHits = null) {
       p = localCandidate;
       isLocalClick = true;
     }
+    if (Math.abs(localCandidate.x) <= 22000 && Math.abs(localCandidate.z) <= 16000) {
+      b =
+        homes.find(
+          (h) =>
+            Math.hypot(h.x - localCandidate.x, h.z - localCandidate.z) < h.r + 1 &&
+            pointInRing(localCandidate.x, localCandidate.z, h.ring),
+        ) || null;
+      if (b) {
+        p = localCandidate;
+        isLocalClick = true;
+      }
+    }
   }
-  const b = isLocalClick
-    ? homes.find(
-        (h) => Math.hypot(h.x - p.x, h.z - p.z) < h.r + 1 && pointInRing(p.x, p.z, h.ring),
-      )
-    : null;
 
   let inspected = null;
   if (Array.isArray(renderedHits) && renderedHits.length > 0) {
@@ -1996,10 +2015,10 @@ function handleMapClickAtScreen(sx, sy, renderedHits = null) {
     }
   }
 
-  pick(b, p, inspected);
+  pick(b, p, inspected, Boolean(b) || isLocalClick);
   if (sx < 95 || sy < 112 || sx > W - 95 || sy > H - 98) {
     setActivePreset(null);
-    locateLocalAware(p.x, p.z, scale, Boolean(b) || (isLocalClick && isInLocalDemCoverage(p.x, p.z)));
+    locateLocalAware(p.x, p.z, scale, Boolean(b) || isLocalClick);
   }
 }
 
@@ -2614,7 +2633,7 @@ function modelList() {
 
 let overlap = [];
 function scenario() {
-  const inLocal = isInLocalDemCoverage(point.x, point.z);
+  const inLocal = pointIsLocal && isInLocalDemCoverage(point.x, point.z);
   const level = selected ? perimeter(selected) : inLocal ? reach(point.x, point.z) : NaN;
   const extra = +el('extra').value;
   const gap = provider.getWaterLevel(time).total + extra - level;
@@ -2663,8 +2682,8 @@ function update() {
   time = start + slider.value / 4;
   catalogApp?.setTime?.(simUtcIso(time));
   const { height, total, surge } = provider.getWaterLevel(time);
-  const ptLL = pointToLonLat(point, Boolean(selected));
-  const inLocal = isInLocalDemCoverage(point.x, point.z);
+  const ptLL = pointToLonLat(point, pointIsLocal);
+  const inLocal = pointIsLocal && isInLocalDemCoverage(point.x, point.z);
   const isLand = isCatalogLand(ptLL.lat, ptLL.lon);
   const mWind = activeWind()[0];
   const mWave = activeWave()[0];
@@ -2717,7 +2736,7 @@ function update() {
     bayBtn.textContent = 'Sample Cape Cod Bay water';
     bayBtn.onclick = () => {
       const bayPt = latLonToWorld(41.94, -70.24);
-      pick(null, bayPt);
+      pick(null, bayPt, null, false);
     };
     waveAct.append(bayBtn);
   }
@@ -2728,7 +2747,7 @@ function update() {
     retBtn.style.marginLeft = '4px';
     retBtn.textContent = `Return to ${lastProperty.addr || lastProperty.id}`;
     retBtn.onclick = () => {
-      pick(lastProperty, { x: lastProperty.x, z: lastProperty.z });
+      pick(lastProperty, { x: lastProperty.x, z: lastProperty.z }, null, true);
     };
     waveAct.append(retBtn);
   }
@@ -2837,7 +2856,7 @@ function draw() {
   slider.style.width = width + 'px';
 
   const x = (t) => left + ((t - start) * width) / hours;
-  const ptLL = pointToLonLat(point, Boolean(selected));
+  const ptLL = pointToLonLat(point, pointIsLocal);
   const isLand = isCatalogLand(ptLL.lat, ptLL.lon);
   const wRows = rowOrder(windOrder, activeWind);
   const vRows = rowOrder(waveOrder, activeWave);
@@ -3260,6 +3279,7 @@ if (decodedInitialView?.featureId) {
     selected = matched;
     lastProperty = matched;
     point = { x: matched.x, z: matched.z };
+    pointIsLocal = true;
     renderInspectorPanel(buildBuildingInspectorFeature(matched));
   }
 }

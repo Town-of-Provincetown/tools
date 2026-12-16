@@ -476,3 +476,131 @@ test('CRS alignment regressions (B1-B4, NB1-NB3): Town World vs WGS84 boot camer
   assert.match(appText, /hasHashCamera/, 'Boot decoder must support #z/lat/lon hash restore (NB1)');
 });
 
+test('B-W2-1 regression: explicit pointIsLocal prevents regional-as-local collar corruption and allows Long Point Light tap', async () => {
+  const localToLonLat = (x, z) => {
+    const [e, n] = townWorldToEpsg2249(x, z);
+    const [lon, lat] = epsg2249ToWgs84(e, n);
+    return { lon, lat };
+  };
+  const lonLatToLocal = (lon, lat) => {
+    const [e, n] = wgs84ToEpsg2249(lon, lat);
+    const [x, z] = epsg2249ToTownWorld(e, n);
+    return { x, z };
+  };
+
+  // Three Wave #2 collar points: outside LOCAL_BOUNDS in Town World, yet inside LOCAL_BOUNDS in geo.js coords
+  const collarCases = [
+    { name: 'north-water collar [11600,-14600]', lat: 42.090538, lon: -70.140749, expectedLand: false, flipsIfMisclassified: true },
+    { name: 'east-land collar [12000,1250]', lat: 42.0470306, lon: -70.1402069, expectedLand: true, flipsIfMisclassified: true },
+    { name: 'north-edge collar', lat: 42.0898, lon: -70.1843, expectedLand: true, flipsIfMisclassified: false },
+  ];
+
+  for (const c of collarCases) {
+    const localCandidate = lonLatToLocal(c.lon, c.lat);
+    assert.equal(isInLocalDemCoverage(localCandidate.x, localCandidate.z), false, `${c.name} must be outside local DEM`);
+    const worldPt = latLonToWorld(c.lat, c.lon);
+    // Confirm why untagged isInLocalDemCoverage(p.x, p.z) failed in Wave #2:
+    assert.equal(isInLocalDemCoverage(worldPt.x, worldPt.z), true, `${c.name} triggers geo.js/TownWorld overlap`);
+
+    // Explicit pointIsLocal = false resolves exact clicked WGS84 and exact land/water state:
+    const resolved = worldToLatLon(worldPt.x, worldPt.z);
+    assert.ok(Math.abs(resolved.lat - c.lat) < 1e-6, `${c.name} lat drift`);
+    assert.ok(Math.abs(resolved.lon - c.lon) < 1e-6, `${c.name} lon drift`);
+    assert.equal(isCatalogLand(resolved.lat, resolved.lon), c.expectedLand, `${c.name} land/water mismatch`);
+
+    if (c.flipsIfMisclassified) {
+      const corrupted = localToLonLat(worldPt.x, worldPt.z);
+      assert.notEqual(
+        isCatalogLand(corrupted.lat, corrupted.lon),
+        c.expectedLand,
+        `${c.name} must prove untagged localToLonLat would have flipped water/land`,
+      );
+    }
+  }
+
+  // Long Point Light (308222_864240) sits outside LOCAL_BOUNDS (z > 10000) but inside the ±22000 x ±16000 tap envelope
+  const localData = await loadLocalData();
+  const longPointLight = localData.homes.find(([id]) => id === '308222_864240');
+  assert.ok(longPointLight, 'Long Point Light 308222_864240 must exist in local-data.js');
+  const [, , lx, lz] = longPointLight;
+  assert.equal(isInLocalDemCoverage(lx, lz), false);
+  assert.ok(Math.abs(lx) <= 22000 && Math.abs(lz) <= 16000);
+
+  // Source invariants in app.js ensuring explicit pointIsLocal drives every downstream consumer
+  const appText = fs.readFileSync(path.join(rootDir, 'app.js'), 'utf8');
+  assert.match(appText, /let pointIsLocal = true;/);
+  assert.match(
+    appText,
+    /function pointToLonLat\(p, isLocal = false\)\s*\{\s*return isLocal \? localToLonLat\(p\.x, p\.z\) : worldToLatLon\(p\.x, p\.z\);\s*\}/,
+  );
+  assert.match(appText, /function pick\(b, p, extraFeature = null, isLocal = Boolean\(b\)\)/);
+  assert.match(appText, /pick\(b, p, inspected, Boolean\(b\) \|\| isLocalClick\);/);
+  assert.match(appText, /pick\(null, bayPt, null, false\);/);
+  assert.equal(appText.includes('isInLocalDemCoverage(target.x, target.z)'), false);
+  assert.equal(appText.includes('Boolean(selected) || isInLocalDemCoverage(point.x, point.z)'), false);
+  assert.equal(
+    (appText.match(/pointIsLocal && isInLocalDemCoverage\(point\.x, point\.z\)/g) || []).length,
+    2,
+    'scenario() and update() must gate local DEM checks with pointIsLocal && isInLocalDemCoverage(point.x, point.z)',
+  );
+  assert.match(appText, /Math\.abs\(localCandidate\.x\) <= 22000 && Math\.abs\(localCandidate\.z\) <= 16000/);
+});
+
+test('B-W2-2 regression: viewport-centered localToWorldAffineAt achieves sub-foot accuracy at Race Point', async () => {
+  const localToWorld = (x, z) => {
+    const [e, n] = townWorldToEpsg2249(x, z);
+    const [lon, lat] = epsg2249ToWgs84(e, n);
+    return latLonToWorld(lat, lon);
+  };
+  const localToWorldAffineAt = (lx, lz, h = 500) => {
+    const p0 = localToWorld(lx, lz);
+    const pxPlus = localToWorld(lx + h, lz);
+    const pxMinus = localToWorld(lx - h, lz);
+    const pzPlus = localToWorld(lx, lz + h);
+    const pzMinus = localToWorld(lx, lz - h);
+    const a = (pxPlus.x - pxMinus.x) / (2 * h);
+    const b = (pxPlus.z - pxMinus.z) / (2 * h);
+    const c = (pzPlus.x - pzMinus.x) / (2 * h);
+    const d = (pzPlus.z - pzMinus.z) / (2 * h);
+    return { a, b, c, d, e: p0.x - a * lx - c * lz, f: p0.z - b * lx - d * lz };
+  };
+
+  const localData = await loadLocalData();
+  const racePointBldg = localData.homes.find(([id]) => id === '303967_868771');
+  assert.ok(racePointBldg, 'Race Point Light Station footprint 303967_868771 must exist in local-data.js');
+  const [, , rx, rz] = racePointBldg;
+
+  const A = localToWorldAffineAt(rx, rz, 500);
+  const exactCenter = localToWorld(rx, rz);
+  const centerErr = Math.hypot(
+    A.a * rx + A.c * rz + A.e - exactCenter.x,
+    A.b * rx + A.d * rz + A.f - exactCenter.z,
+  );
+  assert.ok(centerErr < 1e-9, `Expected exact 0 ft error at anchor center, got ${centerErr} ft`);
+
+  let maxViewportErr = 0;
+  for (let dx = -1500; dx <= 1500; dx += 500) {
+    for (let dz = -1500; dz <= 1500; dz += 500) {
+      const tx = rx + dx;
+      const tz = rz + dz;
+      const ex = localToWorld(tx, tz);
+      const err = Math.hypot(
+        A.a * tx + A.c * tz + A.e - ex.x,
+        A.b * tx + A.d * tz + A.f - ex.z,
+      );
+      if (err > maxViewportErr) maxViewportErr = err;
+    }
+  }
+  assert.ok(
+    maxViewportErr < 0.15,
+    `Expected < 0.15 ft max affine error across ±1500 ft around Race Point, got ${maxViewportErr.toFixed(4)} ft`,
+  );
+
+  // Source invariants in app.js ensuring static global affine is replaced by viewport-centered tangent affine
+  const appText = fs.readFileSync(path.join(rootDir, 'app.js'), 'utf8');
+  assert.equal(appText.includes('LOCAL_TO_WORLD_AFFINE'), false, 'Static origin affine LOCAL_TO_WORLD_AFFINE must be removed');
+  assert.match(appText, /function localToWorldAffineAt\s*\(lx, lz/);
+  assert.match(appText, /const localAffine = localToWorldAffineAt\(affineAnchorX, affineAnchorZ\);/);
+});
+
+
