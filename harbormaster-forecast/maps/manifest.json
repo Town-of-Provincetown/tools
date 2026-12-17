@@ -9475,14 +9475,305 @@
       "title": "MassGIS Spring 2023 Statewide Orthoimagery \u2014 Provincetown (z14-z18)",
       "units": "unitless",
       "url": "https://tiles.arcgis.com/tiles/hGdibHYSPO59RG1h/arcgis/rest/services/orthos2023/MapServer/tile/{z}/{y}/{x}"
+    },
+    {
+      "bounds": [
+        -82.0,
+        20.0,
+        -10.0,
+        62.0
+      ],
+      "crs": "EPSG:4326",
+      "data_kind": "forecast",
+      "delivery_mode": "hosted",
+      "description": "Time-indexed 10 m Earth-relative wind (u10/v10, sustained kt, gusts kt, direction) across HRRR, GFS, ECMWF IFS, and DWD ICON for 5 canonical views.",
+      "edition": "2026-12-16.6",
+      "encoding": "json",
+      "format": "json",
+      "grid": {
+        "byte_order": "none",
+        "cell_size": 4.0,
+        "dtype": "float32",
+        "height": 11,
+        "offset": 0.0,
+        "origin_x": -82.0,
+        "origin_y": 62.0,
+        "scale": 1.0,
+        "width": 19
+      },
+      "id": "weather.wind-10m",
+      "kind": "numeric_grid",
+      "limitations": [
+        "CONUS domain only (approx. -134.1 to -60.9 deg lon, 21.1 to 52.6 deg lat); eastern North Atlantic points return explicit null/outside_coverage gaps.",
+        "Grid-relative LCC wind components rotated to true East/North using cone constant sin(38.5 deg) and central meridian -97.5 deg.",
+        "Uses 48h synoptic HRRR cycles (00/06/12/18Z) sampled at 3-hour steps for 48-hour comparison alongside GFS/ECMWF/ICON; non-synoptic cycles run 18h."
+      ],
+      "nodata": null,
+      "parents": [
+        {
+          "edition": "2026-12-15.1",
+          "id": "forecast.wind.hrrr"
+        },
+        {
+          "edition": "2026-12-15.1",
+          "id": "forecast.wind.gfs"
+        },
+        {
+          "edition": "2026-12-15.1",
+          "id": "forecast.wind.ecmwf-ifs"
+        },
+        {
+          "edition": "2026-12-15.1",
+          "id": "forecast.wind.dwd-icon"
+        }
+      ],
+      "quantity": "wind_10m",
+      "resolution": {
+        "description": "Multi-view subsets (0.02 deg Harbor, 0.10 deg Cape Cod Bay, 0.50 deg New England, 1.0 deg Northeast, 4.0 deg North Atlantic) preserving native model boundaries."
+      },
+      "rights": {
+        "access": "public",
+        "attribution": "NOAA NCEP, ECMWF Open Data (GCP Open Data mirror), DWD Open Data",
+        "display_warning": "Guidance only \u2014 verify with official NWS marine forecasts and local observations.",
+        "license": "U.S. Government Public Domain (NOAA) and CC-BY-4.0 (ECMWF Open Data, DWD Open Data)",
+        "redistribution": "permitted"
+      },
+      "sha256": "a9ce9a608537b8ad9a6a5e4ae8b945fea72b12e1c5f5b2e2eee455d960f20de0",
+      "size_bytes": 1499830,
+      "synthetic": false,
+      "temporal": {
+        "expires_at": "2026-12-15T04:00:00Z",
+        "issued_at": "2026-12-14T20:15:00Z",
+        "native_step_seconds": 10800,
+        "run_time": "2026-12-14T18:00:00Z",
+        "valid_from": "2026-12-14T18:00:00Z",
+        "valid_times": [
+          "2026-12-14T18:00:00Z",
+          "2026-12-14T21:00:00Z",
+          "2026-12-15T00:00:00Z",
+          "2026-12-15T03:00:00Z",
+          "2026-12-15T06:00:00Z",
+          "2026-12-15T09:00:00Z",
+          "2026-12-15T12:00:00Z",
+          "2026-12-15T15:00:00Z",
+          "2026-12-15T18:00:00Z",
+          "2026-12-15T21:00:00Z",
+          "2026-12-16T00:00:00Z",
+          "2026-12-16T03:00:00Z",
+          "2026-12-16T06:00:00Z",
+          "2026-12-16T09:00:00Z",
+          "2026-12-16T12:00:00Z",
+          "2026-12-16T15:00:00Z",
+          "2026-12-16T18:00:00Z"
+        ],
+        "valid_to": "2026-12-16T18:00:00Z"
+      },
+      "title": "North Atlantic to Provincetown Spatial Wind Grids (10 m)",
+      "units": "kt",
+      "url": "https://maps-delivery-production.up.railway.app/v1/maps/editions/weather.wind-10m/2026-12-16.6/weather-wind-10m.json"
+    },
+    {
+      "bounds": [
+        -82.0,
+        20.0,
+        -10.0,
+        62.0
+      ],
+      "crs": "EPSG:4326",
+      "data_kind": "forecast",
+      "delivery_mode": "hosted",
+      "description": "Time-indexed wave height (m/ft), period, direction, and swell/wind-wave partitions across GFS-Wave, ECMWF WAM, and DWD GWAM with strict land masking.",
+      "edition": "2026-12-16.6",
+      "encoding": "json",
+      "format": "json",
+      "grid": {
+        "byte_order": "none",
+        "cell_size": 4.0,
+        "dtype": "float32",
+        "height": 11,
+        "offset": 0.0,
+        "origin_x": -82.0,
+        "origin_y": 62.0,
+        "scale": 1.0,
+        "width": 19
+      },
+      "id": "weather.waves",
+      "kind": "numeric_grid",
+      "limitations": [
+        "0.16 deg (~18 km) regional and 0.25 deg global ocean grids cannot resolve Provincetown Harbor breakwater shelter, Long Point wave refraction, or individual property exposure.",
+        "Land cells and shallow masked coastal cells are strictly null (never zero-filled).",
+        "Never add significant wave height directly to astronomical tide or PVHM3 storm surge."
+      ],
+      "nodata": null,
+      "parents": [
+        {
+          "edition": "2026-12-15.1",
+          "id": "forecast.waves.gfswave"
+        },
+        {
+          "edition": "2026-12-15.1",
+          "id": "forecast.waves.ecmwf-wam"
+        },
+        {
+          "edition": "2026-12-15.1",
+          "id": "forecast.waves.dwd-gwam"
+        }
+      ],
+      "quantity": "wave_height",
+      "resolution": {
+        "description": "Multi-view subsets (0.02 deg Harbor, 0.10 deg Cape Cod Bay, 0.50 deg New England, 1.0 deg Northeast, 4.0 deg North Atlantic) preserving native model boundaries."
+      },
+      "rights": {
+        "access": "public",
+        "attribution": "NOAA NCEP, ECMWF Open Data (GCP Open Data mirror), DWD Open Data",
+        "display_warning": "Guidance only \u2014 verify with official NWS marine forecasts and local observations.",
+        "license": "U.S. Government Public Domain (NOAA) and CC-BY-4.0 (ECMWF Open Data, DWD Open Data)",
+        "redistribution": "permitted"
+      },
+      "sha256": "b4f8341520dd89471bcaf36411ccb227b2f2c0917ee7de5c74ae24f136af9cca",
+      "size_bytes": 1836886,
+      "synthetic": false,
+      "temporal": {
+        "expires_at": "2026-12-15T07:00:00Z",
+        "issued_at": "2026-12-14T23:00:00Z",
+        "native_step_seconds": 10800,
+        "run_time": "2026-12-14T18:00:00Z",
+        "valid_from": "2026-12-14T18:00:00Z",
+        "valid_times": [
+          "2026-12-14T18:00:00Z",
+          "2026-12-14T21:00:00Z",
+          "2026-12-15T00:00:00Z",
+          "2026-12-15T03:00:00Z",
+          "2026-12-15T06:00:00Z",
+          "2026-12-15T09:00:00Z",
+          "2026-12-15T12:00:00Z",
+          "2026-12-15T15:00:00Z",
+          "2026-12-15T18:00:00Z",
+          "2026-12-15T21:00:00Z",
+          "2026-12-16T00:00:00Z",
+          "2026-12-16T03:00:00Z",
+          "2026-12-16T06:00:00Z",
+          "2026-12-16T09:00:00Z",
+          "2026-12-16T12:00:00Z",
+          "2026-12-16T15:00:00Z",
+          "2026-12-16T18:00:00Z"
+        ],
+        "valid_to": "2026-12-16T18:00:00Z"
+      },
+      "title": "North Atlantic to Provincetown Spatial Wave Grids (Total Sea & Swell)",
+      "units": "m",
+      "url": "https://maps-delivery-production.up.railway.app/v1/maps/editions/weather.waves/2026-12-16.6/weather-waves.json",
+      "vertical_datum": {
+        "datum": "MSL",
+        "epoch": "instantaneous-sea-surface",
+        "positive": "up",
+        "uncertainty": "0.15 m model grid sampling uncertainty; harbor shelter unresolved",
+        "units": "m"
+      }
+    },
+    {
+      "bounds": [
+        -82.0,
+        20.0,
+        -10.0,
+        62.0
+      ],
+      "crs": "EPSG:4326",
+      "data_kind": "forecast",
+      "delivery_mode": "hosted",
+      "description": "Time-indexed mean sea level pressure (hPa/inHg) and same-run 3h tendency across HRRR, GFS, ECMWF IFS, and DWD ICON.",
+      "edition": "2026-12-16.6",
+      "encoding": "json",
+      "format": "json",
+      "grid": {
+        "byte_order": "none",
+        "cell_size": 4.0,
+        "dtype": "float32",
+        "height": 11,
+        "offset": 0.0,
+        "origin_x": -82.0,
+        "origin_y": 62.0,
+        "scale": 1.0,
+        "width": 19
+      },
+      "id": "weather.mslp",
+      "kind": "numeric_grid",
+      "limitations": [
+        "CONUS domain ends in the western North Atlantic; North Atlantic storm tracks beyond CONUS return explicit outside_coverage gaps.",
+        "48-hour horizon requires synoptic 00/06/12/18Z cycles; 10-hour operational expiry from run_time.",
+        "Do not apply barometric pressure adjustments on top of NOAA PVHM3 storm surge forecasts."
+      ],
+      "nodata": null,
+      "parents": [
+        {
+          "edition": "2026-12-15.1",
+          "id": "forecast.pressure.hrrr"
+        },
+        {
+          "edition": "2026-12-15.1",
+          "id": "forecast.pressure.gfs"
+        },
+        {
+          "edition": "2026-12-15.1",
+          "id": "forecast.pressure.ecmwf-ifs"
+        },
+        {
+          "edition": "2026-12-15.1",
+          "id": "forecast.pressure.dwd-icon"
+        }
+      ],
+      "quantity": "mean_sea_level_pressure",
+      "resolution": {
+        "description": "Multi-view subsets (0.02 deg Harbor, 0.10 deg Cape Cod Bay, 0.50 deg New England, 1.0 deg Northeast, 4.0 deg North Atlantic) preserving native model boundaries."
+      },
+      "rights": {
+        "access": "public",
+        "attribution": "NOAA NCEP, ECMWF Open Data (GCP Open Data mirror), DWD Open Data",
+        "display_warning": "Guidance only \u2014 verify with official NWS marine forecasts and local observations.",
+        "license": "U.S. Government Public Domain (NOAA) and CC-BY-4.0 (ECMWF Open Data, DWD Open Data)",
+        "redistribution": "permitted"
+      },
+      "sha256": "e3dd9c422ad31655d554230136593d8627afd2720d1d3ff0ed1b01375f482bce",
+      "size_bytes": 1521093,
+      "synthetic": false,
+      "temporal": {
+        "expires_at": "2026-12-15T04:00:00Z",
+        "issued_at": "2026-12-14T20:15:00Z",
+        "native_step_seconds": 10800,
+        "run_time": "2026-12-14T18:00:00Z",
+        "valid_from": "2026-12-14T18:00:00Z",
+        "valid_times": [
+          "2026-12-14T18:00:00Z",
+          "2026-12-14T21:00:00Z",
+          "2026-12-15T00:00:00Z",
+          "2026-12-15T03:00:00Z",
+          "2026-12-15T06:00:00Z",
+          "2026-12-15T09:00:00Z",
+          "2026-12-15T12:00:00Z",
+          "2026-12-15T15:00:00Z",
+          "2026-12-15T18:00:00Z",
+          "2026-12-15T21:00:00Z",
+          "2026-12-16T00:00:00Z",
+          "2026-12-16T03:00:00Z",
+          "2026-12-16T06:00:00Z",
+          "2026-12-16T09:00:00Z",
+          "2026-12-16T12:00:00Z",
+          "2026-12-16T15:00:00Z",
+          "2026-12-16T18:00:00Z"
+        ],
+        "valid_to": "2026-12-16T18:00:00Z"
+      },
+      "title": "North Atlantic to Provincetown Spatial Mean Sea Level Pressure Grids",
+      "units": "hPa",
+      "url": "https://maps-delivery-production.up.railway.app/v1/maps/editions/weather.mslp/2026-12-16.6/weather-mslp.json"
     }
   ],
-  "catalog_revision": "505b411d481d8287830151ab1c47b2dfd01af6fb",
-  "description": "Combined V5.1 nautical/regional basemaps (4 hosted PMTiles archives preserved from 2026-12-16.3) and V5.2 Provincetown local geography layers (7 hosted PMTiles/JSON/Int16 assets for buildings, addresses, roads/pier/coastal structures, fused topobathymetry, shaded relief, harbor depth, and marine stewardship layers, plus 3 direct-access satellite and MassGIS aerial imagery descriptors with zero imagery bytes hosted in Town storage).",
-  "edition": "2026-12-16.5",
-  "manifest_id": "ptown-maps",
-  "published_at": "2026-12-16T17:38:00Z",
+  "catalog_revision": "b2b3fe38e69b9f7b4a0541818524dd434a7fee22",
+  "description": "Combined V5.1 basemaps, V5.2 local geography, and V5.3 spatial weather forecasts.",
+  "edition": "2026-12-16.6",
+  "manifest_id": "maps.provincetown.2026-12-16.6",
+  "published_at": "2026-12-17T16:56:19Z",
   "schema_version": 1,
   "status": "published",
-  "title": "Provincetown V5 Map Catalog \u2014 Nautical Basemaps & Local Geography"
+  "title": "Town of Provincetown Coastal Maps Manifest (2026-12-16.6)"
 }

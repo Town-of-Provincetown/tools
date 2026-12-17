@@ -33,6 +33,24 @@ import {
 } from './maps/index.mjs';
 import { extractIsobars } from './contours.js';
 import {
+  HARBOR_SHELTER_DISCLAIMER,
+  STATION_EXTRAPOLATION_DISCLAIMER,
+  WAVE_WATER_LEVEL_DISCLAIMER,
+  buildStaticWindBarbs,
+  computeMslpTendency3h,
+  evaluateWavesAtPoint,
+  evaluateWeatherCursorState,
+  evaluateWindAtPoint,
+  extractMslpIsobars,
+  formatEasternCursor,
+  getWaveLegendSpec,
+  getWindLegendSpec,
+  normalizeStationObservations,
+  rotateHrrrWindLccToEarth,
+  stepWindParticles,
+} from './maps/weather.mjs';
+import { evaluateOperationalState, refreshOperationalWeather } from './feeds.mjs';
+import {
   WAVE_COVERAGE_BOUNDS,
   createSimulatedProvider,
   formatPressureDelta,
@@ -853,12 +871,13 @@ function renderLegend() {
   bar.replaceChildren();
 
   if (showWindLayer()) {
+    const wSpec = getWindLegendSpec({ model: activeWind()[0] });
     bar.append(
-      makeBold('Wind (kt)'),
+      makeBold('Wind sustained (kt)'),
       makeScale('scale', ['0', '10', '20', '30', '40', '50+']),
     );
     const note = document.createElement('span');
-    note.textContent = 'Barbs point upwind · White streaks move downwind';
+    note.textContent = `Gusts separate (${wSpec.gust.units}) · Barbs point upwind · White streaks move downwind`;
     bar.append(note);
   }
   if (showWaveLayer()) {
@@ -876,12 +895,13 @@ function renderLegend() {
         outCov,
       );
     } else {
+      const wvSpec = getWaveLegendSpec({}, waveComponent);
       bar.append(
-        makeBold('Waves Hs (ft)'),
+        makeBold(`${wvSpec.label} (ft)`),
         makeScale('wave-scale', ['0', '3', '6', '9', '12', '15+']),
         makeSwatchSpan(
           { background: '#06b6d4' },
-          'Crests & arrow show travel direction (toward)',
+          `${wvSpec.period_measure} · ${wvSpec.source_resolution} · travel toward (never added to water level)`,
         ),
         outCov,
       );
@@ -1783,6 +1803,9 @@ let last = 0;
 function particles(dt) {
   if (!W || !H) return;
   fx.clearRect(0, 0, W, H);
+  if (detectReducedMotion()) {
+    return;
+  }
 
   if (showWindLayer()) {
     const mWind = activeWind()[0];
@@ -2790,6 +2813,31 @@ function update() {
   el('prev').disabled = time === 0;
   el('next').disabled = time === 48;
 
+  const easternCursor = formatEasternCursor(simUtcIso(time));
+  const stationState = operationalWeatherState?.stations || normalizeStationObservations();
+  const obsUsgs = el('obs-usgs');
+  const obsPvhm3 = el('obs-pvhm3');
+  const obsKpvc = el('obs-kpvc');
+  const obsModePill = el('obs-mode-pill');
+  if (obsUsgs && obsPvhm3 && obsKpvc && obsModePill) {
+    const u = stationState.stations.usgs_macmillan;
+    const pv = stationState.stations.pvhm3;
+    const kp = stationState.stations.kpvc;
+    obsUsgs.textContent = u.available
+      ? `USGS MacMillan: ${u.value.toFixed(2)} ft ${u.datum} (${u.epoch})`
+      : `USGS MacMillan: Unavailable (${u.datum} ${u.epoch})`;
+    obsPvhm3.textContent = pv.available
+      ? `NOAA PVHM3: ${pv.value.toFixed(2)} ft ${pv.datum} (${pv.epoch})`
+      : `NOAA PVHM3: Unavailable (${pv.datum} ${pv.epoch}; -999 masked)`;
+    obsKpvc.textContent = kp.available
+      ? `KPVC METAR: ${kp.wind_speed_kt ?? 'N/A'} kt${kp.gust_reported ? ` G${kp.wind_gust_kt} kt` : ' (no gust)'}`
+      : 'KPVC METAR: Unavailable (point reading only)';
+    obsModePill.textContent = operationalWeatherState?.packs?.['weather.wind-10m']
+      ? `Spatial V5.3 · ${easternCursor?.tz_abbr || 'ET'}`
+      : `Simulated · ${easternCursor?.tz_abbr || 'ET'}`;
+    obsModePill.className = 'pill-tag ' + (stationState.degraded ? 'warn' : 'steady');
+  }
+
   renderLegend();
   drawMap();
   scenario();
@@ -3320,3 +3368,41 @@ resizeCanvases();
 
 // Non-blocking async MapLibre GL JS 5.1.0 + pmtiles 4.2.1 mount
 void upgradeToMapLibre();
+
+
+let operationalWeatherState = null;
+async function refreshOperational() {
+  try {
+    operationalWeatherState = await refreshOperationalWeather(loadedMapManifest);
+    update();
+  } catch {
+    operationalWeatherState = {
+      packs: {},
+      packErrors: { all: 'offline' },
+      stations: normalizeStationObservations(),
+    };
+  }
+  return operationalWeatherState;
+}
+
+if (typeof window !== 'undefined') {
+  window.__harbormasterSpatialWeather = {
+    HARBOR_SHELTER_DISCLAIMER,
+    STATION_EXTRAPOLATION_DISCLAIMER,
+    WAVE_WATER_LEVEL_DISCLAIMER,
+    buildStaticWindBarbs,
+    computeMslpTendency3h,
+    evaluateOperationalState,
+    evaluateWavesAtPoint,
+    evaluateWeatherCursorState,
+    evaluateWindAtPoint,
+    extractMslpIsobars,
+    formatEasternCursor,
+    getWaveLegendSpec,
+    getWindLegendSpec,
+    normalizeStationObservations,
+    refreshOperational,
+    rotateHrrrWindLccToEarth,
+    stepWindParticles,
+  };
+}
