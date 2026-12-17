@@ -6,7 +6,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { FALLBACK_CATALOG_PIN } from '../catalog.mjs';
-import { loadLocalData } from '../local-data.js';
 import {
   COS0,
   LAT0,
@@ -141,7 +140,7 @@ test('maps/* pinned SHA-256 parity, catalog-pin.json === FALLBACK_CATALOG_PIN, a
   assert.deepEqual(pin, FALLBACK_CATALOG_PIN);
   assert.equal(pin.map_client.repository, 'Town-of-Provincetown/data-catalog');
   assert.match(pin.map_client.commit, /^[0-9a-f]{40}$/);
-  assert.equal(pin.map_client.edition, '2026-12-16.6');
+  assert.equal(pin.map_client.edition, '2026-12-16.8');
 
   const expectedFiles = [
     'maps/coords.mjs',
@@ -152,6 +151,8 @@ test('maps/* pinned SHA-256 parity, catalog-pin.json === FALLBACK_CATALOG_PIN, a
     'maps/manifest.json',
     'maps/land-mask.mjs',
     'maps/weather.mjs',
+    'maps/flood.mjs',
+    'maps/buildings-index.json',
   ];
   for (const rel of expectedFiles) {
     const entry = pin.modules[rel];
@@ -162,10 +163,11 @@ test('maps/* pinned SHA-256 parity, catalog-pin.json === FALLBACK_CATALOG_PIN, a
     assert.equal(bytes.length, entry.bytes, `Byte size drift in ${rel}`);
   }
 
-  // Legacy coastlines.js must be removed and unreferenced; M6 weather.mjs is vendored; M7 flood.mjs not yet landed
+  // Legacy coastlines.js & embedded local-data.js must be removed; M6 weather.mjs & M7 flood.mjs vendored
   assert.equal(fs.existsSync(path.join(rootDir, 'coastlines.js')), false);
+  assert.equal(fs.existsSync(path.join(rootDir, 'local-data.js')), false);
   assert.equal(fs.existsSync(path.join(rootDir, 'maps/weather.mjs')), true);
-  assert.equal(fs.existsSync(path.join(rootDir, 'maps/flood.mjs')), false);
+  assert.equal(fs.existsSync(path.join(rootDir, 'maps/flood.mjs')), true);
   const appText = fs.readFileSync(path.join(rootDir, 'app.js'), 'utf8');
   const htmlText = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
   assert.equal(appText.includes('coastlines.js'), false);
@@ -176,7 +178,7 @@ test('maps/* pinned SHA-256 parity, catalog-pin.json === FALLBACK_CATALOG_PIN, a
   // Verify pinned manifest + 4 styles + CRS + URL view-state integration
   const manifestDoc = JSON.parse(fs.readFileSync(path.join(rootDir, 'maps/manifest.json'), 'utf8'));
   const loaded = await loadManifest(manifestDoc);
-  assert.equal(loaded.manifest.edition, '2026-12-16.6');
+  assert.equal(loaded.manifest.edition, '2026-12-16.8');
   assert.equal(DEFAULT_STYLE_ID, 'forecast');
   assert.deepEqual([...STYLE_IDS], ['forecast', 'nautical', 'satellite', 'terrain']);
   for (const sid of STYLE_IDS) {
@@ -387,10 +389,10 @@ test('CRS alignment regressions (B1-B4, NB1-NB3): Town World vs WGS84 boot camer
   };
 
   // B1 & B3: 361 Commercial St resolves to true WGS84 ~42.053°N and stays centered inside desktop & mobile viewports
-  const localData = await loadLocalData();
-  const home361 = localData.homes.find(([, addr]) => addr === '361 Commercial St');
-  assert.ok(home361, '361 Commercial St must exist in local-data.js');
-  const [, , x361, z361] = home361;
+  const bldgIdx = JSON.parse(fs.readFileSync(path.join(rootDir, 'maps/buildings-index.json'), 'utf8'));
+  const home361 = bldgIdx.homes.find((h) => h.addr === '361 Commercial St');
+  assert.ok(home361, '361 Commercial St must exist in maps/buildings-index.json');
+  const { x: x361, z: z361 } = home361;
   const ll361 = localToLonLat(x361, z361);
   assert.equal(formatLatLon(ll361.lat, ll361.lon), '42.053°N, 70.183°W');
   assert.equal(isCatalogLand(ll361.lat, ll361.lon), true);
@@ -520,10 +522,10 @@ test('B-W2-1 regression: explicit pointIsLocal prevents regional-as-local collar
   }
 
   // Long Point Light (308222_864240) sits outside LOCAL_BOUNDS (z > 10000) but inside the ±22000 x ±16000 tap envelope
-  const localData = await loadLocalData();
-  const longPointLight = localData.homes.find(([id]) => id === '308222_864240');
-  assert.ok(longPointLight, 'Long Point Light 308222_864240 must exist in local-data.js');
-  const [, , lx, lz] = longPointLight;
+  const bldgIdx = JSON.parse(fs.readFileSync(path.join(rootDir, 'maps/buildings-index.json'), 'utf8'));
+  const longPointLight = bldgIdx.homes.find((h) => h.id === '308222_864240');
+  assert.ok(longPointLight, 'Long Point Light 308222_864240 must exist in maps/buildings-index.json');
+  const { x: lx, z: lz } = longPointLight;
   assert.equal(isInLocalDemCoverage(lx, lz), false);
   assert.ok(Math.abs(lx) <= 22000 && Math.abs(lz) <= 16000);
 
@@ -566,10 +568,11 @@ test('B-W2-2 regression: viewport-centered localToWorldAffineAt achieves sub-foo
     return { a, b, c, d, e: p0.x - a * lx - c * lz, f: p0.z - b * lx - d * lz };
   };
 
-  const localData = await loadLocalData();
-  const racePointBldg = localData.homes.find(([id]) => id === '303967_868771');
-  assert.ok(racePointBldg, 'Race Point Light Station footprint 303967_868771 must exist in local-data.js');
-  const [, , rx, rz] = racePointBldg;
+  const bldgIndex = JSON.parse(fs.readFileSync(path.join(rootDir, 'maps/buildings-index.json'), 'utf8'));
+  const racePointBldg = bldgIndex.homes.find((h) => (Array.isArray(h) ? h[0] : h.id) === '303967_868771');
+  assert.ok(racePointBldg, 'Race Point Light Station footprint 303967_868771 must exist in maps/buildings-index.json');
+  const rx = Array.isArray(racePointBldg) ? racePointBldg[2] : racePointBldg.x;
+  const rz = Array.isArray(racePointBldg) ? racePointBldg[3] : racePointBldg.z;
 
   const A = localToWorldAffineAt(rx, rz, 500);
   const exactCenter = localToWorld(rx, rz);

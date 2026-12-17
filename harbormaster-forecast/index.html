@@ -281,7 +281,7 @@ dialog::backdrop{background:#0a253660}
         </label>
         <span id="threshold"></span>
         <span id="intervals"></span>
-        <small style="width:100%">Uniform what-if feet added to tide + surge only. Never adds wave height or pressure adjustment.</small>
+        <small style="width:100%">Uniform what-if feet added to tide + surge only (unvalidated simulation-only scenario). Potential exposure — not observed damage · DEM vertical uncertainty (0.33 ft RMSE).</small>
       </div>
     </aside>
   </div>
@@ -325,7 +325,7 @@ dialog::backdrop{background:#0a253660}
 
   <details>
     <summary>Sources, scenario assumptions &amp; limitations</summary>
-    <p>Shared base map rendering uses the pinned <a href="https://github.com/Town-of-Provincetown/data-catalog">Town Data Catalog</a> MapLibre GL JS client (edition 2026-12-16.6, commit 649faee3: Natural Earth v5.1.2 global basemap, Protomaps New England, NOAA ENC nautical charts, MassGIS buildings/roads/2023 orthoimagery, USCG navigation aids, and USGS/NOAA topobathymetry). Local harbor inundation reach grids from <a href="https://github.com/Town-of-Provincetown/macmillan">MacMillan</a> (snapshot Dec 6, 2026, 5.28 ft local datum offset) remain intact until V5.4 connected-water parity is verified.</p>
+    <p>Shared base map rendering uses the pinned <a href="https://github.com/Town-of-Provincetown/data-catalog">Town Data Catalog</a> MapLibre GL JS client (edition 2026-12-16.6, commit 649faee3: Natural Earth v5.1.2 global basemap, Protomaps New England, NOAA ENC nautical charts, MassGIS buildings/roads/2023 orthoimagery, USCG navigation aids, and USGS/NOAA topobathymetry). Connected-water reach &amp; topobathy DEM grids use pinned Data Catalog V5.4 edition 2026-12-16.8 (live Railway objects with pinned offline fallback) and benchmark-verified NOAA NWPS PVHM3 / CO-OPS 8446121 offset 5.462 ft (MLLW 1983-2001 to NAVD88 1988). Potential exposure — not observed damage; DEM vertical uncertainty (0.33 ft RMSE).</p>
     <p>All atmospheric, pressure, wave, and water-level values are <strong>simulated scenarios</strong> on this map. <a href="./models.html">Forecast data</a> shows the published operational models and NOAA readings separately. Tide and surge formulas are unchanged and never modified by barometric pressure or significant wave height (preventing double-counting). Regional wave models (WW3, WAM, GWAM) cannot resolve shelter behind the Provincetown breakwater or individual property exposure, and the extra-water scenario remains a separate uniform test.</p>
   </details>
 </main>

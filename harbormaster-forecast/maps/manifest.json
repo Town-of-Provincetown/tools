@@ -9766,14 +9766,318 @@
       "title": "North Atlantic to Provincetown Spatial Mean Sea Level Pressure Grids",
       "units": "hPa",
       "url": "https://maps-delivery-production.up.railway.app/v1/maps/editions/weather.mslp/2026-12-16.6/weather-mslp.json"
+    },
+    {
+      "bounds": [
+        -70.214095,
+        42.034171,
+        -70.154509,
+        42.067774
+      ],
+      "contains_elevation_or_depth": true,
+      "crs": "EPSG:2249",
+      "data_kind": "derived",
+      "delivery_mode": "hosted",
+      "description": "EPSG:2249 NAVD88 connected-water reach quantized int16 little-endian (scale 0.02 ft, nodata -32768).",
+      "edition": "2026-12-16.8",
+      "encoding": "raw-binary",
+      "format": "int16-grid",
+      "grid": {
+        "axes": [
+          "easting",
+          "northing"
+        ],
+        "byte_order": "little",
+        "cell_size": 31.25,
+        "dtype": "int16",
+        "height": 384,
+        "offset": 0.0,
+        "origin_convention": "town_frame_xz",
+        "origin_x": 1005485.78,
+        "origin_y": 2852356.57,
+        "pixel_registration": "cell_center",
+        "row_major": true,
+        "row_order": "north_to_south",
+        "scale": 0.02,
+        "units": "ftUS",
+        "width": 512
+      },
+      "id": "flood.reach-core",
+      "kind": "numeric_grid",
+      "limitations": [
+        "Static 4-connected Priority-Flood hydrological connectivity; excludes wave runup, storm duration, infiltration, and pipe drainage.",
+        "Stored values are in NAVD88 (1988) ft; apply benchmark-verified PVHM3/8446121 offset 5.462 ft for MLLW (never unverified 5.28 or 4.95 ft)."
+      ],
+      "nodata": -32768,
+      "parents": [
+        {
+          "edition": "2026-12-14.1",
+          "id": "flood.reach"
+        },
+        {
+          "edition": "2026-12-14.1",
+          "id": "terrain.topobathy"
+        }
+      ],
+      "quantity": "reach",
+      "resolution": {
+        "units": "ftUS",
+        "value": 31.25
+      },
+      "rights": {
+        "access": "public",
+        "attribution": "Town of Provincetown \u00b7 USGS 3DEP \u00b7 NOAA CUDEM",
+        "display_warning": "Urban Waterfront Connected-Water Reach in NAVD88 ft. Potential exposure only; not observed damage.",
+        "license": "CC0-1.0 / Public Open Data Derivative (Town of Provincetown)",
+        "redistribution": "permitted"
+      },
+      "sha256": "5f7a0c7221976a7cfa9ca7f60b95b5b75f384f2369ad302375e457c28d02bd1a",
+      "size_bytes": 393216,
+      "synthetic": false,
+      "title": "Provincetown Urban Waterfront Connected-Water Reach (31.25 ftUS)",
+      "units": "ft",
+      "url": "https://maps-delivery-production.up.railway.app/v1/maps/editions/flood.reach-core/2026-12-16.8/reach_baseline_core.bin",
+      "vertical_datum": {
+        "datum": "NAVD88",
+        "epoch": "1988",
+        "positive": "up",
+        "uncertainty": "0.33 ft RMSE",
+        "units": "ft"
+      }
+    },
+    {
+      "bounds": [
+        -70.258642,
+        42.022922,
+        -70.139403,
+        42.090262
+      ],
+      "contains_elevation_or_depth": true,
+      "crs": "EPSG:2249",
+      "data_kind": "derived",
+      "delivery_mode": "hosted",
+      "description": "EPSG:2249 NAVD88 connected-water reach quantized int16 little-endian (scale 0.02 ft, nodata -32768).",
+      "edition": "2026-12-16.8",
+      "encoding": "raw-binary",
+      "format": "int16-grid",
+      "grid": {
+        "axes": [
+          "easting",
+          "northing"
+        ],
+        "byte_order": "little",
+        "cell_size": 62.5,
+        "dtype": "int16",
+        "height": 384,
+        "offset": 0.0,
+        "origin_convention": "town_frame_xz",
+        "origin_x": 993485.78,
+        "origin_y": 2860356.57,
+        "pixel_registration": "cell_center",
+        "row_major": true,
+        "row_order": "north_to_south",
+        "scale": 0.02,
+        "units": "ftUS",
+        "width": 512
+      },
+      "id": "flood.reach-town",
+      "kind": "numeric_grid",
+      "limitations": [
+        "Static 4-connected Priority-Flood hydrological connectivity; excludes wave runup, storm duration, infiltration, and pipe drainage.",
+        "Stored values are in NAVD88 (1988) ft; apply benchmark-verified PVHM3/8446121 offset 5.462 ft for MLLW (never unverified 5.28 or 4.95 ft)."
+      ],
+      "nodata": -32768,
+      "parents": [
+        {
+          "edition": "2026-12-14.1",
+          "id": "flood.reach"
+        },
+        {
+          "edition": "2026-12-14.1",
+          "id": "terrain.topobathy"
+        }
+      ],
+      "quantity": "reach",
+      "resolution": {
+        "units": "ftUS",
+        "value": 62.5
+      },
+      "rights": {
+        "access": "public",
+        "attribution": "Town of Provincetown \u00b7 USGS 3DEP \u00b7 NOAA CUDEM",
+        "display_warning": "Town Core (Full Peninsula) Connected-Water Reach in NAVD88 ft. Potential exposure only; not observed damage.",
+        "license": "CC0-1.0 / Public Open Data Derivative (Town of Provincetown)",
+        "redistribution": "permitted"
+      },
+      "sha256": "d3ba4d71a6bb7d6d0a31028a6d7071e48074f92c6c7e01e4da125433a3a3151e",
+      "size_bytes": 393216,
+      "synthetic": false,
+      "title": "Provincetown Town Core (Full Peninsula) Connected-Water Reach (62.5 ftUS)",
+      "units": "ft",
+      "url": "https://maps-delivery-production.up.railway.app/v1/maps/editions/flood.reach-town/2026-12-16.8/reach_baseline_town.bin",
+      "vertical_datum": {
+        "datum": "NAVD88",
+        "epoch": "1988",
+        "positive": "up",
+        "uncertainty": "0.33 ft RMSE",
+        "units": "ft"
+      }
+    },
+    {
+      "bounds": [
+        -70.214095,
+        42.034171,
+        -70.154509,
+        42.067774
+      ],
+      "contains_elevation_or_depth": true,
+      "crs": "EPSG:2249",
+      "data_kind": "derived",
+      "delivery_mode": "hosted",
+      "description": "EPSG:2249 NAVD88 bare-earth topobathy dem quantized int16 little-endian (scale 0.02 ft, nodata -32768).",
+      "edition": "2026-12-16.8",
+      "encoding": "raw-binary",
+      "format": "int16-grid",
+      "grid": {
+        "axes": [
+          "easting",
+          "northing"
+        ],
+        "byte_order": "little",
+        "cell_size": 31.25,
+        "dtype": "int16",
+        "height": 384,
+        "offset": 0.0,
+        "origin_convention": "town_frame_xz",
+        "origin_x": 1005485.78,
+        "origin_y": 2852356.57,
+        "pixel_registration": "cell_center",
+        "row_major": true,
+        "row_order": "north_to_south",
+        "scale": 0.02,
+        "units": "ftUS",
+        "width": 512
+      },
+      "id": "flood.dem-core",
+      "kind": "numeric_grid",
+      "limitations": [
+        "Static 4-connected Priority-Flood hydrological connectivity; excludes wave runup, storm duration, infiltration, and pipe drainage.",
+        "Stored values are in NAVD88 (1988) ft; apply benchmark-verified PVHM3/8446121 offset 5.462 ft for MLLW (never unverified 5.28 or 4.95 ft)."
+      ],
+      "nodata": -32768,
+      "parents": [
+        {
+          "edition": "2026-12-14.1",
+          "id": "terrain.topobathy"
+        }
+      ],
+      "quantity": "elevation",
+      "resolution": {
+        "units": "ftUS",
+        "value": 31.25
+      },
+      "rights": {
+        "access": "public",
+        "attribution": "Town of Provincetown \u00b7 USGS 3DEP \u00b7 NOAA CUDEM",
+        "display_warning": "Urban Waterfront Bare-Earth Topobathy DEM in NAVD88 ft. Potential exposure only; not observed damage.",
+        "license": "CC0-1.0 / Public Open Data Derivative (Town of Provincetown)",
+        "redistribution": "permitted"
+      },
+      "sha256": "9c9434fc9c65c2909b7c27e562fd836c46458475b12ba23044ff129cf760dcdb",
+      "size_bytes": 393216,
+      "synthetic": false,
+      "title": "Provincetown Urban Waterfront Bare-Earth Topobathy DEM (31.25 ftUS)",
+      "units": "ft",
+      "url": "https://maps-delivery-production.up.railway.app/v1/maps/editions/flood.dem-core/2026-12-16.8/dem_core.bin",
+      "vertical_datum": {
+        "datum": "NAVD88",
+        "epoch": "1988",
+        "positive": "up",
+        "uncertainty": "0.33 ft RMSE",
+        "units": "ft"
+      }
+    },
+    {
+      "bounds": [
+        -70.258642,
+        42.022922,
+        -70.139403,
+        42.090262
+      ],
+      "contains_elevation_or_depth": true,
+      "crs": "EPSG:2249",
+      "data_kind": "derived",
+      "delivery_mode": "hosted",
+      "description": "EPSG:2249 NAVD88 bare-earth topobathy dem quantized int16 little-endian (scale 0.02 ft, nodata -32768).",
+      "edition": "2026-12-16.8",
+      "encoding": "raw-binary",
+      "format": "int16-grid",
+      "grid": {
+        "axes": [
+          "easting",
+          "northing"
+        ],
+        "byte_order": "little",
+        "cell_size": 62.5,
+        "dtype": "int16",
+        "height": 384,
+        "offset": 0.0,
+        "origin_convention": "town_frame_xz",
+        "origin_x": 993485.78,
+        "origin_y": 2860356.57,
+        "pixel_registration": "cell_center",
+        "row_major": true,
+        "row_order": "north_to_south",
+        "scale": 0.02,
+        "units": "ftUS",
+        "width": 512
+      },
+      "id": "flood.dem-town",
+      "kind": "numeric_grid",
+      "limitations": [
+        "Static 4-connected Priority-Flood hydrological connectivity; excludes wave runup, storm duration, infiltration, and pipe drainage.",
+        "Stored values are in NAVD88 (1988) ft; apply benchmark-verified PVHM3/8446121 offset 5.462 ft for MLLW (never unverified 5.28 or 4.95 ft)."
+      ],
+      "nodata": -32768,
+      "parents": [
+        {
+          "edition": "2026-12-14.1",
+          "id": "terrain.topobathy"
+        }
+      ],
+      "quantity": "elevation",
+      "resolution": {
+        "units": "ftUS",
+        "value": 62.5
+      },
+      "rights": {
+        "access": "public",
+        "attribution": "Town of Provincetown \u00b7 USGS 3DEP \u00b7 NOAA CUDEM",
+        "display_warning": "Town Core (Full Peninsula) Bare-Earth Topobathy DEM in NAVD88 ft. Potential exposure only; not observed damage.",
+        "license": "CC0-1.0 / Public Open Data Derivative (Town of Provincetown)",
+        "redistribution": "permitted"
+      },
+      "sha256": "1459e581091f82b89017e5dade1da1eaf73b57a96a8c0a6b0c3385c9db0cb94b",
+      "size_bytes": 393216,
+      "synthetic": false,
+      "title": "Provincetown Town Core (Full Peninsula) Bare-Earth Topobathy DEM (62.5 ftUS)",
+      "units": "ft",
+      "url": "https://maps-delivery-production.up.railway.app/v1/maps/editions/flood.dem-town/2026-12-16.8/dem_town.bin",
+      "vertical_datum": {
+        "datum": "NAVD88",
+        "epoch": "1988",
+        "positive": "up",
+        "uncertainty": "0.33 ft RMSE",
+        "units": "ft"
+      }
     }
   ],
   "catalog_revision": "b2b3fe38e69b9f7b4a0541818524dd434a7fee22",
-  "description": "Combined V5.1 basemaps, V5.2 local geography, and V5.3 spatial weather forecasts.",
-  "edition": "2026-12-16.6",
-  "manifest_id": "maps.provincetown.2026-12-16.6",
-  "published_at": "2026-12-17T16:56:19Z",
+  "description": "Combined V5.1 basemaps, V5.2 local geography, V5.3 spatial weather, and V5.4 connected-water flood grids.",
+  "edition": "2026-12-16.8",
+  "manifest_id": "maps.provincetown.2026-12-16.8",
+  "published_at": "2026-12-17T17:12:04Z",
   "schema_version": 1,
   "status": "published",
-  "title": "Town of Provincetown Coastal Maps Manifest (2026-12-16.6)"
+  "title": "Town of Provincetown Coastal Maps Manifest (2026-12-16.8)"
 }

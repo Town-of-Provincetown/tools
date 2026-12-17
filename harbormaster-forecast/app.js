@@ -1,5 +1,18 @@
 import { loadCatalogPin } from './catalog.mjs';
-import { loadLocalData } from './local-data.js';
+import {
+  BENCHMARK_STATION,
+  DEM_UNCERTAINTY_NOTICE,
+  EXPOSURE_NOTICE,
+  FLOOD_GRID_SPECS,
+  TIDAL_EPOCH,
+  VerticalDatumError,
+  convertWaterLevel,
+  decodeInt16Grid,
+  evaluateBuildingExposure,
+  evaluateConnectedWater,
+  evaluateWaterGaugeIntegrity,
+  sampleGridBilinear,
+} from './maps/flood.mjs';
 import {
   COS0,
   LOCAL_BOUNDS,
@@ -219,31 +232,61 @@ function loadScriptWithFallback(urls, globalName, timeoutMs = 3500) {
 
 const { pin } = await loadCatalogPin();
 const provider = createSimulatedProvider(pin.simulation.models);
-const data = await loadLocalData();
 
-const decodeGrid = (k) =>
-  new Int16Array(Uint8Array.from(atob(data[k]), (c) => c.charCodeAt(0)).buffer);
-const core = decodeGrid('core');
-const town = decodeGrid('town');
+async function fetchJsonSafe(url, timeoutMs = 4000) {
+  const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
+  if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${url}`);
+  return res.json();
+}
+
+async function fetchBinaryGridWithFallback(liveUrl, localUrl, spec) {
+  if (liveUrl && typeof navigator !== 'undefined' && navigator.onLine !== false) {
+    try {
+      const res = await fetch(liveUrl, { signal: AbortSignal.timeout(2500) });
+      if (res.ok) {
+        const buf = await res.arrayBuffer();
+        return { grid: decodeInt16Grid(buf, spec), source: 'railway-live' };
+      }
+    } catch {
+      // Fall back cleanly to pinned offline grid
+    }
+  }
+  const res = await fetch(localUrl, { signal: AbortSignal.timeout(4000) });
+  if (!res.ok) throw new Error(`Failed loading offline grid ${localUrl}`);
+  const buf = await res.arrayBuffer();
+  return { grid: decodeInt16Grid(buf, spec), source: 'pinned-offline' };
+}
+
+let pinnedManifestUrls = {};
+try {
+  const localMan = await fetchJsonSafe('./maps/manifest.json', 2500);
+  for (const asset of localMan?.assets || []) {
+    if (asset?.id && asset?.url) pinnedManifestUrls[asset.id] = asset.url;
+  }
+} catch {
+  // Ignore manifest prefetch failure; offline paths remain ready
+}
+
+const data = await fetchJsonSafe('./maps/buildings-index.json', 4000);
+const [reachCoreRes, reachTownRes, demCoreRes, demTownRes] = await Promise.all([
+  fetchBinaryGridWithFallback(pinnedManifestUrls['flood.reach-core'], './maps/flood/reach_core.bin', FLOOD_GRID_SPECS.core),
+  fetchBinaryGridWithFallback(pinnedManifestUrls['flood.reach-town'], './maps/flood/reach_town.bin', FLOOD_GRID_SPECS.town),
+  fetchBinaryGridWithFallback(pinnedManifestUrls['flood.dem-core'], './maps/flood/dem_core.bin', FLOOD_GRID_SPECS.core),
+  fetchBinaryGridWithFallback(pinnedManifestUrls['flood.dem-town'], './maps/flood/dem_town.bin', FLOOD_GRID_SPECS.town),
+]);
+
+let coreReachGrid = reachCoreRes.grid;
+let townReachGrid = reachTownRes.grid;
+let coreDemGrid = demCoreRes.grid;
+let townDemGrid = demTownRes.grid;
+const gridSourceMode = reachCoreRes.source;
 
 function reach(x, z) {
   const fine = Math.abs(x) < 7984 && Math.abs(z) < 5984;
-  const g = fine ? core : town;
-  const cell = fine ? 31.25 : 62.5;
-  const u = (x + (fine ? 8000 : 20000)) / cell - 0.5;
-  const v = (z + (fine ? 6000 : 14000)) / cell - 0.5;
-  if (u < 0 || v < 0 || u >= 511 || v >= 383) return NaN;
-  const i = Math.floor(u);
-  const j = Math.floor(v);
-  const a = u - i;
-  const b = v - j;
-  const k = j * 512 + i;
-  return (
-    pin.spatial.local_datum_offset_ft +
-    pin.spatial.grid.scale_ft *
-      ((1 - b) * ((1 - a) * g[k] + a * g[k + 1]) +
-        b * ((1 - a) * g[k + 512] + a * g[k + 513]))
-  );
+  const g = fine ? coreReachGrid : townReachGrid;
+  const valNavd88 = sampleGridBilinear(g, x, z);
+  if (!Number.isFinite(valNavd88)) return NaN;
+  return convertWaterLevel(valNavd88, 'NAVD88', 'MLLW', { epoch: '1988' }).value_ft;
 }
 
 function perimeter(b) {
@@ -264,12 +307,25 @@ function shape(points) {
   return path;
 }
 
-const homes = data.homes.map(([id, addr, x, z, ring]) => {
+const homes = (data.homes || []).map((entry) => {
+  const isArr = Array.isArray(entry);
+  const id = isArr ? entry[0] : (entry.id || entry.struct_id);
+  const addr = isArr ? entry[1] : entry.addr;
+  const x = isArr ? entry[2] : entry.x;
+  const z = isArr ? entry[3] : entry.z;
+  const ring = isArr ? entry[4] : entry.ring;
   const path = shape(ring);
   path.closePath();
   return {
     id,
+    struct_id: id,
+    loc_id: isArr ? null : (entry.loc_id ?? null),
     addr,
+    neighborhood: isArr ? null : (entry.neighborhood ?? null),
+    use_desc: isArr ? null : (entry.use_desc ?? null),
+    bldg_val: isArr ? null : (entry.bldg_val ?? null),
+    total_val: isArr ? null : (entry.total_val ?? null),
+    ground_ft: isArr ? null : (entry.ground_ft ?? null),
     x,
     z,
     ring,
@@ -2667,10 +2723,11 @@ function scenario() {
   el('threshold').textContent = isFinite(level)
     ? 'Grid level ' +
       level.toFixed(1) +
-      ' ft MLLW · Scenario ' +
+      ' ft MLLW (NAVD88 +5.462 ft) · Scenario ' +
       (Math.abs(gap) < 0.05 ? '<0.05' : Math.abs(gap).toFixed(1)) +
       ' ft ' +
-      (gap >= 0 ? 'above' : 'below')
+      (gap >= 0 ? 'above' : 'below') +
+      ` · ${EXPOSURE_NOTICE} · ${DEM_UNCERTAINTY_NOTICE}`
     : 'Outside local DEM grid coverage';
   if (!isFinite(level)) return;
   intervals.append('48h overlap ');
@@ -3404,5 +3461,23 @@ if (typeof window !== 'undefined') {
     refreshOperational,
     rotateHrrrWindLccToEarth,
     stepWindParticles,
+  };
+}
+
+
+if (typeof window !== 'undefined') {
+  window.__harbormasterCoastalImpact = {
+    BENCHMARK_STATION,
+    DEM_UNCERTAINTY_NOTICE,
+    EXPOSURE_NOTICE,
+    TIDAL_EPOCH,
+    VerticalDatumError,
+    convertWaterLevel,
+    evaluateBuildingExposure,
+    evaluateConnectedWater,
+    evaluateWaterGaugeIntegrity,
+    gridSourceMode,
+    getGrids: () => ({ coreReachGrid, townReachGrid, coreDemGrid, townDemGrid }),
+    getHomes: () => homes,
   };
 }
