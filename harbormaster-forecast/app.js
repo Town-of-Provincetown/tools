@@ -347,6 +347,7 @@ let degradedNoticeText = isOfflineNow()
     : 'Offline vector fallback'
   : '';
 let inspectedFeature = null;
+let operationalWeatherState = null;
 
 function setActivePreset(id) {
   activePreset = id;
@@ -3370,7 +3371,6 @@ resizeCanvases();
 void upgradeToMapLibre();
 
 
-let operationalWeatherState = null;
 async function refreshOperational() {
   try {
     operationalWeatherState = await refreshOperationalWeather(loadedMapManifest);
