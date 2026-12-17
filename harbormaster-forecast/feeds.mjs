@@ -1,14 +1,20 @@
 // forecast-client.mjs is the Town catalog reference client, pinned at e7a9193.
 import {PVHM3_STAGEFLOW_URL, buildCoopsUrl, parsePvhm3Stageflow, parseCoopsPredictions,
   evaluateLayerAtCursor} from './forecast-client.mjs';
+import {
+  SPATIAL_WEATHER_ASSET_IDS,
+  evaluateWeatherCursorState,
+  normalizeStationObservations,
+} from './maps/weather.mjs';
 
 const root = 'https://town-of-provincetown.github.io/data-catalog/data/forecasts/';
+const usgsLatestUrl = 'https://town-of-provincetown.github.io/data-catalog/data/observations.json';
 const atmosphere = {gfs:'GFS', hrrr:'HRRR', 'ecmwf-ifs':'ECMWF IFS', 'dwd-icon':'DWD ICON'};
 export const models = {wind:atmosphere, pressure:atmosphere,
   waves:{gfswave:'GFS-Wave', 'ecmwf-wam':'ECMWF WAM', 'dwd-gwam':'DWD GWAM'}};
 
-async function read(url, digest) {
-  const response = await fetch(url, {cache:'no-store', signal:AbortSignal.timeout(12000)});
+async function read(url, digest, fetchFn = fetch) {
+  const response = await fetchFn(url, {cache:'no-store', signal:AbortSignal.timeout(12000)});
   if (!response.ok) throw Error('Source unavailable');
   const bytes = await response.arrayBuffer();
   if (digest) {
@@ -60,4 +66,59 @@ export function reading(feed, cursorUtcIso) {
   try {
     return evaluateLayerAtCursor({...feed,stationKey:'macmillan_pier',cursorUtcIso});
   } catch { return {reason:'Invalid forecast series'}; }
+}
+
+export async function loadSpatialWeatherPacks(manifestDoc, fetchFn = fetch) {
+  const assets = Array.isArray(manifestDoc?.assets) ? manifestDoc.assets : [];
+  const packs = {};
+  const errors = {};
+  await Promise.all(SPATIAL_WEATHER_ASSET_IDS.map(async (assetId) => {
+    const asset = assets.find((a) => a.id === assetId);
+    if (!asset?.url) {
+      errors[assetId] = 'missing_manifest_asset';
+      return;
+    }
+    try {
+      const pack = await read(asset.url, asset.sha256 || null, fetchFn);
+      if (pack?.synthetic === true || pack?.data_kind !== 'forecast') {
+        errors[assetId] = 'rejected_synthetic_payload';
+        return;
+      }
+      packs[assetId] = pack;
+    } catch (err) {
+      errors[assetId] = err?.message || 'fetch_failed';
+    }
+  }));
+  return { packs, errors };
+}
+
+export async function refreshOperationalWeather(manifestDoc, fetchFn = fetch) {
+  const [spatial, pvhm3Raw, usgsRaw] = await Promise.all([
+    loadSpatialWeatherPacks(manifestDoc, fetchFn),
+    read(PVHM3_STAGEFLOW_URL, null, fetchFn).catch(() => null),
+    read(usgsLatestUrl, null, fetchFn).catch(() => null),
+  ]);
+  const pvhm3Obs = Array.isArray(pvhm3Raw?.observed?.data) && pvhm3Raw.observed.data.length > 0
+    ? pvhm3Raw.observed.data[pvhm3Raw.observed.data.length - 1]
+    : null;
+  const usgsObs = Array.isArray(usgsRaw?.stations)
+    ? usgsRaw.stations.find((s) => String(s.station_id || '').includes('usgs')) || usgsRaw.stations[0]
+    : usgsRaw;
+  const stations = normalizeStationObservations({
+    usgs: usgsObs || null,
+    pvhm3: pvhm3Obs,
+    kpvcMetar: null,
+    ndbc44018: { status: 'offline' },
+    customObservations: { status: 'nxdomain' },
+  });
+  return {
+    packs: spatial.packs,
+    packErrors: spatial.errors,
+    stations,
+    checkedAt: new Date().toISOString(),
+  };
+}
+
+export function evaluateOperationalState(packsByLayer, options) {
+  return evaluateWeatherCursorState(packsByLayer, options);
 }
