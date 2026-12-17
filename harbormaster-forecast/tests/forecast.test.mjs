@@ -141,7 +141,7 @@ test('maps/* pinned SHA-256 parity, catalog-pin.json === FALLBACK_CATALOG_PIN, a
   assert.deepEqual(pin, FALLBACK_CATALOG_PIN);
   assert.equal(pin.map_client.repository, 'Town-of-Provincetown/data-catalog');
   assert.match(pin.map_client.commit, /^[0-9a-f]{40}$/);
-  assert.equal(pin.map_client.edition, '2026-12-16.5');
+  assert.equal(pin.map_client.edition, '2026-12-16.6');
 
   const expectedFiles = [
     'maps/coords.mjs',
@@ -151,6 +151,7 @@ test('maps/* pinned SHA-256 parity, catalog-pin.json === FALLBACK_CATALOG_PIN, a
     'maps/index.mjs',
     'maps/manifest.json',
     'maps/land-mask.mjs',
+    'maps/weather.mjs',
   ];
   for (const rel of expectedFiles) {
     const entry = pin.modules[rel];
@@ -161,9 +162,9 @@ test('maps/* pinned SHA-256 parity, catalog-pin.json === FALLBACK_CATALOG_PIN, a
     assert.equal(bytes.length, entry.bytes, `Byte size drift in ${rel}`);
   }
 
-  // Legacy coastlines.js must be removed and unreferenced; M6/M7 weather/flood modules must not be stubbed in M5
+  // Legacy coastlines.js must be removed and unreferenced; M6 weather.mjs is vendored; M7 flood.mjs not yet landed
   assert.equal(fs.existsSync(path.join(rootDir, 'coastlines.js')), false);
-  assert.equal(fs.existsSync(path.join(rootDir, 'maps/weather.mjs')), false);
+  assert.equal(fs.existsSync(path.join(rootDir, 'maps/weather.mjs')), true);
   assert.equal(fs.existsSync(path.join(rootDir, 'maps/flood.mjs')), false);
   const appText = fs.readFileSync(path.join(rootDir, 'app.js'), 'utf8');
   const htmlText = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
@@ -175,7 +176,7 @@ test('maps/* pinned SHA-256 parity, catalog-pin.json === FALLBACK_CATALOG_PIN, a
   // Verify pinned manifest + 4 styles + CRS + URL view-state integration
   const manifestDoc = JSON.parse(fs.readFileSync(path.join(rootDir, 'maps/manifest.json'), 'utf8'));
   const loaded = await loadManifest(manifestDoc);
-  assert.equal(loaded.manifest.edition, '2026-12-16.5');
+  assert.equal(loaded.manifest.edition, '2026-12-16.6');
   assert.equal(DEFAULT_STYLE_ID, 'forecast');
   assert.deepEqual([...STYLE_IDS], ['forecast', 'nautical', 'satellite', 'terrain']);
   for (const sid of STYLE_IDS) {

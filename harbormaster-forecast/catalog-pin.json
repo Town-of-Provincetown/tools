@@ -68,17 +68,37 @@
       "Wed, Dec 16"
     ],
     "models": {
-      "ECMWF": [0, 0, 0, "#008587"],
-      "GFS": [1.75, 5, 23, "#c44539"],
-      "HRRR": [-1.5, 3, -22, "#763cbb"],
-      "ICON": [0.75, -4, 12, "#165dc4"]
+      "ECMWF": [
+        0,
+        0,
+        0,
+        "#008587"
+      ],
+      "GFS": [
+        1.75,
+        5,
+        23,
+        "#c44539"
+      ],
+      "HRRR": [
+        -1.5,
+        3,
+        -22,
+        "#763cbb"
+      ],
+      "ICON": [
+        0.75,
+        -4,
+        12,
+        "#165dc4"
+      ]
     }
   },
   "map_client": {
     "repository": "Town-of-Provincetown/data-catalog",
-    "commit": "b2b3fe38e69b9f7b4a0541818524dd434a7fee22",
-    "edition": "2026-12-16.5",
-    "manifest_sha256": "7bd33d5f92884c1c2cc39e14c50dea2711a78f42f68bd1dba675d05dd85682c7",
+    "commit": "649faee39e6121ea50d7a9a029d2e4d9f4db9412",
+    "edition": "2026-12-16.6",
+    "manifest_sha256": "897ba4eea11b2fb5d33cdf7e3a7c371b4f7ce6d4de7ac48913a91fb3e6b46f65",
     "renderer": "maplibre-gl@5.1.0",
     "pmtiles": "pmtiles@4.2.1"
   },
@@ -100,16 +120,20 @@
       "bytes": 32637
     },
     "maps/index.mjs": {
-      "sha256": "994197fad3642dd1b40702edf0300fcca888da875de2d83d06c143bcd6d927eb",
-      "bytes": 21019
+      "sha256": "73b4f5fecf8b480ca97bf2d62727119eb4f334d125682e760ee3b0ab9fb8eff0",
+      "bytes": 21050
     },
     "maps/manifest.json": {
-      "sha256": "7bd33d5f92884c1c2cc39e14c50dea2711a78f42f68bd1dba675d05dd85682c7",
-      "bytes": 287149
+      "sha256": "897ba4eea11b2fb5d33cdf7e3a7c371b4f7ce6d4de7ac48913a91fb3e6b46f65",
+      "bytes": 297585
     },
     "maps/land-mask.mjs": {
       "sha256": "1bd9c919f5a8c5d3583367970ad6e0e0a89bbfbca22ef1e9b1a6453f0620763a",
       "bytes": 69752
+    },
+    "maps/weather.mjs": {
+      "sha256": "8d8729ac4f03ab6a2ab035cc53d6280122853a8e2c175ab13e4229cf667dd37d",
+      "bytes": 28822
     }
   },
   "attribution": "Town of Provincetown Harbor Tools / MacMillan Digital Twin (MassGIS footprints, roads, connected-water grids; synthetic weather & tide)"

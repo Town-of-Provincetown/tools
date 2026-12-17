@@ -258,6 +258,17 @@ dialog::backdrop{background:#0a253660}
         <div id="wave-action"></div>
       </div>
 
+      <div class="section reading-card" id="station-observations">
+        <div class="reading-head">
+          <small>Station observations (separate)</small>
+          <span id="obs-mode-pill" class="pill-tag">Live / Degraded</span>
+        </div>
+        <small id="obs-usgs" class="muted">USGS MacMillan: Waiting (NAVD88 1988)</small>
+        <small id="obs-pvhm3" class="muted">NOAA PVHM3: Waiting (MLLW 1983-2001)</small>
+        <small id="obs-kpvc" class="muted">KPVC METAR: Waiting (no extrapolation)</small>
+        <small class="muted" id="obs-disclaimers">Point readings only; never extrapolated or mixed across datums. Never add Hs to water level or apply inverse-barometer shift.</small>
+      </div>
+
       <div class="row scenario">
         <label>Extra water scenario
           <select id="extra" aria-label="Extra vertical feet above tide and surge">
@@ -314,7 +325,7 @@ dialog::backdrop{background:#0a253660}
 
   <details>
     <summary>Sources, scenario assumptions &amp; limitations</summary>
-    <p>Shared base map rendering uses the pinned <a href="https://github.com/Town-of-Provincetown/data-catalog">Town Data Catalog</a> MapLibre GL JS client (edition 2026-12-16.5, commit b2b3fe38: Natural Earth v5.1.2 global basemap, Protomaps New England, NOAA ENC nautical charts, MassGIS buildings/roads/2023 orthoimagery, USCG navigation aids, and USGS/NOAA topobathymetry). Local harbor inundation reach grids from <a href="https://github.com/Town-of-Provincetown/macmillan">MacMillan</a> (snapshot Dec 6, 2026, 5.28 ft local datum offset) remain intact until V5.4 connected-water parity is verified.</p>
+    <p>Shared base map rendering uses the pinned <a href="https://github.com/Town-of-Provincetown/data-catalog">Town Data Catalog</a> MapLibre GL JS client (edition 2026-12-16.6, commit 649faee3: Natural Earth v5.1.2 global basemap, Protomaps New England, NOAA ENC nautical charts, MassGIS buildings/roads/2023 orthoimagery, USCG navigation aids, and USGS/NOAA topobathymetry). Local harbor inundation reach grids from <a href="https://github.com/Town-of-Provincetown/macmillan">MacMillan</a> (snapshot Dec 6, 2026, 5.28 ft local datum offset) remain intact until V5.4 connected-water parity is verified.</p>
     <p>All atmospheric, pressure, wave, and water-level values are <strong>simulated scenarios</strong> on this map. <a href="./models.html">Forecast data</a> shows the published operational models and NOAA readings separately. Tide and surge formulas are unchanged and never modified by barometric pressure or significant wave height (preventing double-counting). Regional wave models (WW3, WAM, GWAM) cannot resolve shelter behind the Provincetown breakwater or individual property exposure, and the extra-water scenario remains a separate uniform test.</p>
   </details>
 </main>
