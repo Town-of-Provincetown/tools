@@ -7,10 +7,10 @@ Small static web tools for the Provincetown Harbormaster office. GitHub Pages pu
 
 ## Alpha promotion
 
-Push Bid Manager, Lex Lean and [Bigboard](bigboard/) changes to `development`. The build packages each source tree once.
+Push Bid Manager, Lex Lean, [Bigboard](bigboard/) and [Public Code](public-code/) changes to `development`. The build packages each source tree once.
 The production workflow publishes development, staging and production in sequence.
-Before advancing, it checks each tool’s `revision.txt` against its Git directory ID and compares Bigboard’s public files byte for byte.
-Only `bid-manager/`, `lex-lean/` and `bigboard/` advance. The publisher records those directories on each target branch.
+Before advancing, it checks each tool’s `revision.txt` against its Git directory ID and compares the Bigboard and Public Code files byte for byte.
+Only `bid-manager/`, `lex-lean/`, `bigboard/` and `public-code/` advance. The publisher records those directories on each target branch.
 One development push starts the entire sequence. Stop if a check fails and inspect the run before retrying.
 Harbormaster Forecast and the Wind and Tide redirect are Beta. Water Level is GA.
 The portal and those tools retain their target branch versions. Changes to classifications require human approval.
@@ -45,8 +45,8 @@ The publisher serializes writes with Alpha. The alpha-development and checked-de
 
 ## Branch enforcement
 
-Follow the [Town CI/CD standard](https://github.com/Town-of-Provincetown/.github/blob/production/CI-CD-standard.md). Staging and production require a pull request and the matching Tools verified check. The [Town controller](https://github.com/Town-of-Provincetown/.github/tree/production/release) lets the Tools release app advance the three Alpha directories after checking the pending commit, target and verification result. Run `bash scripts/test-alpha-check.sh` against a disposable remote. Verify the live deployment separately.
+Follow the [Town CI/CD standard](https://github.com/Town-of-Provincetown/.github/blob/production/CI-CD-standard.md). Staging and production require a pull request and the matching Tools verified check. The [Town controller](https://github.com/Town-of-Provincetown/.github/tree/production/release) lets the Tools release app advance the four Alpha directories after checking the pending commit, target and verification result. Run `bash scripts/test-alpha-check.sh` against a disposable remote. Verify the live deployment separately.
 
-Bid Manager, Lex Lean and Bigboard are Alpha experiments. Bigboard is a read-only tracker and GitHub remains available if the dashboard fails. Forecast and its Wind and Tide redirect are Beta because the operator can validate the scoped change on staging. Water Level is GA because operational decisions depend on its readings. Only a human changes those levels. Maintenance must preserve the shared Pages lock and the production check. Never mix publisher edits into a tool promotion.
+Bid Manager, Lex Lean, Bigboard and Public Code are Alpha experiments. Public Code is a static pilot directory. Each linked service remains available independently. Bigboard is a read-only tracker and GitHub remains available if the dashboard fails. Forecast and its Wind and Tide redirect are Beta because the operator can validate the scoped change on staging. Water Level is GA because operational decisions depend on its readings. Only a human changes those levels. Maintenance must preserve the shared Pages lock and the production check. Never mix publisher edits into a tool promotion.
 
 Branch from current production under maintenance/ for release scripts, workflows or release documentation. Open a PR to production. The maintenance workflow rejects application changes, runs the isolation and recovery drills and requires tools-release-maintenance review for the tested commit. Rebase after any production change. Wait for pending tool releases to finish before merging. Application promotions use their own workflows.

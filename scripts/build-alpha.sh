@@ -5,6 +5,20 @@ set -euo pipefail
 out=$1
 mkdir -p "$out"
 for ref in "${2:-HEAD}" origin/staging origin/production; do
+  # Old targets may predate the first Public Code release.
+  if git cat-file -e "$ref:public-code" 2>/dev/null; then
+    page=$(git rev-parse "$ref:public-code")
+    if [[ ! -d "$out/$page" ]]; then
+      mkdir "$out/$page"
+      git archive "$page" index.html styles.css assets | tar -xf - -C "$out/$page"
+      test -s "$out/$page/index.html"
+      test -s "$out/$page/styles.css"
+      if grep -Eiq '<script|contenteditable|localStorage' "$out/$page/index.html"; then
+        echo 'Public Code must remain static' >&2
+        exit 1
+      fi
+    fi
+  fi
   board=$(git rev-parse "$ref:bigboard")
   if [[ ! -d "$out/$board" ]]; then
     mkdir "$out/$board"

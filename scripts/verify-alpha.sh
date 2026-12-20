@@ -4,7 +4,12 @@ set -euo pipefail
 stage=${1:?stage}
 ref=${2:?source revision}
 case "$stage" in development|staging) prefix=$stage/ ;; production) prefix='' ;; *) exit 2 ;; esac
-for tool in bid-manager lex-lean bigboard; do
+tools=(bid-manager lex-lean bigboard)
+# The previous verified production archive can predate the site.
+if git cat-file -e "$ref:public-code" 2>/dev/null; then
+  tools+=(public-code)
+fi
+for tool in "${tools[@]}"; do
   expected=$(git rev-parse "$ref:$tool")
   url="https://town-of-provincetown.github.io/tools/$prefix$tool"
   for attempt in {1..18}; do
@@ -19,6 +24,13 @@ for tool in bid-manager lex-lean bigboard; do
       curl -fsS --retry 2 --max-time 15 "$url/$file?check=$GITHUB_RUN_ID-$RANDOM" |
         cmp - <(git show "$ref:bigboard/$file")
     done
+  fi
+  if [[ $tool == public-code ]]; then
+    git ls-tree -rz --name-only "$expected" -- index.html styles.css assets |
+      while IFS= read -r -d '' file; do
+        curl -fsS --retry 2 --max-time 15 "$url/$file?check=$GITHUB_RUN_ID-$RANDOM" |
+          cmp - <(git show "$expected:$file")
+      done
   fi
   echo "Verified $stage $tool $expected"
 done
