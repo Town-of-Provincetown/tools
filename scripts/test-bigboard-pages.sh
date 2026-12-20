@@ -27,6 +27,14 @@ for env in development staging production candidate; do
   for file in index.html assets/{board.js,github.js,bigboard.css}; do
     echo "$env" >"bigboard/$file"
   done
+  if [[ $env == candidate ]]; then
+    mkdir -p public-code/assets
+    echo public > public-code/index.html
+    echo styles > public-code/styles.css
+    echo image > public-code/assets/test.svg
+    git add public-code
+    cp -R public-code "../bundles/$(git rev-parse "$(git write-tree):public-code")"
+  fi
   git add index.html bigboard
   git commit -qm "$env"
   git update-ref "refs/remotes/origin/$env" HEAD
@@ -41,6 +49,12 @@ for target in development staging production; do
     grep -Fxq "$env" "$dir/index.html"
     expected=$env
     if [[ $target == production || $env == development || $env == "$target" ]]; then expected=candidate; fi
+    if [[ $expected == candidate ]]; then
+      diff -r -x revision.txt public-code "$dir/public-code"
+      git rev-parse HEAD:public-code | cmp - "$dir/public-code/revision.txt"
+    else
+      test ! -e "$dir/public-code"
+    fi
     grep -Fxq "$expected" "$dir/bigboard/index.html"
     grep -Fxq "$expected" "$dir/bigboard/assets/board.js"
     git rev-parse "origin/$expected:bigboard" | cmp - "$dir/bigboard/revision.txt"
@@ -52,6 +66,9 @@ bash "$root/scripts/assemble-alpha.sh" development origin/development ../bundles
 grep -Fxq development ../protected/development/bigboard/index.html
 grep -Fxq staging ../protected/staging/bigboard/index.html
 grep -Fxq production ../protected/bigboard/index.html
+echo corrupt >"../bundles/$(git rev-parse HEAD:public-code)/styles.css"
+if bash "$root/scripts/assemble-alpha.sh" development HEAD ../bundles ../broken-page; then exit 1; fi
+cp public-code/styles.css "../bundles/$(git rev-parse HEAD:public-code)/"
 echo corrupt >"../bundles/$(git rev-parse HEAD:bigboard)/assets/board.js"
 if bash "$root/scripts/assemble-alpha.sh" development HEAD ../bundles ../broken; then exit 1; fi
 echo 'Bigboard advances in order. The portal stays put and a corrupt bundle is rejected.'

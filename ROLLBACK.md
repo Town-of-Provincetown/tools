@@ -4,7 +4,7 @@ Each deployment publishes all environments. Immediately before production the wo
 
 The production-hold tag blocks later publications while recovery is unresolved. Actions reports the failed run even after a successful restore. Review the failed run, reconcile any recovery commit into development, verify the restored site and remove only the reviewed hold tag before resuming. Start a fresh development build. Do not rerun isolated production jobs.
 
-The prior production copy must pass the same three Alpha revision checks and Bigboard file comparisons before publication and after a restore. Run `bash scripts/test-pages-recovery.sh` for simulated failures against a disposable Git remote.
+The prior production copy must pass the Alpha revision checks and file comparisons for Bigboard and Public Code when present in the prior revision before publication and after a restore. Run `bash scripts/test-pages-recovery.sh` for simulated failures against a disposable Git remote.
 
 ## Forecast and Water Level
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The three Alpha tools move together. Never take the portal or protected
+# The Alpha tools move together. Never take the portal or protected
 # tools from an Alpha candidate.
 set -euo pipefail
 stage=${1:?stage}
@@ -18,6 +18,20 @@ for env in production staging development; do
   git archive "$protected" harbormaster-forecast wind-and-tide water-level | tar -xf - -C "$dir"
   ref=origin/$env
   if [[ $stage == production || $env == development || $stage == "$env" ]]; then ref=$candidate; fi
+  if git cat-file -e "$ref:public-code" 2>/dev/null; then
+    page=$(git rev-parse "$ref:public-code")
+    mkdir "$dir/public-code"
+    # Copy only tracked site files and reject stale or incomplete bundles.
+    git ls-tree -rz --name-only "$page" -- index.html styles.css assets |
+      while IFS= read -r -d '' file; do
+        git show "$page:$file" | cmp - "$bundles/$page/$file"
+        mkdir -p "$dir/public-code/$(dirname "$file")"
+        cp "$bundles/$page/$file" "$dir/public-code/$file"
+      done
+    test -s "$dir/public-code/index.html"
+    test -s "$dir/public-code/styles.css"
+    printf '%s\n' "$page" > "$dir/public-code/revision.txt"
+  fi
   board=$(git rev-parse "$ref:bigboard")
   mkdir -p "$dir/bigboard/assets"
   # Only expose the public client, even if a bundle contains extra files.

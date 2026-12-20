@@ -2,7 +2,7 @@ name: Build Alpha tools
 on:
   push:
     branches: [development]
-    paths: ['bid-manager/**', 'lex-lean/**', 'bigboard/**', '.github/workflows/alpha.yml', 'scripts/build-alpha.sh']
+    paths: ['bid-manager/**', 'lex-lean/**', 'bigboard/**', 'public-code/**', '.github/workflows/alpha.yml', 'scripts/build-alpha.sh']
   workflow_dispatch:
 permissions:
   contents: read

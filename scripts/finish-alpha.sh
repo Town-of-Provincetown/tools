@@ -13,7 +13,11 @@ helpers=$(mktemp -d)
 trap 'rm -rf "$helpers"' EXIT
 cp scripts/request.sh scripts/release-check.sh "$helpers/"
 git switch --detach "$base"
-git restore --source="$candidate" --staged --worktree -- bid-manager lex-lean bigboard
+paths=(bid-manager lex-lean bigboard)
+if git cat-file -e "$candidate:public-code" 2>/dev/null; then
+  paths+=(public-code)
+fi
+git restore --source="$candidate" --staged --worktree -- "${paths[@]}"
 if git diff --cached --quiet; then exit 0; fi
 git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Promote Alpha tools from $candidate to $stage"
 pending="refs/heads/alpha-pending/$GITHUB_RUN_ID/$stage"

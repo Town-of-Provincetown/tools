@@ -17,6 +17,10 @@ while read -r old new ref; do
 done
 HOOK
 chmod +x "$tmp/remote/hooks/pre-receive"
+mkdir -p public-code
+echo changed > public-code/index.html
+echo styles > public-code/styles.css
+git add public-code
 echo changed >> bigboard/assets/board.js
 echo retained >> water-level/index.html
 git -c user.name=test -c user.email=test@example.invalid commit -qam changed
@@ -45,6 +49,11 @@ curl() {
   case "$*" in
     *bid-manager/revision.txt*) git rev-parse "$candidate:bid-manager";;
     *lex-lean/revision.txt*) git rev-parse "$candidate:lex-lean";;
+    *public-code/revision.txt*) git rev-parse "$candidate:public-code";;
+    *public-code/*\?check=*)
+      local path="${!#}"
+      path="${path#*public-code/}"
+      git show "$candidate:public-code/${path%%\?*}" ;;
     *bigboard/revision.txt*) git rev-parse "${board_ref:-$candidate}:bigboard";;
     *bigboard/*\?check=*)
       local path="${!#}"
@@ -62,6 +71,6 @@ bash scripts/finish-alpha.sh production "$candidate" "$base"
 test "$(git rev-parse origin/production)" = "$(cat "$proof")"
 test "$(cat "$proof")" = "$(cat "$proof.dispatched")"
 test -z "$(git ls-remote origin refs/heads/alpha-pending/123/production)"
-git diff --exit-code "$candidate" origin/production -- bid-manager lex-lean bigboard
+git diff --exit-code "$candidate" origin/production -- bid-manager lex-lean bigboard public-code
 git diff --exit-code "$base" origin/production -- water-level
 echo 'Unchecked push and stale Bigboard refused. Only the verified Alpha change advanced.'
