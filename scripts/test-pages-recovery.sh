@@ -20,8 +20,9 @@ curl() {
     *bid-manager/revision.txt*) git rev-parse "$BASE:bid-manager" ;;
     *lex-lean/revision.txt*) git rev-parse "$BASE:lex-lean" ;;
     *bigboard/revision.txt*) git rev-parse "$BASE:bigboard" ;;
+    *public-code/revision.txt*) git rev-parse "$BASE:public-code" ;;
     *revision.txt*) echo "$BASE" ;;
-    *bigboard/assets/*|*index.html*)
+    *public-code/*\?check=*|*bigboard/assets/*|*index.html*)
       local path="${!#}"
       path="${path#*tools/}"
       if [[ ${damaged:-} && $path == bigboard/assets/board.js* ]]; then echo corrupt; return; fi
