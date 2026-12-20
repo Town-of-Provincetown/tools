@@ -24,7 +24,9 @@ git commit -qam mixed
 export CANDIDATE=$(git rev-parse HEAD)
 git push -q origin HEAD:refs/heads/staging
 gh() {
-  if [[ $* == *--jq* ]]; then echo "$MOCK_HEAD"; else
+  if [[ -n ${MERGED:-} ]]; then
+    jq -n '{merged:true,merge_commit_sha:env.MERGED,head:{sha:env.MOCK_HEAD,repo:{full_name:env.GITHUB_REPOSITORY}},base:{ref:"production"}}'
+  elif [[ $* == *--jq* ]]; then echo "$MOCK_HEAD"; else
     jq -n '{state:"open",draft:false,head:{repo:{full_name:env.GITHUB_REPOSITORY},sha:env.MOCK_HEAD},base:{ref:"production",sha:env.BASE}}'
   fi
 }
@@ -58,6 +60,15 @@ for TOOL in water-level harbormaster-forecast; do
   live=120-1-production
   run failed
   grep -qx 'restore=true' "$GITHUB_OUTPUT"
+  # Read back the merge after a lost response. Reject stale markers and wrong commits.
+  MERGED=$(git commit-tree "$HEAD_SHA^{tree}" -p "$BASE" -p "$HEAD_SHA" -m merged)
+  export MERGED
+  git push -q origin "$MERGED:refs/heads/production"
+  run merged
+  live=121-1-production reject merged
+  MERGED="$CANDIDATE" reject merged
+  git push -q --force-with-lease="refs/heads/production:$MERGED" origin "$BASE:refs/heads/production"
+  unset MERGED
   git push -q origin :refs/tags/production-hold :refs/pull/5/head
 done
 echo 'Both recovery decisions passed. Mixed candidates and stale publications refused.'

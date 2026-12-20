@@ -176,6 +176,8 @@ jobs:
         id: guard
         run: bash scripts/pages-recovery.sh prepare
       - uses: actions/deploy-pages@v4
+        # Verify the live marker and files even if the upload response was lost.
+        continue-on-error: true
         with:
           artifact_name: pages-production
       - run: bash scripts/pages-recovery.sh published
@@ -183,7 +185,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: scripts/finish-alpha.sh "$STAGE" "$CANDIDATE" "$BASE"
-      - run: bash scripts/pages-recovery.sh success
+      - run: |
+          bash scripts/pages-recovery.sh published
+          bash scripts/verify-alpha.sh production HEAD HEAD
+          bash scripts/pages-recovery.sh success
       - name: Identify a failed publication still eligible for recovery
         id: recovery
         if: failure() && steps.guard.outcome == 'success'

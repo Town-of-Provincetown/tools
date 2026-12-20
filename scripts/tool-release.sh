@@ -118,6 +118,14 @@ case "$1" in
     fresh
     test "$(marker)" = "$PREVIOUS"
     git push origin "$HEAD_SHA:$hold" ;;
+  confirm)
+    # Keep the approved PR and the same Pages deployment. Retry only reads.
+    if ! bash "$0" verify; then
+      test "$TARGET" = production
+      fresh
+      test "$(git ls-remote origin "$hold" | cut -f1)" = "$HEAD_SHA"
+      bash "$0" verify
+    fi ;;
   verify|restored)
     expected=$TARGET
     ref=$CANDIDATE
@@ -128,14 +136,37 @@ case "$1" in
     done
     test "$(marker)" = "$run-$expected"
     check_live "$TARGET" "$ref"
-    browser "$TARGET" ;;
+    browser "$TARGET"
+    test "$(marker)" = "$run-$expected" ;;
+  merged)
+    # A lost merge response must never trigger a second merge.
+    test "$TARGET" = production
+    merged=$(gh api "$api/pulls/$PR" | jq -er --arg head "$HEAD_SHA" --arg repo "$GITHUB_REPOSITORY" '
+      select(.merged == true and .head.sha == $head and .head.repo.full_name == $repo and
+             .base.ref == "production") | .merge_commit_sha')
+    git fetch origin production
+    test "$(git rev-parse FETCH_HEAD)" = "$merged"
+    test "$(git show -s --format=%P "$merged")" = "$BASE $HEAD_SHA"
+    git diff --quiet "$HEAD_SHA" "$merged"
+    test "$(git ls-remote origin refs/heads/staging | cut -f1)" = "$CANDIDATE"
+    test "$(git ls-remote origin "$hold" | cut -f1)" = "$HEAD_SHA"
+    test "$(marker)" = "$run-production" ;;
   record)
     fresh
     if [[ $TARGET == development ]]; then
       git push --force-with-lease="refs/tags/checked-development:$(git rev-parse refs/tags/checked-development)" origin "$CANDIDATE:refs/tags/checked-development"
     else
+      if [[ $TARGET == production ]]; then
+        test "$(git ls-remote origin "$hold" | cut -f1)" = "$HEAD_SHA"
+        test "$(marker)" = "$run-production"
+      fi
       bash scripts/release-check.sh "$TARGET" "$HEAD_SHA"
-      gh api -X PUT "$api/pulls/$PR/merge" -f sha="$HEAD_SHA" -f merge_method=merge | jq -e '.merged==true'
+      if ! gh api -X PUT "$api/pulls/$PR/merge" -f sha="$HEAD_SHA" -f merge_method=merge | jq -e '.merged==true'; then
+        test "$TARGET" = production
+        bash "$0" merged
+        bash "$0" verify
+        bash "$0" merged
+      fi
     fi ;;
   failed)
     echo "::error::Production held. Review the failed run before resuming."
