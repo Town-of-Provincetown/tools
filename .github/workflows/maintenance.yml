@@ -19,6 +19,7 @@ jobs:
           grep -Fq 'https://github.com/Town-of-Provincetown/.github/blob/production/CI-CD-standard.md' AGENTS.md
           for file in scripts/*.sh; do bash -n "$file"; done
           bash scripts/test-alpha-check.sh
+          bash scripts/test-forward-alpha.sh
           bash scripts/request_test.sh
           bash scripts/test-pages-artifact.sh
           bash scripts/test-pages-recovery.sh
@@ -33,6 +34,10 @@ jobs:
     needs: [scope, review]
     if: always()
     name: Tools verified production
+    permissions:
+      contents: read
+      actions: read
+      deployments: read
     runs-on: ubuntu-latest
     steps:
       - run: test "$SCOPE" = success && test "$REVIEW" = success
@@ -42,8 +47,19 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - run: |
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
           git fetch origin production
           git merge-base --is-ancestor origin/production HEAD
-          test -z "$(git ls-remote origin refs/tags/production-hold)"
+          locked=$(git ls-remote origin refs/tags/production-hold)
+          if [[ -n $locked ]]; then
+            # One-time repair for the interrupted Bigboard promotion. Keep its hold.
+            test "$GITHUB_REF" = refs/heads/maintenance/forward-recovery
+            test "$(git rev-parse origin/production)" = c9b18e903882e18e9d13ef6f1270b726875b28b5
+            git diff --exit-code origin/production HEAD -- . ':!.github/workflows/maintenance.yml' \
+              ':!.github/workflows/pages.yml' ':!scripts/forward-alpha.sh' ':!scripts/test-forward-alpha.sh' \
+              ':!scripts/verify-alpha.sh' ':!ROLLBACK.md' ':!README.md'
+            CANDIDATE=cb86bb9bf19f5db6e0bd6135398d3d85edfb8f21 bash scripts/forward-alpha.sh check
+          fi
           test "$(git ls-remote origin "$GITHUB_REF" | cut -f1)" = "$GITHUB_SHA"

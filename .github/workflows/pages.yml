@@ -9,8 +9,30 @@ concurrency:
   group: alpha-pages
   cancel-in-progress: false
 jobs:
-  development:
+  recover:
     if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      checks: write
+      actions: write
+      deployments: read
+    outputs:
+      publish: ${{ steps.resolve.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: production
+          fetch-depth: 0
+      - id: resolve
+        env:
+          CANDIDATE: ${{ github.event.workflow_run.head_sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/forward-alpha.sh finish
+  development:
+    needs: recover
+    if: needs.recover.outputs.publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     permissions:

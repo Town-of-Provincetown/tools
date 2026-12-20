@@ -2,7 +2,9 @@
 
 Each deployment publishes all environments. Immediately before production the workflow checks the live production revision and HTTP response in this run's staging publication. The exact pages-staging archive is the recovery copy. It has no server-side database. Only the matching failed publication may be replaced. A previous publication still live is checked in place. Unknown markers or unexpected branch changes stop recovery.
 
-The production-hold tag blocks later publications while recovery is unresolved. Actions reports the failed run even after a successful restore. Review the failed run, reconcile any recovery commit into development, verify the restored site and remove only the reviewed hold tag before resuming. Start a fresh development build. Do not rerun isolated production jobs.
+The production hold blocks competing publications. For an interrupted Alpha release, run **Build Alpha tools** on the unchanged development commit. If the held release is still live, the publisher checks the failed run, latest deployment, staging, production and protected files. It completes the missing branch update through the normal controller and clears only the matching hold. No Pages deployment runs during forward recovery. The failed run stays failed.
+
+If the prior site was restored, verify it, review the incident and reconcile any recovery commit before clearing the matching hold. If evidence conflicts, leave the hold in place. Never rerun an isolated production job.
 
 The prior production copy must pass the Alpha revision checks and file comparisons for Bigboard and Public Code when present in the prior revision before publication and after a restore. Run `bash scripts/test-pages-recovery.sh` for simulated failures against a disposable Git remote.
 
