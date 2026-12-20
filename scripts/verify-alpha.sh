@@ -42,5 +42,14 @@ for tool in "${tools[@]}"; do
         verify_file "$file"
       done
   fi
+  if [[ $tool == public-code ]] && git cat-file -e "$ref:public-code/landing-page" 2>/dev/null; then
+    root="https://town-of-provincetown.github.io/tools/$prefix"
+    git show "$ref:public-code/index.html" | bash "$(dirname "$0")/render-home.sh" |
+      cmp - <(curl -fsS --retry 2 --max-time 15 "$root?check=$GITHUB_RUN_ID-$RANDOM")
+    # The portal always comes from the target branch, never the Alpha candidate.
+    portal="${3:-origin/$stage}"
+    git show "$portal:index.html" |
+      cmp - <(curl -fsS --retry 2 --max-time 15 "${root}harbor-tools.html?check=$GITHUB_RUN_ID-$RANDOM")
+  fi
   echo "Verified $stage $tool $expected"
 done

@@ -18,7 +18,15 @@ git update-ref refs/remotes/origin/development HEAD
 for env in development staging production; do
   site=$tmp/$env
   "$root/scripts/assemble-alpha.sh" "$env" HEAD "$tmp/builds" "$site"
-  for path in index.html water-level/index.html harbormaster-forecast/index.html; do
+  portal=index.html
+  if [[ -f public-code/landing-page ]]; then portal=harbor-tools.html; fi
+  for prefix in '' staging/ development/; do
+    git show "$base:index.html" | cmp - "$site/$prefix$portal"
+    if [[ $portal == harbor-tools.html ]]; then
+      bash "$root/scripts/render-home.sh" < "$site/${prefix}public-code/index.html" | cmp - "$site/${prefix}index.html"
+    fi
+  done
+  for path in water-level/index.html harbormaster-forecast/index.html; do
     git show "$base:$path" | cmp - "$site/$path"
     git show "$base:$path" | cmp - "$site/staging/$path"
   done
