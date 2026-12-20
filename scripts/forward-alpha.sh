@@ -55,7 +55,10 @@ unchanged() {
 }
 unchanged "$base"
 for stage in staging production; do bash scripts/verify-alpha.sh "$stage" "$candidate"; done
-for path in index.html water-level/index.html harbormaster-forecast/index.html wind-and-tide/index.html; do
+# verify-alpha checks the rendered homepage and retained portal after cutover.
+paths=(water-level/index.html harbormaster-forecast/index.html wind-and-tide/index.html)
+if ! git cat-file -e "$candidate:public-code/landing-page" 2>/dev/null; then paths+=(index.html); fi
+for path in "${paths[@]}"; do
   curl -fsS --max-time 15 "https://town-of-provincetown.github.io/tools/$path?check=$GITHUB_RUN_ID-$RANDOM" |
     cmp - <(git show "$base:$path")
 done

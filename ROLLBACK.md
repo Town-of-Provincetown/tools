@@ -6,7 +6,7 @@ The production hold blocks competing publications. For an interrupted Alpha rele
 
 If the prior site was restored, verify it, review the incident and reconcile any recovery commit before clearing the matching hold. If evidence conflicts, leave the hold in place. Never rerun an isolated production job.
 
-The prior production copy must pass the Alpha revision checks and file comparisons for Bigboard and Public Code when present in the prior revision before publication and after a restore. Run `bash scripts/test-pages-recovery.sh` for simulated failures against a disposable Git remote.
+The prior production copy must pass the Alpha revision checks and file comparisons for Bigboard and Public Code when present in the prior revision before publication and after a restore. For revisions with `public-code/landing-page`, verify the rendered root and original Harbor Tools portal. Earlier releases verify the original root directly. Run `bash scripts/test-pages-recovery.sh` for simulated failures against a disposable Git remote.
 
 ## Forecast and Water Level
 

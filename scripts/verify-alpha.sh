@@ -42,5 +42,20 @@ for tool in "${tools[@]}"; do
         verify_file "$file"
       done
   fi
+  if [[ $tool == public-code ]] && git cat-file -e "$ref:public-code/landing-page" 2>/dev/null; then
+    root="https://town-of-provincetown.github.io/tools/$prefix"
+    # A Pages edge may still have the previous root after the site files update.
+    portal="${3:-origin/$stage}"
+    for attempt in {1..12}; do
+      if git show "$ref:public-code/index.html" | bash "$(dirname "$0")/render-home.sh" |
+          cmp -s - <(curl -fsS --max-time 15 "$root?check=$GITHUB_RUN_ID-$RANDOM") &&
+        git show "$portal:index.html" |
+          cmp -s - <(curl -fsS --max-time 15 "${root}harbor-tools.html?check=$GITHUB_RUN_ID-$RANDOM"); then
+        break
+      fi
+      if [[ $attempt == 12 ]]; then echo "Homepage or Harbor Tools differs at $root" >&2; exit 1; fi
+      sleep 5
+    done
+  fi
   echo "Verified $stage $tool $expected"
 done

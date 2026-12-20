@@ -47,6 +47,8 @@ gh() {
 }
 curl() {
   case "$*" in
+    *tools/harbor-tools.html*) git show "$base:index.html";;
+    *tools/\?check=*) git show "$candidate:public-code/index.html" | bash scripts/render-home.sh;;
     *bid-manager/revision.txt*) git rev-parse "$candidate:bid-manager";;
     *lex-lean/revision.txt*) git rev-parse "$candidate:lex-lean";;
     *public-code/revision.txt*) git rev-parse "$candidate:public-code";;
