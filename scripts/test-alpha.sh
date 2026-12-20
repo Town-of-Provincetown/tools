@@ -21,7 +21,9 @@ for env in development staging production; do
   portal=index.html
   if [[ -f public-code/landing-page ]]; then portal=harbor-tools.html; fi
   for prefix in '' staging/ development/; do
-    git show "$base:index.html" | cmp - "$site/$prefix$portal"
+    portal_ref=$base
+    if [[ $prefix == development/ ]]; then portal_ref=HEAD; fi
+    git show "$portal_ref:index.html" | cmp - "$site/$prefix$portal"
     if [[ $portal == harbor-tools.html ]]; then
       bash "$root/scripts/render-home.sh" < "$site/${prefix}public-code/index.html" | cmp - "$site/${prefix}index.html"
     fi
