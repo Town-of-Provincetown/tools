@@ -14,7 +14,7 @@ Only `bid-manager/`, `lex-lean/`, `bigboard/` and `public-code/` advance. The pu
 One development push starts the entire sequence. Stop if a check fails and inspect the run before retrying.
 Harbormaster Forecast and the Wind and Tide redirect are Beta. Water Level is GA.
 The portal and those tools retain their target branch versions. Changes to classifications require human approval.
-Run `scripts/test-alpha.sh` to check a mixed change. Retry a failed release by running **Build Alpha tools** on development.
+Run `scripts/test-alpha.sh` to check a mixed change. Run **Build Alpha tools** on development to retry. A matching hold triggers [forward recovery](ROLLBACK.md) without publishing again.
 
 ## Configuration
 
