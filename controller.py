@@ -90,7 +90,7 @@ def verify_tools(stage, parent, candidate, base, revision):
     require([p["sha"] for p in parents] == [base], "Unexpected parent")
     before, source = entries(base), entries(candidate)
     staged = entries(tip("staging")) if stage == "production" else source
-    for tool in ("bid-manager", "lex-lean", "bigboard"):
+    for tool in ("bid-manager", "lex-lean", "bigboard", "public-code"):
         require(staged[tool] == source[tool], "Staging differs for " + tool)
         before[tool] = source[tool]
     require(before == entries(revision), "Unexpected paths in Tools promotion")
