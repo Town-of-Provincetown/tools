@@ -63,17 +63,8 @@ function icon(k) {
     '"/></svg>'
   )
 }
-const marks = {
-  pierkeeper: ['#dff1f6', '#17627e'],
-  macmillan: ['#e4f4ed', '#116e5d'],
-  tools: ['#fff0d9', '#9c580d'],
-  'design-system': ['#efe8fb', '#764d9c'],
-  lex: ['#fbe9e8', '#99413f'],
-  'data-catalog': ['#e4ecfd', '#3e60a1'],
-}
 function mark(r) {
-  let [bg, color] = marks[r] || ['#e2eaf0', '#325672']
-  return '<span class="mark" style="--color:' + color + ';--bg:' + bg + '">' + icon(r) + '</span>'
+  return '<span class="mark">' + icon(r) + '</span>'
 }
 const states = {
   ok: ['Verified', 'check'],
@@ -165,6 +156,21 @@ function repoName(r, x) {
       aria-label="${count} projects, ${passed} healthy" title="${passed} of ${count} healthy">${count} projects ${icon('down')}</button></div>`
 }
 
+function filterPipelines(view) {
+  const attention = view === 'attention'
+  $('views').hidden = false
+  $('views').querySelectorAll('button').forEach((button) => {
+    button.setAttribute('aria-pressed', String(button.dataset.view === view))
+  })
+  let visible = 0
+  for (const row of $('pipelines').querySelectorAll('.repo')) {
+    row.hidden = attention && !row.hasAttribute('data-attention')
+    if (!row.hidden) visible++
+  }
+  $('repo-count').textContent = attention ? visible + ' of ' + repos.length : repos.length
+  $('no-problems').hidden = !attention || visible > 0
+}
+
 function overview() {
   repos = Object.keys(D.repos).sort((a, b) => (names.indexOf(a) + 1 || 99) - (names.indexOf(b) + 1 || 99))
   problems = repos.flatMap((r) =>
@@ -172,7 +178,6 @@ function overview() {
   )
 
   $('asof').textContent = 'Checked ' + stamp(D.at)
-  $('repo-count').textContent = repos.length
   $('legend').innerHTML = [
     ['ok', 'Passed'],
     ['artifact', 'Preview artifact'],
@@ -202,7 +207,10 @@ function overview() {
         return `<button class="lane ${state} ${i === 0 ? 'start' : i === 3 ? 'end' : ''}" data-repo="${esc(r)}" aria-label="${esc(r + ' · ' + gateName + ' · ' + text + ' · ' + sub)}" title="${esc(ttl)}">
     <span class="mobile">${gateName}</span>${node(state)}<span class="stat"><b>${text}</b><small class="${i && state !== 'skipped' && !s.total ? 'mono' : ''}">${esc(sub)}</small></span></button>`
       }
-      return `<div class="gridline repo">
+      const needsAttention = [x.ci, ...x.gates].some(
+        (step) => step.state === 'failed' || step.state === 'different' || (step.total && step.state === 'unknown'),
+      )
+      return `<div class="gridline repo"${needsAttention ? ' data-attention' : ''}>
    ${repoName(r, x)}
    ${qty(x.open[0], 'open', 'issue', 'issues') + qty(x.open[1], 'review', 'pr', 'PRs')}
    ${[x.ci, ...x.gates].map(lane).join('')}
@@ -210,6 +218,7 @@ function overview() {
    ${x.projects ? projectRows(x.projects) : ''}`
     })
     .join('')
+  filterPipelines($('views').querySelector('[aria-pressed="true"]').dataset.view)
   let sums = [0, 1].map((i) => repos.reduce((n, r) => n + D.repos[r].open[i], 0))
   $('totals').innerHTML =
     `<span class="summary"><strong>${sums[0]}</strong> open issues &nbsp; · &nbsp; <strong>${sums[1]}</strong> open pull requests${repos.some((r) => !D.repos[r].checked) ? ' loaded' : ''}</span>` +
@@ -784,7 +793,7 @@ function problemView() {
 function help() {
   let h = `<h2 id="dtitle">Reading the tracker</h2>
  <p>Open Activity to follow public issues, pull requests, pushes, workflow jobs and deployments. A live connection shows signed GitHub deliveries as they arrive. The checked time marks the last data read. Select a repository for its release check time.</p>
- <h3>Repository pipelines</h3><p>Issue and PR counts show open work. The named check is one release gate. Click a repository to inspect its triggers, specific runs, and branch tips. Stage results can refer to different commits.</p>
+ <h3>Repository pipelines</h3><p>Needs attention shows repositories with failed steps, publication differences or unverified project checks. Totals include all repositories. Issue and PR counts show open work. The named check is one release gate. Click a repository to inspect its triggers, specific runs, and branch tips. Stage results can refer to different commits.</p>
  <h3>Tools project health</h3><p>Choose a project to see its latest runs, promotion PRs and published files. Healthy means its available release checks passed and the scheduled file comparisons matched. A shared build or preview affects both projects. N/A marks a stage or check that does not apply.</p>
  <p>A failure takes priority over a running job, a file difference, a skipped step or an unverified result. A difference can occur while a release is catching up. Before the first shared snapshot, the board can only show workflow results. These checks cover releases and selected files. They cannot confirm service uptime or the freshness of weather data.</p>
  <p>Project rows show open work when a title prefix, label or branch path names the project. All open work counts toward the repository total. Issue and PR counts do not affect release health.</p>
@@ -817,7 +826,8 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('button')
   if (!b) return
   const a = b.dataset
-  if (b.id === 'project-toggle') {
+  if (a.view) filterPipelines(a.view)
+  else if (b.id === 'project-toggle') {
     const rows = $('tool-projects')
     rows.hidden = !rows.hidden
     b.setAttribute('aria-expanded', String(!rows.hidden))
