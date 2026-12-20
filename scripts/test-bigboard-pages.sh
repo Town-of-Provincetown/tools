@@ -29,7 +29,8 @@ for env in development staging production candidate; do
   done
   if [[ $env == candidate ]]; then
     mkdir -p public-code/assets
-    echo public > public-code/index.html
+    touch public-code/landing-page
+    echo '<link href="styles.css"><img src="assets/test.svg"><a href="#projects"><a href="../harbor-tools.html">' > public-code/index.html
     echo styles > public-code/styles.css
     echo image > public-code/assets/test.svg
     git add public-code
@@ -46,13 +47,16 @@ for target in development staging production; do
   for env in development staging production; do
     dir="$out/$env"
     if [[ $env == production ]]; then dir=$out; fi
-    grep -Fxq "$env" "$dir/index.html"
     expected=$env
     if [[ $target == production || $env == development || $env == "$target" ]]; then expected=candidate; fi
     if [[ $expected == candidate ]]; then
-      diff -r -x revision.txt public-code "$dir/public-code"
+      grep -Fxq "$env" "$dir/harbor-tools.html"
+      grep -Fxq '<link href="public-code/styles.css"><img src="public-code/assets/test.svg"><a href="#projects"><a href="harbor-tools.html">' "$dir/index.html"
+      diff -r -x landing-page -x revision.txt public-code "$dir/public-code"
       git rev-parse HEAD:public-code | cmp - "$dir/public-code/revision.txt"
     else
+      grep -Fxq "$env" "$dir/index.html"
+      test ! -e "$dir/harbor-tools.html"
       test ! -e "$dir/public-code"
     fi
     grep -Fxq "$expected" "$dir/bigboard/index.html"

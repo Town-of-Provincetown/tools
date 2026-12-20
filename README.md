@@ -5,6 +5,10 @@ Small static web tools for the Provincetown Harbormaster office. GitHub Pages pu
 - [Harbormaster Forecast](harbormaster-forecast/) simulates wind and water levels in Provincetown Harbor. The previous `wind-and-tide/` address redirects here.
 - `water-level/` Provincetown Harbor water level and surge forecast (NOAA NWPS gauge PVHM3) in Eastern Time. Static page; the browser fetches live data from `api.water.noaa.gov` and refreshes every 10 minutes. No build step, no server.
 
+## Landing page
+
+When the selected Alpha revision contains `public-code/landing-page`, Pages serves the same Public Code document at the environment root and at `public-code/`. The publisher adjusts asset paths for the root. Edit the page once in `public-code/index.html`. The original Harbor Tools portal stays in the repository’s `index.html` and is published unchanged at `harbor-tools.html` beside its catalog pin. Older releases retain the old root.
+
 ## Alpha promotion
 
 Push Bid Manager, Lex Lean, [Bigboard](bigboard/) and [Public Code](public-code/) changes to `development`. The build packages each source tree once.
@@ -14,7 +18,7 @@ Only `bid-manager/`, `lex-lean/`, `bigboard/` and `public-code/` advance. The pu
 One development push starts the entire sequence. Stop if a check fails and inspect the run before retrying.
 Harbormaster Forecast and the Wind and Tide redirect are Beta. Water Level is GA.
 The portal and those tools retain their target branch versions. Changes to classifications require human approval.
-Run `scripts/test-alpha.sh` to check a mixed change. Retry a failed release by running **Build Alpha tools** on development.
+Run `scripts/test-alpha.sh` to check a mixed change. Run **Build Alpha tools** on development to retry. A matching hold triggers [forward recovery](ROLLBACK.md) without publishing again.
 
 ## Configuration
 

@@ -15,8 +15,11 @@ verify_previous() {
     sleep 4
   done
   test "$(marker)" = "$run-staging"
-  bash scripts/verify-alpha.sh production "$BASE"
-  for path in index.html water-level/index.html harbormaster-forecast/index.html wind-and-tide/index.html; do
+  bash scripts/verify-alpha.sh production "$BASE" "$BASE"
+  paths=(water-level/index.html harbormaster-forecast/index.html wind-and-tide/index.html)
+  # verify-alpha checks both the new root and the original portal after cutover.
+  if ! git cat-file -e "$BASE:public-code/landing-page" 2>/dev/null; then paths+=(index.html); fi
+  for path in "${paths[@]}"; do
     curl --max-time 15 -fsS "$url/$path?check=$run-$RANDOM" | cmp - <(git show "$BASE:$path")
   done
   echo "Verified production $BASE in pages-staging ($run)"

@@ -32,6 +32,12 @@ for env in production staging development; do
     test -s "$dir/public-code/styles.css"
     printf '%s\n' "$page" > "$dir/public-code/revision.txt"
   fi
+  # Activate the route only as the selected Public Code version advances.
+  if git cat-file -e "$ref:public-code/landing-page" 2>/dev/null; then
+    mv "$dir/index.html" "$dir/harbor-tools.html"
+    bash "$(dirname "$0")/render-home.sh" < "$dir/public-code/index.html" > "$dir/index.html"
+    test -s "$dir/index.html"
+  fi
   board=$(git rev-parse "$ref:bigboard")
   mkdir -p "$dir/bigboard/assets"
   # Only expose the public client, even if a bundle contains extra files.

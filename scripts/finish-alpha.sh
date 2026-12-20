@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 stage=$1 candidate=$2 base=$3
-bash scripts/verify-alpha.sh "$stage" "$candidate"
+bash scripts/verify-alpha.sh "$stage" "$candidate" "$base"
 if [[ $stage == development ]]; then
   git push --force-with-lease="refs/tags/alpha-development:$(git rev-parse refs/tags/alpha-development)" origin "$candidate:refs/tags/alpha-development"
   exit 0

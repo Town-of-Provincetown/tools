@@ -16,6 +16,8 @@ git() {
 }
 curl() {
   case "$*" in
+    *tools/harbor-tools.html*) git show "$BASE:index.html" ;;
+    *tools/\?check=*) git show "$BASE:public-code/index.html" | bash scripts/render-home.sh ;;
     *publication.txt*) echo "$live" ;;
     *bid-manager/revision.txt*) git rev-parse "$BASE:bid-manager" ;;
     *lex-lean/revision.txt*) git rev-parse "$BASE:lex-lean" ;;
