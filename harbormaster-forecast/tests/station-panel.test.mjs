@@ -45,3 +45,24 @@ test('gaps at the next forecast step do not fall through to a later high tide', 
     {validTime:at, primary:-999}, ...forecast.data]}}});
   assert.match(stationPanel(data, now, 10, pier)['obs-impact'], /No forecast comparison/);
 });
+
+test('station chart uses exact times, independent expiry and no simulated data', async () => {
+  const {waterTimeline} = await import('../station-chart.mjs');
+  const data = read({usgs, pvhm3:{observed:stage(4),forecast:{...forecast,data:[
+    {validTime:at,primary:5},
+    {validTime:'2026-12-21T13:00:00Z',primary:6},
+    {validTime:'2026-12-21T14:00:00Z',primary:-999},
+    {validTime:'2026-12-21T15:00:00Z',primary:8},
+    {validTime:'2026-12-21T17:00:00Z',primary:9}
+  ]}}, coops:{predictions:[{t:'2026-12-21 12:00',v:'4.25'}]}});
+  const chart = waterTimeline(data,now);
+  assert.equal(chart.end-chart.start,86400000);
+  assert.deepEqual(chart.curves.map(c=>c.samples.get(now)), [4,4.25,5]);
+  assert.deepEqual(chart.curves[2].paths.map(p=>p.length),[2,1,1]);
+  assert.equal(chart.curves[2].samples.get(now+2*3600000),undefined);
+  assert.equal(waterTimeline(data,now+1200000).curves[0].gap,'expired');
+  assert.equal(waterTimeline(data,now+21600000).curves[2].samples.size,0);
+  data['water.forecast'].datum='NAVD88';
+  assert.equal(waterTimeline(data,now).curves[2].gap,'reference mismatch');
+  assert.ok(waterTimeline(read({usgs}),now).curves.every(c=>c.samples.size===0));
+});

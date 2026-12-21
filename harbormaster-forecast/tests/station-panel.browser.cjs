@@ -8,16 +8,27 @@ const assert = require('node:assert/strict');
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     const at = new Date().toISOString();
-    const validTime = new Date(Date.now() + 30 * 60000).toISOString();
+    const nextHour = (Math.floor(Date.now()/3600000)+1)*3600000;
+    const validTime = new Date(nextHour).toISOString();
     await page.route('https://**/*', route => {
       if (new URL(route.request().url()).hostname !== 'api.water.noaa.gov') return route.abort();
       return route.fulfill({json:{forecast:{primaryName:'Tide Height', primaryUnits:'ft', issuedTime:at,
-        data:[{validTime, primary:10.1, secondary:-999}]}}});
+        data:[{validTime, primary:10.1, secondary:-999},
+          {validTime:new Date(nextHour+3600000).toISOString(),primary:11.2}]}}});
     });
     await page.goto(new URL('harbormaster-forecast/', process.argv[2]).href);
     await page.locator('#station-observations summary').click();
     const impact = page.locator('#obs-impact');
     await page.waitForFunction(() => document.querySelector('#obs-impact').textContent.includes('selected reach'), null, {timeout:5000});
+    const chart = page.locator('#station-hour');
+    const values = page.locator('#station-values');
+    await page.waitForSelector("#station-hour:enabled");
+    await chart.focus();
+    await page.keyboard.press('ArrowRight');
+    assert.match(await values.textContent(),/10.10 ft/);
+    assert.equal(await page.locator('#station-chart polyline').count(),1);
+    await page.keyboard.press('ArrowRight');
+    assert.match(await values.textContent(),/11.20 ft/);
     const text = await impact.textContent();
     assert.match(text, /Potential exposure/);
     const scenario = page.locator('#threshold');
@@ -31,6 +42,12 @@ const assert = require('node:assert/strict');
     });
     assert.equal(await impact.textContent(), text);
     assert.equal(await page.locator('#obs-mode-pill').textContent(), '1 of 5 available');
+    assert.match(await values.textContent(),/11.20 ft/);
+    await page.setViewportSize({width:390,height:844});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.locator('#station-current').click();
+    assert.match(await values.textContent(),/forecast · no sample/);
+    assert.equal(await chart.inputValue(),'6');
     assert.deepEqual(errors, []);
     console.log('Station comparison isolated from simulation controls');
   } finally {

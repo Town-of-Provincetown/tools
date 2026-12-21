@@ -1,4 +1,5 @@
 // The real-time station clock never follows a simulated storm or extra-water slider.
+import {startWaterChart} from './station-chart.mjs';
 import {stationUrls, stationReadings} from './stations.mjs';
 import {convertWaterLevel, EXPOSURE_NOTICE, DEM_UNCERTAINTY_NOTICE} from './maps/flood.mjs';
 
@@ -72,6 +73,7 @@ export function stationPanel(feeds, now, threshold, location) {
 }
 
 export function startStationPanel(el) {
+  const draw = startWaterChart(el);
   const data = {};
   let feeds, threshold, location;
   function render() {
@@ -81,6 +83,10 @@ export function startStationPanel(el) {
       const node = el(id);
       if (node.textContent !== line) node.textContent = line;
     }
+  }
+  function refresh() {
+    render();
+    draw(feeds);
   }
   let tideFetched;
   async function poll(key, delay) {
@@ -97,14 +103,14 @@ export function startStationPanel(el) {
       data[key] = null;
     }
     feeds = stationReadings(data, tideFetched);
-    render();
+    refresh();
     setTimeout(() => poll(key, delay), next);
   }
   for (const [key, minutes] of Object.entries({usgs:10, pvhm3:10, coops:60, kpvc:5})) {
     void poll(key, minutes * 60000);
   }
-  setInterval(render, 15000);
-  document.addEventListener('visibilitychange', render);
+  setInterval(refresh, 15000);
+  document.addEventListener('visibilitychange', refresh);
   return (value, point) => {
     if (Object.is(value, threshold) && point?.lon === location?.lon && point?.lat === location?.lat) return;
     threshold = value;
