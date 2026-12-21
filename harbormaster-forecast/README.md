@@ -2,6 +2,20 @@
 
 The storm map is a simulation. The pinned MacMillan reach grids (`local-data.js`), property overlap calculation, and fictional water curves stay separate from the operational forecast data view (`models.html`). Legacy `wind-and-tide/` URLs redirect here with query and hash preserved.
 
+## Station panel preview (#47)
+
+The local preview vendors `stations.mjs` from the draft Data Catalog station
+contract at `fa068e0` (#235). Reconcile it with the accepted revision before
+release. The panel uses wall-clock Eastern time and polls KPVC every five
+minutes, USGS and PVHM3 every ten minutes and tide predictions hourly. Failed
+sources remain unavailable. The forecast comparison uses the next NOAA
+forecast step and the selected local connected-water threshold. The map,
+extra-water scenario and charts remain simulated.
+
+Run `node harbormaster-forecast/tests/station-panel.browser.cjs "$PREVIEW_URL/"`
+from the repository root to check that the scenario and scrubber leave the
+station comparison unchanged.
+
 ## Shared MapLibre Renderer Pin
 
 Base map rendering uses the zero-build MapLibre GL JS 5.1.0 + PMTiles 4.2.1 client library synced byte-for-byte from `Town-of-Provincetown/data-catalog` (`production` commit `b2b3fe38e69b9f7b4a0541818524dd434a7fee22`, edition `2026-12-16.5`) under `maps/`:

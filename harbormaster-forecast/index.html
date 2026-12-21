@@ -260,13 +260,22 @@ dialog::backdrop{background:#0a253660}
 
       <div class="section reading-card" id="station-observations">
         <div class="reading-head">
-          <small>Station observations (separate)</small>
-          <span id="obs-mode-pill" class="pill-tag">Live / Degraded</span>
+          <small>Current stations</small>
+          <span id="obs-mode-pill" class="pill-tag">Checking…</span>
         </div>
-        <small id="obs-usgs" class="muted">USGS MacMillan: Waiting (NAVD88 1988)</small>
-        <small id="obs-pvhm3" class="muted">NOAA PVHM3: Waiting (MLLW 1983-2001)</small>
-        <small id="obs-kpvc" class="muted">KPVC METAR: Waiting (no extrapolation)</small>
-        <small class="muted" id="obs-disclaimers">Point readings only; never extrapolated or mixed across datums. Never add Hs to water level or apply inverse-barometer shift.</small>
+        <small>Independent of the simulated storm and time slider.</small>
+        <small id="obs-usgs" class="muted"></small>
+        <small id="obs-pvhm3" class="muted"></small>
+        <small id="obs-kpvc" class="muted"></small>
+        <details>
+          <summary>Next tide and water forecast</summary>
+          <div class="reading-card">
+            <small id="obs-tide"></small>
+            <small id="obs-forecast"></small>
+            <small id="obs-impact"></small>
+            <small class="muted">Point readings only. The comparison excludes simulated extra water, waves and pressure adjustments.</small>
+          </div>
+        </details>
       </div>
 
       <div class="row scenario">
