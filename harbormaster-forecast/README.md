@@ -31,3 +31,20 @@ node harbormaster-forecast/tests/refresh.cjs "$PREVIEW_URL/" /path/to/baseline /
 For the refresh check, supply two forecast directories containing `index.json` and `runs/` where the newer one includes unexpired GFS wind, GFS pressure, and GFS-Wave cycles with a different GFS run time.
 
 To roll back `harbormaster-forecast/` to the previous verified renderer without force-pushing, follow `ROLLBACK.md`: revert the `harbormaster-forecast/` commit on `development`, confirm `Check development tools` and `Release protected tools` pass, and promote the restored build through `staging` and `production` via `bash scripts/promote-tool.sh harbormaster-forecast staging` and `bash scripts/promote-tool.sh harbormaster-forecast production`.
+
+## Catalog overlay coverage (#45)
+
+Open **Map overlays & sources** to inspect the active style's layers. Check a layer to show it, adjust opacity relative to its original style, or expand a source for its attribution. Use **Inspect map center** after panning with the keyboard. Address search also opens building details. **Share view** includes the overlay preferences, including choices temporarily unavailable in another style.
+
+The pinned map manifest has 21 assets (edition `2026-12-16.8`). The four styles use the shared client. Their local layers cover Provincetown only. The displayed zoom range describes the group, and individual features and labels may appear later. Zooming beyond native resolution does not add survey detail.
+
+| Style | Additional controls |
+| --- | --- |
+| Forecast | MassDEP eelgrass and historical Long Point shoreline epochs (1933, 1994 and 2018) |
+| Nautical | Eelgrass and NOAA chart bathymetry, with regional shoals below z10 and ENC detail from z10. Not for navigation. |
+| Satellite | NASA and EOX regional imagery, plus MassGIS spring 2023 aerial imagery at z14–18. Roads may be obscured by opaque imagery. |
+| Terrain | Hillshade and DEM relief in NAVD88, z10–15 |
+
+All four support local roads, MacMillan Pier, buildings and navigation aids. Path and structure coverage varies by style. Parcel linkage uses the public LOC_ID on matched footprints. There is no separate parcel boundary layer. The address index supports lookup. The numeric harbor depth grid is distinct from chart soundings and has no rendered layer in these styles. The three model packs and four flood grids are outside this panel. Without WebGL the basic geographic canvas and address search remain available. Direct imagery depends on upstream availability.
+
+Run `node harbormaster-forecast/tests/overlays.browser.cjs "$PREVIEW_URL/"` with Chrome, playwright-core and access to the pinned map libraries. This exercises keyboard and touch controls, delayed tiles, style changes, view links and blocked WebGL library fallback.
