@@ -34,7 +34,9 @@ curl() { echo "$live"; }
 export -f gh curl
 run() { MOCK_HEAD="$HEAD_SHA" bash "$root/scripts/tool-release.sh" "$@" 2>&1 | sed "s/::error::/simulated error - /g"; }
 reject() { if run "$1"; then echo "Unexpected success $1"; exit 1; fi; }
-for TOOL in water-level harbormaster-forecast; do
+# A legacy Forecast promotion cannot authorize a production update.
+if TOOL=harbormaster-forecast bash "$root/scripts/tool-release.sh" select; then exit 1; fi
+for TOOL in water-level; do
   export TOOL HEAD_SHA="$CANDIDATE"
   git push -q origin "$HEAD_SHA:refs/pull/5/head"
   reject select

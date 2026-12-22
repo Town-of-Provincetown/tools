@@ -28,6 +28,10 @@ for env in development staging production candidate; do
     echo "$env" >"bigboard/$file"
   done
   if [[ $env == candidate ]]; then
+    echo candidate >harbormaster-forecast/index.html
+    echo redirect >wind-and-tide/index.html
+    echo unpublished >water-level/index.html
+    git add harbormaster-forecast wind-and-tide water-level
     mkdir -p public-code/assets
     touch public-code/landing-page
     echo '<link href="styles.css"><img src="assets/test.svg"><a href="#projects"><a href="../harbor-tools.html">' > public-code/index.html
@@ -41,12 +45,26 @@ for env in development staging production candidate; do
   git update-ref "refs/remotes/origin/$env" HEAD
   cp -R bigboard "../bundles/$(git rev-parse HEAD:bigboard)"
 done
+# After merge, recovery must take Forecast from the base, not origin/production.
+git update-ref refs/remotes/origin/production HEAD
+bash "$root/scripts/assemble-alpha.sh" production HEAD^ ../bundles ../prior
+grep -qx original ../prior/harbormaster-forecast/index.html
+grep -qx original ../prior/wind-and-tide/index.html
+git update-ref refs/remotes/origin/production HEAD^
 for target in development staging production; do
   out="../$target"
   bash "$root/scripts/assemble-alpha.sh" "$target" HEAD ../bundles "$out"
   for env in development staging production; do
     dir="$out/$env"
     if [[ $env == production ]]; then dir=$out; fi
+    grep -qx original "$dir/water-level/index.html"
+    if [[ $target == production && $env == production ]]; then
+      grep -qx candidate "$dir/harbormaster-forecast/index.html"
+      grep -qx redirect "$dir/wind-and-tide/index.html"
+    else
+      grep -qx original "$dir/harbormaster-forecast/index.html"
+      grep -qx original "$dir/wind-and-tide/index.html"
+    fi
     expected=$env
     if [[ $target == production || $env == development || $env == "$target" ]]; then expected=candidate; fi
     if [[ $expected == candidate ]]; then

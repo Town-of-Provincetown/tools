@@ -2,10 +2,9 @@
 # Open one promotion PR using the operator's GitHub identity.
 set -euo pipefail
 repo=Town-of-Provincetown/tools
-tool=${1:?harbormaster-forecast or water-level}
+tool=${1:?water-level}
 target=${2:?staging or production}
 case $tool in
-  harbormaster-forecast) paths=("$tool" wind-and-tide) ;;
   water-level) paths=("$tool") ;;
   *) exit 2 ;;
 esac

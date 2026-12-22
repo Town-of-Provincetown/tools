@@ -17,6 +17,12 @@ verify() {
   for path in water-level/index.html harbormaster-forecast/index.html wind-and-tide/index.html; do
     curl -fsS --max-time 15 "$url/$path?check=$RANDOM" | cmp - "$dir/$path"
   done
+  for file in app.js live.mjs; do
+    if [[ -f "$dir/harbormaster-forecast/$file" ]]; then
+      curl -fsS --retry 2 --max-time 20 "$url/harbormaster-forecast/$file?check=$RANDOM" |
+        cmp - "$dir/harbormaster-forecast/$file"
+    fi
+  done
   test "$(marker)" = "$expected"
 }
 case "$1" in

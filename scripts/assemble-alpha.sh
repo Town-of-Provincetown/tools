@@ -15,7 +15,12 @@ for env in production staging development; do
   git archive "origin/$env" index.html catalog-pin.json docs | tar -xf - -C "$dir"
   protected=origin/$env
   if [[ $env == development ]]; then protected=refs/tags/checked-development; fi
-  git archive "$protected" harbormaster-forecast wind-and-tide water-level | tar -xf - -C "$dir"
+  git archive "$protected" water-level | tar -xf - -C "$dir"
+  # Direct Alpha assembles the old production commit as its recovery archive.
+  # Keep both previews on their checked revisions even when serving that archive.
+  forecast=$protected
+  if [[ $env == production && $stage == production ]]; then forecast=$candidate; fi
+  git archive "$forecast" harbormaster-forecast wind-and-tide | tar -xf - -C "$dir"
   ref=origin/$env
   if [[ $stage == production || $env == development || $stage == "$env" ]]; then ref=$candidate; fi
   if git cat-file -e "$ref:public-code" 2>/dev/null; then

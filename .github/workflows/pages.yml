@@ -2,7 +2,7 @@ name: Direct Alpha
 on:
   push:
     branches: ['alpha/**', production]
-    paths: ['bid-manager/**', 'bigboard/**', 'public-code/**', 'lex-lean/**']
+    paths: ['bid-manager/**', 'bigboard/**', 'public-code/**', 'lex-lean/**', 'harbormaster-forecast/**', 'wind-and-tide/**']
 permissions:
   contents: read
 env:
@@ -25,6 +25,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Check Forecast and its redirect
+        run: |
+          test -s wind-and-tide/index.html
+          test -s harbormaster-forecast/index.html
+          node --check harbormaster-forecast/app.js
+          node --test harbormaster-forecast/tests/*.test.mjs
       - name: Check Bigboard before packaging
         run: |
           node --check bigboard/assets/board.js
