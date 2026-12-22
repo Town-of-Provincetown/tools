@@ -15,6 +15,10 @@ to inspect exact hourly MLLW samples on a separate timeline from six hours
 before the current hour through eighteen hours ahead. Expired series disappear
 and lines stop at gaps. USGS readings stay in NAVD88 outside the MLLW chart.
 The forecast comparison always uses the next NOAA step regardless of cursor.
+An omitted step leaves a gap when the next reported value falls more than
+one native interval ahead (six minutes for tide predictions, one hour for
+the forecast). NOAA stage and tide values carry no point-level quality flag.
+USGS approval and qualifier stay with the reported station ID.
 
 Run `node harbormaster-forecast/tests/station-panel.browser.cjs "$PREVIEW_URL/"`
 from the repository root to check that the scenario and scrubber leave the

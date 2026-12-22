@@ -30,7 +30,10 @@ export function stationPanel(feeds, now, threshold, location) {
     }
     const sample = series.kind === 'observation' ? series.points.at(-1)
       : series.points.find(p => Date.parse(p.valid_at) >= now);
-    if (!Number.isFinite(sample?.value)) {
+    // A provider may omit a whole step rather than returning a sentinel.
+    const cadence = series.kind === 'astronomical' ? 6 : 60;
+    if (!Number.isFinite(sample?.value) || (series.kind !== 'observation' &&
+        Date.parse(sample.valid_at) - now > cadence * 60000)) {
       lines[id] = source + ' · Unavailable · gap in coverage' + reference;
       continue;
     }
@@ -42,8 +45,9 @@ export function stationPanel(feeds, now, threshold, location) {
       continue;
     }
     const quality = sample.quality?.approval ? ' · ' + sample.quality.approval +
-      (sample.quality.qualifier ? ' (' + sample.quality.qualifier + ')' : '') : '';
-    lines[id] = source + ' · ' + sample.value.toFixed(2) + ' ' + series.units + basis +
+      (sample.quality.qualifier ? ' (' + sample.quality.qualifier + ')' : '') : ' · no quality flag';
+    const station = id === 'obs-usgs' ? ' · ' + series.station : '';
+    lines[id] = source + station + ' · ' + sample.value.toFixed(2) + ' ' + series.units + basis +
       (series.kind === 'observation' ? '' : ' at ' + clock(sample.valid_at)) + quality + reference;
     if (key !== 'water.forecast') continue;
     // Compare only the next verified NOAA forecast step to the selected grid cell.

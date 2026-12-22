@@ -19,6 +19,7 @@ test('USGS observation stays separate when NOAA expires or sends sentinels', () 
   const data = read({usgs, pvhm3:{observed:stage(-999),
     forecast:{...forecast, issuedTime:'2026-12-21T06:00:00Z'}}});
   const lines = stationPanel(data, now, 10, pier);
+  assert.match(lines['obs-usgs'], /USGS-420259070105600/);
   assert.match(lines['obs-usgs'], /-2.11 ft NAVD88 .*Provisional \(e\).*EST/);
   assert.match(lines['obs-pvhm3'], /Unavailable/);
   assert.match(lines['obs-forecast'], /expired/);
@@ -28,7 +29,7 @@ test('USGS observation stays separate when NOAA expires or sends sentinels', () 
 });
 
 test('only local MLLW guidance can be compared to the selected threshold', () => {
-  const data = read({pvhm3:{forecast},coops:{predictions:[{t:'2026-12-21 12:30',v:'9.2'}]}});
+  const data = read({pvhm3:{forecast},coops:{predictions:[{t:'2026-12-21 12:06',v:'9.2'}]}});
   const impact = (location=pier, level=10) => stationPanel(data, now, level, location)['obs-impact'];
   assert.match(impact(), /1.00 ft above.*Potential exposure.*uncertainty/);
   assert.match(impact(pier, 12), /1.00 ft below/);
@@ -65,4 +66,31 @@ test('station chart uses exact times, independent expiry and no simulated data',
   data['water.forecast'].datum='NAVD88';
   assert.equal(waterTimeline(data,now).curves[2].gap,'reference mismatch');
   assert.ok(waterTimeline(read({usgs}),now).curves.every(c=>c.samples.size===0));
+});
+
+test('omitted time steps leave the comparison empty until coverage resumes', () => {
+  const data = read({pvhm3:{forecast:{...forecast, data:[
+    {validTime:'2026-12-21T14:00:00Z',primary:12}
+  ]}}, coops:{predictions:[{t:'2026-12-21 12:12',v:'8.4'}]}});
+  const lines = stationPanel(data,now,10,pier);
+  assert.match(lines['obs-tide'], /gap in coverage/);
+  assert.match(lines['obs-forecast'], /gap in coverage/);
+  assert.match(lines['obs-impact'], /No forecast comparison/);
+  assert.match(stationPanel(data,now+360000,10,pier)['obs-tide'], /8.40 ft.*no quality flag/);
+  assert.match(stationPanel(data,now+3600000,10,pier)['obs-impact'], /2.00 ft above/);
+});
+
+test('fall-back hours retain distinct times and values in the chart and panel', async () => {
+  const {waterTimeline} = await import('../station-chart.mjs');
+  const first = '2026-11-01T05:00:00Z';
+  const second = '2026-11-01T06:00:00Z';
+  const start = Date.parse(first);
+  const data = stationReadings({pvhm3:{forecast:{...forecast,issuedTime:first,data:[
+    {validTime:first,primary:7},{validTime:second,primary:9}
+  ]}}},start,start);
+  const curve = waterTimeline(data,start).curves[2];
+  assert.equal(curve.samples.get(start),7);
+  assert.equal(curve.samples.get(start+3600000),9);
+  assert.match(stationPanel(data,start,10,pier)['obs-forecast'],/7.00 ft.*1:00 AM EDT/);
+  assert.match(stationPanel(data,start+3600000,10,pier)['obs-forecast'],/9.00 ft.*1:00 AM EST/);
 });

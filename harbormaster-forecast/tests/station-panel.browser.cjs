@@ -44,7 +44,9 @@ const assert = require('node:assert/strict');
     assert.equal(await page.locator('#obs-mode-pill').textContent(), '1 of 5 available');
     assert.match(await values.textContent(),/11.20 ft/);
     await page.setViewportSize({width:390,height:844});
-    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    // The map redraws in the next frame after a viewport change.
+    await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth,
+      null, {timeout:3000});
     await page.locator('#station-current').click();
     assert.match(await values.textContent(),/forecast · no sample/);
     assert.equal(await chart.inputValue(),'6');
