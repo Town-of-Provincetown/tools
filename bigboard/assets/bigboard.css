@@ -1921,6 +1921,39 @@ dialog::backdrop {
   }
 }
 
+/* Inside WoodBlock the shell supplies the title, page margins and accent. */
+html[data-embed] {
+  --wb-accent: #1d3fb8;
+  --ppc-action: var(--wb-accent);
+  --ppc-focus: var(--wb-accent);
+  --action: var(--wb-accent);
+  --paper: #f3f6fb;
+  --card: #fff;
+}
+html[data-embed] .outer {
+  max-width: none;
+  padding-inline: 0;
+}
+html[data-embed] .town {
+  background: none;
+  color: var(--ink);
+}
+html[data-embed] .town .outer {
+  padding-block: 0 14px;
+}
+html[data-embed] .stamp {
+  color: var(--muted);
+}
+html[data-embed] .stamp button {
+  color: var(--action);
+}
+html[data-embed] main.outer {
+  margin-top: 0;
+}
+html[data-embed] .box {
+  border-radius: 8px;
+}
+
 /*! design-system-LICENSE.txt
 MIT License
 
