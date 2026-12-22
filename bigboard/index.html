@@ -6,15 +6,16 @@
     <meta name="color-scheme" content="light" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src https://api.github.com https://town-of-provincetown.github.io https://raw.githubusercontent.com/Town-of-Provincetown/tools/bigboard-cache/ https://bigboard-production-2be51964.up.railway.app; font-src data:; img-src data:; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src https://api.github.com https://town-of-provincetown.github.io https://raw.githubusercontent.com/Town-of-Provincetown/tools/bigboard-cache/ https://bigboard-production-2be51964.up.railway.app; font-src 'self' data:; img-src data:; base-uri 'none'; form-action 'none'"
     />
     <title>Bigboard · Town of Provincetown</title>
     <link rel="stylesheet" href="./assets/bigboard.css" />
+    <script src="/design-system/kit/v1/tool.js" data-tool="bigboard"></script>
   </head>
   <body>
     <header class="town">
       <div class="outer">
-        <div class="brand">
+        <div class="brand" data-standalone>
           <svg
             viewBox="0 0 30 25"
             fill="none"
@@ -28,13 +29,13 @@
           </svg>
           Town of Provincetown
         </div>
-        <h1>Bigboard</h1>
+        <h1 data-standalone>Bigboard</h1>
         <div class="stamp">
           <span id="status" role="status" data-state="busy">Connecting</span
           ><span id="asof">GitHub release tracker</span><span class="sep">/</span
           ><button data-about>About the data</button>
         </div>
-        <svg class="scenery" viewBox="0 0 760 220" fill="none" aria-hidden="true">
+        <svg class="scenery" data-standalone viewBox="0 0 760 220" fill="none" aria-hidden="true">
           <defs>
             <radialGradient id="glow">
               <stop stop-color="var(--ppc-services-light)" stop-opacity=".36" />
