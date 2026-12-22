@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "harbormaster-forecast",
+  "name": "Harbormaster Forecast",
+  "description": "Explore simulated storms and published harbor forecasts",
+  "entry": "./",
+  "sections": [
+    {
+      "id": "home",
+      "name": "Storm Map",
+      "description": "Simulated wind, water, pressure and waves on the harbor map",
+      "keywords": ["simulation", "surge", "tide", "wind"],
+      "template": "workspace"
+    },
+    {
+      "id": "data",
+      "name": "Forecast Data",
+      "entry": "./models.html",
+      "description": "Published model guidance and NOAA readings for MacMillan Pier",
+      "keywords": ["NOAA", "GFS", "ECMWF", "gauge", "water level", "waves"]
+    }
+  ]
+}
