@@ -14,7 +14,7 @@ async function exercise(browser, mobile) {
   const scrub = n => p.locator('#scrub').evaluate((slider,n)=>{
     slider.value=n; slider.dispatchEvent(new Event('input'));
   },n);
-  await p.goto(url);
+  await p.goto(url+'?mode=simulation');
   await p.waitForSelector('#scrub[aria-valuetext]',{state:'attached'});
   assert.equal(await p.getAttribute('[data-preset="street"]','aria-pressed'),'true');
   if (!mobile) await click('#play');

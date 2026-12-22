@@ -134,6 +134,16 @@ html[data-embed] main{max-width:none;padding:0;box-shadow:none}
 html[data-embed] button[aria-pressed=true]{background:var(--wb-accent,#1d3fb8);border-color:var(--wb-accent,#1d3fb8)}
 html[data-embed] a{color:var(--wb-accent,#1d3fb8)}
 html[data-embed] :is(button,input,select){font-family:inherit}
+
+#forecast-strip{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;color:#164454;font-size:13px}
+#forecast-status{flex:1 1 310px}
+#forecast-strip a{color:#12627a;font-weight:600}
+[data-mode=live][data-edition]:not([data-edition=""]) #sim-badge{background:#e0f4ee;color:#075748}
+[data-mode=live] .simulation-only,[data-mode=simulation] .live-only{display:none!important}
+#wind-value{font-weight:700;font-size:17px;display:block}
+#run-details{font-size:12px;color:#496578;line-height:1.6;overflow-wrap:anywhere}
+#plot .val{font-variant-numeric:tabular-nums}
+@media(max-width:600px){#forecast-status{order:3;flex-basis:100%}#forecast-strip{font-size:12px}}
 </style>
 <script src="/design-system/system.js"></script>
 <script src="/design-system/kit/v1/tool.js" data-tool="harbormaster-forecast"></script>
@@ -144,15 +154,21 @@ html[data-embed] :is(button,input,select){font-family:inherit}
       <small>Provincetown Harbor &amp; Regional Forecast</small>
     </div>
     <a href="./models.html" data-section="data">View forecast data →</a>
-    <span class="badge" id="sim-badge">Simulated weather &amp; water levels</span>
+
   </header>
 
+  <div id="forecast-strip">
+    <span class="badge" id="sim-badge">Loading forecast…</span>
+    <span id="forecast-status" role="status"></span>
+    <button type="button" id="refresh-grid" class="live-only">Refresh</button>
+    <a id="switch-mode" href="?mode=simulation">Open simulator</a>
+  </div>
   <section class="controls-bar" aria-label="Map layers, styles, and regional views">
     <div class="row">
       <div class="bar-group" role="group" aria-label="Map layer">
         <span class="bar-label">Layer</span>
         <button type="button" data-layer="wind" aria-pressed="true">Wind</button>
-        <button type="button" data-layer="water" aria-pressed="false">Water</button>
+        <button type="button" class="simulation-only" data-layer="water" aria-pressed="false">Water</button>
         <button type="button" data-layer="pressure" aria-pressed="false">Pressure</button>
         <button type="button" data-layer="waves" aria-pressed="false">Waves</button>
         <button type="button" data-layer="combined" aria-pressed="false">Combined</button>
@@ -210,9 +226,10 @@ html[data-embed] :is(button,input,select){font-family:inherit}
       <div class="row">
         <div>
           <div id="date"></div>
-          <span id="clock"></span> ET
+          <span id="clock"></span> <span id="zone">ET</span>
         </div>
         <div class="group">
+          <button type="button" class="live-only" id="now">Now</button>
           <button type="button" id="prev" aria-label="Back 15 minutes">‹</button>
           <button type="button" id="next" aria-label="Forward 15 minutes">›</button>
         </div>
@@ -233,7 +250,14 @@ html[data-embed] :is(button,input,select){font-family:inherit}
         </div>
       </div>
 
-      <div class="section line">
+      <div class="section live-only">
+        <small id="wind-model"></small>
+        <span id="wind-value"></span>
+        <div id="run-details"></div>
+        <small id="validity"></small>
+        <button type="button" id="pier" class="inline-btn">Inspect MacMillan Pier</button>
+      </div>
+      <div class="section line simulation-only">
         <div>
           <small>Astronomical tide</small>
           <b style="color:#007c79" id="astro"></b>
@@ -265,7 +289,11 @@ html[data-embed] :is(button,input,select){font-family:inherit}
         <div id="wave-action"></div>
       </div>
 
-      <div class="section reading-card" id="station-observations">
+      <div class="section live-only">
+        <a href="./models.html" data-section="data">Pier data and NOAA water levels →</a>
+        <small>Wave guidance cannot resolve shelter behind the breakwater.</small>
+      </div>
+      <div class="section reading-card simulation-only" id="station-observations">
         <div class="reading-head">
           <small>Station observations (separate)</small>
           <span id="obs-mode-pill" class="pill-tag">Live / Degraded</span>
@@ -276,7 +304,7 @@ html[data-embed] :is(button,input,select){font-family:inherit}
         <small class="muted" id="obs-disclaimers">Point readings only; never extrapolated or mixed across datums. Never add Hs to water level or apply inverse-barometer shift.</small>
       </div>
 
-      <div class="row scenario">
+      <div class="row scenario simulation-only">
         <label>Extra water scenario
           <select id="extra" aria-label="Extra vertical feet above tide and surge">
             <option value="0">Off</option>
@@ -306,13 +334,13 @@ html[data-embed] :is(button,input,select){font-family:inherit}
   <div class="row">
     <div class="legend">
       <b>Timeline (ET)</b>
-      <span><i style="width:22px;height:0;border-top:3px dotted #007f80"></i>Astronomical</span>
-      <span><i style="width:22px;height:0;border-top:3px dashed #8039cd"></i>Meteorological</span>
-      <span><i style="background:#a6e8eb"></i>Grid overlap</span>
+      <span class="simulation-only"><i style="width:22px;height:0;border-top:3px dotted #007f80"></i>Astronomical</span>
+      <span class="simulation-only"><i style="width:22px;height:0;border-top:3px dashed #8039cd"></i>Meteorological</span>
+      <span class="simulation-only"><i style="background:#a6e8eb"></i>Grid overlap</span>
     </div>
     <div class="group">
-      <button type="button" id="low">Low tide</button>
-      <button type="button" id="high">High tide</button>
+      <button type="button" class="simulation-only" id="low">Low tide</button>
+      <button type="button" class="simulation-only" id="high">High tide</button>
       <button type="button" data-hours="12">12h</button>
       <button type="button" data-hours="24" aria-pressed="true">24h</button>
       <button type="button" data-hours="48">48h</button>
@@ -320,7 +348,7 @@ html[data-embed] :is(button,input,select){font-family:inherit}
   </div>
 
   <div class="row muted" style="margin:4px 0 8px">
-    <span>Wind: from · kt / gust · Pressure: MSL mb · Waves: Hs (ft), period (s), travel →</span>
+    <span>Wind from · kt / gust · Pressure: MSL mb · Waves: Hs (ft), period (s), travel →</span>
     <span>Use ↑ to map a wind or wave model</span>
   </div>
 
@@ -333,7 +361,7 @@ html[data-embed] :is(button,input,select){font-family:inherit}
   <details>
     <summary>Sources, scenario assumptions &amp; limitations</summary>
     <p>Shared base map rendering uses the pinned <a href="https://github.com/Town-of-Provincetown/data-catalog">Town Data Catalog</a> MapLibre GL JS client (edition 2026-12-16.6, commit 649faee3: Natural Earth v5.1.2 global basemap, Protomaps New England, NOAA ENC nautical charts, MassGIS buildings/roads/2023 orthoimagery, USCG navigation aids, and USGS/NOAA topobathymetry). Connected-water reach &amp; topobathy DEM grids use pinned Data Catalog V5.4 edition 2026-12-16.8 (live Railway objects with pinned offline fallback) and benchmark-verified NOAA NWPS PVHM3 / CO-OPS 8446121 offset 5.462 ft (MLLW 1983-2001 to NAVD88 1988). Potential exposure — not observed damage; DEM vertical uncertainty (0.33 ft RMSE).</p>
-    <p>All atmospheric, pressure, wave, and water-level values are <strong>simulated scenarios</strong> on this map. <a href="./models.html" data-section="data">Forecast data</a> shows the published operational models and NOAA readings separately. Tide and surge formulas are unchanged and never modified by barometric pressure or significant wave height (preventing double-counting). Regional wave models (WW3, WAM, GWAM) cannot resolve shelter behind the Provincetown breakwater or individual property exposure, and the extra-water scenario remains a separate uniform test.</p>
+    <p>Live guidance uses the Town’s verified wind, pressure and wave grids. Blank cells indicate unavailable guidance. Regional waves cannot resolve shelter behind the breakwater. See <a href="./models.html" data-section="data">forecast data</a> for pier readings and water levels. The simulator uses a separate fictional storm, tide and surge scenario.</p>
   </details>
 </main>
 
@@ -346,11 +374,11 @@ html[data-embed] :is(button,input,select){font-family:inherit}
   <dt>Useful for</dt><dd id="guideUse"></dd>
   <dt>Local limitations</dt><dd id="guideLimit"></dd>
  </dl>
- <p class="badge">This page uses simulated winds. The schedule above describes the real model. These readings don’t update with each run.</p>
+ <p class="badge simulation-only">Simulated weather &amp; water levels. The schedule above describes the real model. These readings don’t update with each run.</p>
 </dialog>
 <dialog id="wave-guide" aria-labelledby="wave-guide-title">
   <div class="row">
-    <h2 id="wave-guide-title" style="margin:0;font-size:18px">Wave Model Guide (Simulated Scenarios)</h2>
+    <h2 id="wave-guide-title" style="margin:0;font-size:18px">Wave Model Guide</h2>
     <button id="close-wave-guide" type="button">Close</button>
   </div>
   <p class="muted" style="margin:6px 0 0">Regional and global wave models provide offshore and Cape Cod Bay sea-state context. They do not resolve shelter behind the Provincetown breakwater, harbor diffraction, or individual property wave runup.</p>
