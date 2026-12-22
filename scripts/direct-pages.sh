@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+set -euo pipefail
+url=https://town-of-provincetown.github.io/tools
+hold=refs/tags/production-hold
+tip() { git ls-remote origin "$1" | cut -f1; }
+marker() { curl --max-time 12 -fsS "$url/publication.txt?check=$GITHUB_RUN_ID-$RANDOM"; }
+current() { test "$(tip refs/heads/production)" = "$CANDIDATE"; }
+verify() {
+  local dir=$1 sha=$2 expected
+  expected=$(cat "$dir/publication.txt")
+  for attempt in {1..18}; do
+    if [[ "$(marker)" == "$expected" ]]; then break; fi
+    sleep 4
+  done
+  test "$(marker)" = "$expected"
+  bash scripts/verify-alpha.sh production "$sha" "$sha"
+  for path in water-level/index.html harbormaster-forecast/index.html wind-and-tide/index.html; do
+    curl -fsS --max-time 15 "$url/$path?check=$RANDOM" | cmp - "$dir/$path"
+  done
+  test "$(marker)" = "$expected"
+}
+case "$1" in
+  guard)
+    current
+    test -z "$(tip "$hold")"
+    verify prior "$BASE"
+    current
+    git push origin "$CANDIDATE:$hold"
+    current ;;
+  verify)
+    verify site "$CANDIDATE"
+    current
+    git push --force-with-lease="$hold:$CANDIDATE" origin ":$hold" ;;
+  recover)
+    current
+    test "$(tip "$hold")" = "$CANDIDATE"
+    test "$(marker)" = "$(cat site/publication.txt)"
+    echo restore=true >> "$GITHUB_OUTPUT" ;;
+  restored) verify prior "$BASE" ;;
+  *) exit 2 ;;
+esac

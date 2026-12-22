@@ -1,204 +1,133 @@
-name: Promote Alpha
+name: Direct Alpha
 on:
-  workflow_run:
-    workflows: ["Build Alpha tools"]
-    branches: [development]
-    types: [completed]
-permissions: {}
-concurrency:
-  group: alpha-pages
-  cancel-in-progress: false
+  push:
+    branches: ['alpha/**', production]
+    paths: ['bid-manager/**', 'bigboard/**', 'public-code/**', 'lex-lean/**']
+permissions:
+  contents: read
+env:
+  BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
 jobs:
-  recover:
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository
+  build:
+    name: Alpha production checks
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: write
-      checks: write
-      actions: write
-      deployments: read
-    outputs:
-      publish: ${{ steps.resolve.outputs.publish }}
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: production
           fetch-depth: 0
-      - id: resolve
-        env:
-          CANDIDATE: ${{ github.event.workflow_run.head_sha }}
-          GH_TOKEN: ${{ github.token }}
-        run: bash scripts/forward-alpha.sh finish
-  development:
-    needs: recover
-    if: needs.recover.outputs.publish == 'true'
+          persist-credentials: false
+      - run: |
+          if [[ "$GITHUB_REF" != refs/heads/production ]]; then BASE=$(git rev-parse origin/production); fi
+          git show "$BASE:scripts/direct-scope.sh" > "$RUNNER_TEMP/scope.sh"
+          bash "$RUNNER_TEMP/scope.sh" "$BASE" "$GITHUB_SHA"
+          echo "BASE=$BASE" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check Bigboard before packaging
+        run: |
+          node --check bigboard/assets/board.js
+          node --check bigboard/assets/github.js
+          node --test bigboard/tests/*.test.cjs
+      - run: npm install -g pnpm@12.15.0
+      - name: Build Alpha sites
+        run: |
+          scripts/build-alpha.sh bundles refs/tags/alpha-development
+          scripts/build-alpha.sh bundles "$BASE"
+          scripts/build-alpha.sh bundles HEAD
+          test -z "$(find bundles -type l -print -quit)"
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/production'
+        with:
+          name: bundles
+          path: bundles/
+          include-hidden-files: true
+          if-no-files-found: error
+          compression-level: 1
+  verified:
+    needs: build
+    name: Tools verified production
+    if: always() && startsWith(github.ref, 'refs/heads/alpha/')
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    steps:
+      - run: test "${{ needs.build.result }}" = success
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: |
+          git show origin/production:scripts/direct-scope.sh > "$RUNNER_TEMP/scope.sh"
+          bash "$RUNNER_TEMP/scope.sh" origin/production HEAD
+          test -z "$(git ls-remote origin refs/tags/production-hold)"
+          test "$(git ls-remote origin refs/heads/production | cut -f1)" = "$(git rev-parse origin/production)"
+  publish:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    concurrency:
+      group: alpha-pages
+      cancel-in-progress: false
     permissions:
       contents: write
-      checks: write
+      deployments: read
       actions: read
       pages: write
       id-token: write
     environment: github-pages
     env:
-      CANDIDATE: ${{ github.event.workflow_run.head_sha }}
-      STAGE: development
+      CANDIDATE: ${{ github.sha }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: production
           fetch-depth: 0
-      - name: Check candidate and release base
-        run: |
-          test "$(git rev-parse origin/development)" = "$CANDIDATE"
-          echo "BASE=$(git rev-parse origin/$STAGE)" >> "$GITHUB_ENV"
-      - run: bash scripts/pages-recovery.sh open
       - uses: actions/download-artifact@v4
         with:
-          name: alpha
+          name: bundles
           path: bundles
-          github-token: ${{ github.token }}
-          run-id: ${{ github.event.workflow_run.id }}
-      - name: Assemble development
+      - name: Assemble previous and current sites
         env:
           WINDY_MAP_KEY: ${{ secrets.WINDY_MAP_KEY }}
-        run: scripts/assemble-alpha.sh "$STAGE" "$CANDIDATE" bundles site
-      - run: echo "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$STAGE" > site/publication.txt
+        run: |
+          bash scripts/direct-scope.sh "$BASE" HEAD
+          bash scripts/assemble-alpha.sh development refs/tags/alpha-development bundles site
+          bash scripts/assemble-alpha.sh production "$BASE" bundles prior
+          for env in staging development; do
+            mv "prior/$env" "$RUNNER_TEMP/$env"
+            cp -R "site/$env" "prior/$env"
+          done
+          curl -fsS "https://town-of-provincetown.github.io/tools/publication.txt?run=$GITHUB_RUN_ID" > prior/publication.txt
+          test -s prior/publication.txt
+          echo "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-production" > site/publication.txt
       - uses: actions/upload-pages-artifact@v3
         with:
-          name: pages-development
-          path: site
-      - name: Wait for the Pages artifact listing
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bash scripts/wait-pages-artifact.sh
-      - uses: actions/deploy-pages@v4
-        with:
-          artifact_name: pages-development
-      - name: Verify publication and record the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: scripts/finish-alpha.sh "$STAGE" "$CANDIDATE" "$BASE"
-  staging:
-    needs: development
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
-    permissions:
-      contents: write
-      checks: write
-      actions: write
-      pages: write
-      id-token: write
-    environment: github-pages
-    env:
-      CANDIDATE: ${{ github.event.workflow_run.head_sha }}
-      STAGE: staging
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: production
-          fetch-depth: 0
-      - name: Check candidate and release base
-        run: |
-          test "$(git rev-parse origin/development)" = "$CANDIDATE"
-          echo "BASE=$(git rev-parse origin/$STAGE)" >> "$GITHUB_ENV"
-      - uses: actions/download-artifact@v4
-        with:
-          name: alpha
-          path: bundles
-          github-token: ${{ github.token }}
-          run-id: ${{ github.event.workflow_run.id }}
-      - name: Assemble staging
-        env:
-          WINDY_MAP_KEY: ${{ secrets.WINDY_MAP_KEY }}
-        run: scripts/assemble-alpha.sh "$STAGE" "$CANDIDATE" bundles site
-      - run: echo "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$STAGE" > site/publication.txt
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          name: pages-staging
-          path: site
-      - name: Wait for the Pages artifact listing
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bash scripts/wait-pages-artifact.sh
-      - uses: actions/deploy-pages@v4
-        with:
-          artifact_name: pages-staging
-      - name: Verify publication and record the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: scripts/finish-alpha.sh "$STAGE" "$CANDIDATE" "$BASE"
-  production:
-    needs: staging
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    permissions:
-      contents: write
-      checks: write
-      actions: write
-      pages: write
-      id-token: write
-    environment: github-pages
-    env:
-      CANDIDATE: ${{ github.event.workflow_run.head_sha }}
-      STAGE: production
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: production
-          fetch-depth: 0
-      - name: Check candidate and release base
-        run: |
-          test "$(git rev-parse origin/development)" = "$CANDIDATE"
-          echo "BASE=$(git rev-parse origin/$STAGE)" >> "$GITHUB_ENV"
-      - uses: actions/download-artifact@v4
-        with:
-          name: alpha
-          path: bundles
-          github-token: ${{ github.token }}
-          run-id: ${{ github.event.workflow_run.id }}
-      - name: Assemble production
-        env:
-          WINDY_MAP_KEY: ${{ secrets.WINDY_MAP_KEY }}
-        run: scripts/assemble-alpha.sh "$STAGE" "$CANDIDATE" bundles site
-      - run: echo "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$STAGE" > site/publication.txt
+          name: pages-prior
+          path: prior
+          retention-days: 7
       - uses: actions/upload-pages-artifact@v3
         with:
           name: pages-production
           path: site
-      - name: Wait for the Pages artifact listing
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bash scripts/wait-pages-artifact.sh
-      - name: Verify previous production and lock publication
-        id: guard
-        run: bash scripts/pages-recovery.sh prepare
+      - run: |
+          STAGE=prior bash scripts/wait-pages-artifact.sh
+          STAGE=production bash scripts/wait-pages-artifact.sh
+      - id: guard
+        run: bash scripts/direct-pages.sh guard
       - uses: actions/deploy-pages@v4
-        # Verify the live marker and files even if the upload response was lost.
         continue-on-error: true
         with:
           artifact_name: pages-production
-      - run: bash scripts/pages-recovery.sh published
-      - name: Verify publication and record the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: scripts/finish-alpha.sh "$STAGE" "$CANDIDATE" "$BASE"
-      - run: |
-          bash scripts/pages-recovery.sh published
-          bash scripts/verify-alpha.sh production HEAD HEAD
-          bash scripts/pages-recovery.sh success
-      - name: Identify a failed publication still eligible for recovery
-        id: recovery
-        if: failure() && steps.guard.outcome == 'success'
-        run: bash scripts/pages-recovery.sh failed
-      - name: Restore the verified archive from this run
+      - id: verify
+        run: bash scripts/direct-pages.sh verify
+      - id: recovery
+        if: failure() && steps.verify.outcome == 'failure'
+        run: bash scripts/direct-pages.sh recover
+      - id: restore
         if: failure() && steps.recovery.outputs.restore == 'true'
         uses: actions/deploy-pages@v4
-        id: restore
         with:
-          artifact_name: pages-staging
-      - name: Verify restored production
-        if: failure() && steps.restore.outcome == 'success'
-        run: bash scripts/pages-recovery.sh restored
+          artifact_name: pages-prior
+      - if: failure() && steps.restore.outcome == 'success'
+        run: bash scripts/direct-pages.sh restored
