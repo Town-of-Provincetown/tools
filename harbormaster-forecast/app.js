@@ -1192,8 +1192,22 @@ el('share-view').onclick = () => {
   }
   const finalQuery = `?${merged.toString()}`;
   const finalHash = loc.hash === '#map' ? '#map' : '';
-  safeReplaceUrl(finalQuery, finalHash);
   const statusEl = el('share-status');
+  if (window.woodblockKit?.embedded) {
+    // The address bar belongs to WoodBlock, so copy a standalone link instead.
+    const link = `${window.location.origin}${loc.pathname}${finalQuery}${finalHash}`;
+    const say = (text) => {
+      if (statusEl) statusEl.textContent = text;
+    };
+    if (!navigator.clipboard) say('Copying is unavailable in this browser');
+    else
+      navigator.clipboard.writeText(link).then(
+        () => say('Link copied'),
+        () => say('The browser blocked copying. Try again.'),
+      );
+    return;
+  }
+  safeReplaceUrl(finalQuery, finalHash);
   if (statusEl) {
     statusEl.textContent = `Share link updated (${activeStyleId}, z${z.toFixed(1)})`;
   }
