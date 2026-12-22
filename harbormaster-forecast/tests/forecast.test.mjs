@@ -446,7 +446,7 @@ test('CRS alignment regressions (B1-B4, NB1-NB3): Town World vs WGS84 boot camer
   );
   assert.match(
     appText,
-    /const bootWorldCenter = localToWorld\(point\.x \+ 100, point\.z \+ 45\)/,
+    /const bootWorldCenter = simulation \? localToWorld\(point\.x \+ 100, point\.z \+ 45\)/,
     'Boot camera must convert Town World offset via localToWorld (B1)',
   );
   assert.match(

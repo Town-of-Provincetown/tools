@@ -2,13 +2,13 @@
   "version": 1,
   "id": "harbormaster-forecast",
   "name": "Harbormaster Forecast",
-  "description": "Explore simulated storms and published harbor forecasts",
+  "description": "Explore live harbor forecasts and simulated storms",
   "entry": "./",
   "sections": [
     {
       "id": "home",
       "name": "Storm Map",
-      "description": "Simulated wind, water, pressure and waves on the harbor map",
+      "description": "Live wind, pressure and waves with a separate storm simulator",
       "keywords": ["simulation", "surge", "tide", "wind"],
       "template": "workspace"
     },

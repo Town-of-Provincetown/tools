@@ -1,6 +1,8 @@
 # Harbormaster Forecast
 
-The storm map is a simulation. The pinned MacMillan reach grids (`local-data.js`), property overlap calculation, and fictional water curves stay separate from the operational forecast data view (`models.html`). Legacy `wind-and-tide/` URLs redirect here with query and hash preserved.
+The map opens on live guidance at MacMillan Pier. A 15-minute UTC cursor drives the map, timeline and point readings. Eastern labels use America/New_York. The public [spatial pointer](https://town-of-provincetown.github.io/data-catalog/data/forecasts/spatial/latest.json) selects three immutable packs. The client checks the index and pack hashes, model identities, units, coverage and run times before switching editions. It refreshes every five minutes. A failed refresh can retain a labeled verified edition only until expiry. Gaps stay unavailable.
+
+Use **Open simulator** for the separate fictional storm and flood scenario. Shared views retain the selected mode, cursor, models and inspection point. Legacy `wind-and-tide/` links preserve query and hash.
 
 ## Shared MapLibre Renderer Pin
 
@@ -25,9 +27,10 @@ node --check harbormaster-forecast/catalog.mjs
 node --test harbormaster-forecast/tests/*.test.mjs
 node scripts/check-tool.cjs "$PREVIEW_URL/" harbormaster-forecast
 node harbormaster-forecast/tests/browser.cjs "$PREVIEW_URL/"
+node harbormaster-forecast/tests/grid-browser.cjs "$PREVIEW_URL/"
 node harbormaster-forecast/tests/refresh.cjs "$PREVIEW_URL/" /path/to/baseline /path/to/newer
 ```
 
 For the refresh check, supply two forecast directories containing `index.json` and `runs/` where the newer one includes unexpired GFS wind, GFS pressure, and GFS-Wave cycles with a different GFS run time.
 
-To roll back `harbormaster-forecast/` to the previous verified renderer without force-pushing, follow `ROLLBACK.md`: revert the `harbormaster-forecast/` commit on `development`, confirm `Check development tools` and `Release protected tools` pass, and promote the restored build through `staging` and `production` via `bash scripts/promote-tool.sh harbormaster-forecast staging` and `bash scripts/promote-tool.sh harbormaster-forecast production`.
+Forecast and its redirect use the checked direct Alpha production PR route. Follow the repository README and ROLLBACK.md for deployment, hold and recovery. Confirm the live revision, model hashes, cursor and a signed-out Chrome journey after release.

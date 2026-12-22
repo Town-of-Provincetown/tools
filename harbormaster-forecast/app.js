@@ -1,3 +1,4 @@
+import { loadLive, createLiveProvider } from './live.mjs';
 import { loadCatalogPin } from './catalog.mjs';
 import {
   BENCHMARK_STATION,
@@ -62,7 +63,7 @@ import {
   rotateHrrrWindLccToEarth,
   stepWindParticles,
 } from './maps/weather.mjs';
-import { evaluateOperationalState, refreshOperationalWeather } from './feeds.mjs';
+import { evaluateOperationalState } from './feeds.mjs';
 import {
   WAVE_COVERAGE_BOUNDS,
   createSimulatedProvider,
@@ -231,7 +232,31 @@ function loadScriptWithFallback(urls, globalName, timeoutMs = 3500) {
 }
 
 const { pin } = await loadCatalogPin();
-const provider = createSimulatedProvider(pin.simulation.models);
+const simulation = new URLSearchParams(location.search).get('mode') === 'simulation';
+appRoot.dataset.mode = simulation ? 'simulation' : 'live';
+el('switch-mode').href = simulation ? '?mode=live' : '?mode=simulation';
+el('switch-mode').textContent = simulation ? 'Return to live forecast' : 'Open simulator';
+if (simulation) el('sim-badge').textContent = 'Simulation · fictional weather and water';
+const quarter = 900000;
+const anchor = () => Math.floor(Date.now() / quarter) * quarter;
+let originMs = simulation ? Date.parse(pin.simulation.start_utc) : anchor();
+const utcMs = t => originMs + Math.round(t * 3600000);
+const cursorIso = t => new Date(utcMs(t)).toISOString().replace(/\.000Z$/, 'Z');
+const eastern = options => new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', ...options });
+const dateFmt = eastern({ weekday: 'short', month: 'short', day: 'numeric' });
+const timeFmt = eastern({ hour: 'numeric', minute: '2-digit' });
+const stampFmt = eastern({ month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
+const day = t => dateFmt.format(utcMs(t));
+const clock = t => timeFmt.format(utcMs(t));
+const pier = latLonToWorld(42.0497, -70.1822);
+const atPier = () => !pointIsLocal && Math.hypot(point.x - pier.x, point.z - pier.z) < 0.01;
+function region() {
+  const span = W / scale;
+  return span < 95000 ? 'harbor' : span < 650000 ? 'cape-cod-bay'
+    : span < 3700000 ? 'new-england' : span < 8500000 ? 'northeast' : 'north-atlantic';
+}
+let provider = simulation ? createSimulatedProvider(pin.simulation.models)
+  : createLiveProvider(null, utcMs, region);
 
 async function fetchJsonSafe(url, timeoutMs = 4000) {
   const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
@@ -381,20 +406,27 @@ const decodedInitialView = hasExplicitShareParams
 const requestedHours = Number(initialParams.get('hours'));
 let hours = [12, 24, 48].includes(requestedHours) ? requestedHours : 24;
 let start = 0;
-let time = 10.75;
+let time = simulation ? 10.75 : 0;
+let followNow = !simulation && !decodedInitialView?.time;
+let liveStatus = 'Checking the published grids…';
 let selected =
   homes.find((b) => b.addr === pin.simulation.default_address) || homes[0];
 let lastProperty = selected;
 let point = { x: selected.x, z: selected.z };
 let pointIsLocal = true;
+if (!simulation) {
+  selected = lastProperty = null;
+  point = pier;
+  pointIsLocal = false;
+}
 
 const VALID_LAYERS = new Set(['wind', 'water', 'pressure', 'waves', 'combined']);
 let activeLayer = 'wind'; // 'wind' | 'water' | 'pressure' | 'waves' | 'combined'
 if (Array.isArray(decodedInitialView?.layers) && decodedInitialView.layers.length > 0) {
   const initialLayer = decodedInitialView.layers.find((l) => VALID_LAYERS.has(l));
-  if (initialLayer) activeLayer = initialLayer;
+  if (initialLayer && (simulation || initialLayer !== 'water')) activeLayer = initialLayer;
 }
-let activePreset = 'street';
+let activePreset = simulation ? 'street' : 'harbor';
 let activeStyleId = decodedInitialView?.style || 'forecast';
 let activeDepthUnit = decodedInitialView?.unit === 'm' ? 'm' : 'ft';
 let degradedNoticeText = isOfflineNow()
@@ -412,9 +444,9 @@ function setActivePreset(id) {
   );
 }
 
-const combinedOverlays = { wind: true, water: true, pressure: true, waves: false };
+const combinedOverlays = { wind: true, water: simulation, pressure: true, waves: false };
 let windIsobars = false;
-const pressureOpts = { shading: true, interval: 4, track: true };
+const pressureOpts = { shading: true, interval: 4, track: simulation };
 let waveComponent = 'total'; // 'total' | 'wind' | 'swell'
 
 let windOrder = Object.keys(provider.windModels);
@@ -425,23 +457,20 @@ let waveOrder = Object.keys(provider.waveModels);
 let enabledWave = new Set(waveOrder);
 const activeWave = () => waveOrder.filter((m) => enabledWave.has(m));
 
-const simStartMs = Date.parse(pin.simulation.start_utc) || Date.parse('2026-12-14T05:00:00Z');
-const simUtcIso = (t) =>
-  new Date(simStartMs + Math.round(t * 3600) * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z');
-
 if (decodedInitialView?.time) {
   const parsedMs = Date.parse(decodedInitialView.time);
   if (Number.isFinite(parsedMs)) {
-    const h = clamp((parsedMs - simStartMs) / 3600000, 0, 48);
-    time = Math.round(h * 4) / 4;
+    if (!simulation && (parsedMs < originMs || parsedMs > originMs + 48 * 3600000)) {
+      originMs = Math.round(parsedMs / quarter) * quarter;
+    }
+    time = clamp(Math.round((parsedMs - originMs) / quarter) / 4, 0, 48);
   }
 }
-
-const day = (t) => pin.simulation.days[Math.floor(t / 24)] || 'Wed, Dec 16';
-const clock = (t, short = false) =>
-  (Math.floor(t) % 12 || 12) +
-  (short ? '' : ':' + String(Math.round(t * 60) % 60).padStart(2, '0')) +
-  (t % 24 < 12 ? ' AM' : ' PM');
+for (const [key, order] of [['wind', windOrder], ['wave', waveOrder]]) {
+  const index = order.indexOf(initialParams.get(key));
+  if (index > 0) order.unshift(...order.splice(index, 1));
+}
+if (['wind','swell'].includes(initialParams.get('component'))) waveComponent = initialParams.get('component');
 const bearing = (d) =>
   [
     'N',
@@ -529,12 +558,12 @@ function localToWorldAffineAt(lx, lz, h = 500) {
   };
 }
 
-const bootWorldCenter = localToWorld(point.x + 100, point.z + 45);
+const bootWorldCenter = simulation ? localToWorld(point.x + 100, point.z + 45) : pier;
 let W = 0;
 let H = 0;
 let cx = bootWorldCenter.x;
 let cz = bootWorldCenter.z;
-let scale = 0.78;
+let scale = simulation ? 0.78 : getPresetView('harbor', mapHost.clientWidth || 800, 500).scale;
 let terrain = null;
 let lastContourCount = 0;
 let usingMapLibre = false;
@@ -833,7 +862,8 @@ function renderLayerOptions() {
     };
     trLbl.append(trCb, 'Storm track');
 
-    container.append(shLbl, buildIsobarIntervalSelect(), trLbl);
+    container.append(shLbl, buildIsobarIntervalSelect());
+    if (simulation) container.append(trLbl);
   } else if (activeLayer === 'waves') {
     container.append(buildWaveComponentPicker());
     const guideBtn = document.createElement('button');
@@ -849,6 +879,7 @@ function renderLayerOptions() {
       ['waves', 'Waves'],
     ];
     for (const [key, label] of items) {
+      if (!simulation && key === 'water') continue;
       const lbl = document.createElement('label');
       lbl.className = 'chip-check';
       const cb = document.createElement('input');
@@ -1039,8 +1070,7 @@ function move() {
   scale = next.scale;
   terrain = null;
   pushCameraToMap();
-  drawMap();
-  renderLegend();
+  update();
 }
 
 function zoom(f, a = W / 2, b = H / 2) {
@@ -1180,7 +1210,7 @@ el('share-view').onclick = () => {
     zoom: z,
     style: activeStyleId,
     layers: [activeLayer],
-    time: simUtcIso(time),
+    time: cursorIso(time),
     unit: activeDepthUnit,
     featureId: selected?.id || inspectedFeature?.id || null,
   });
@@ -1189,6 +1219,15 @@ el('share-view').onclick = () => {
   const existing = new URLSearchParams(loc.search);
   if (existing.has('check') && !merged.has('check')) {
     merged.set('check', existing.get('check'));
+  }
+  merged.set('mode', simulation ? 'simulation' : 'live');
+  merged.set('wind', activeWind()[0]);
+  merged.set('wave', activeWave()[0]);
+  merged.set('component', waveComponent);
+  merged.set('hours', hours);
+  if (!selected) {
+    const ll = pointToLonLat(point, pointIsLocal);
+    merged.set('sample', [ll.lat.toFixed(7), ll.lon.toFixed(7)].join(','));
   }
   const finalQuery = `?${merged.toString()}`;
   const finalHash = loc.hash === '#map' ? '#map' : '';
@@ -1340,7 +1379,8 @@ function drawMap() {
       for (let j = 0; j < 38; j++) {
         const p = world(((i + 0.5) * W) / 64, ((j + 0.5) * H) / 38);
         const { lat, lon } = worldToLatLon(p.x, p.z);
-        fc.fillStyle = windColor(provider.getWind(time, mWind, lat, lon, p).speed);
+        const speed = provider.getWind(time, mWind, lat, lon, p).speed;
+        fc.fillStyle = Number.isFinite(speed) ? windColor(speed) : '#314957';
         fc.fillRect(i, j, 1, 1);
       }
     }
@@ -1382,7 +1422,8 @@ function drawMap() {
       for (let j = 0; j < 38; j++) {
         const p = world(((i + 0.5) * W) / 64, ((j + 0.5) * H) / 38);
         const { lat, lon } = worldToLatLon(p.x, p.z);
-        fc.fillStyle = pressureColor(provider.getPressure(time, mWind, lat, lon));
+        const mb = provider.getPressure(time, mWind, lat, lon);
+        fc.fillStyle = Number.isFinite(mb) ? pressureColor(mb) : '#314957';
         fc.fillRect(i, j, 1, 1);
       }
     }
@@ -1415,16 +1456,14 @@ function drawMap() {
     ctx.restore();
   }
 
-  if (showWaveLayer()) {
-    drawWaveCoverageMask();
-  }
+  if (simulation && showWaveLayer()) drawWaveCoverageMask();
 
   // 4. Local MacMillan DEM inundation & selected building highlight
   const [lx0, lz0] = screenLocal(LOCAL_BOUNDS.minX, LOCAL_BOUNDS.minZ);
   const [lx1, lz1] = screenLocal(LOCAL_BOUNDS.maxX, LOCAL_BOUNDS.maxZ);
   const localVisible = lx1 > 0 && lx0 < W && lz1 > 0 && lz0 < H;
 
-  if (localVisible && (showWaterLayer() || (!usingMapLibre && scale > 0.025))) {
+  if (simulation && localVisible && (showWaterLayer() || (!usingMapLibre && scale > 0.025))) {
     terrainImage(provider.getWaterLevel(time).total, +el('extra').value, showWaterLayer());
   }
 
@@ -1583,7 +1622,11 @@ function drawMap() {
     showPressureContours() && lastContourCount === 0
       ? ' · No isobar in view (point reading active)'
       : '';
-  el('caption').textContent = `${activeModel} · ${clock(time)} ET · ${provider
+  if (!simulation) {
+    const pressure = Number.isFinite(pRead.mb) ? pRead.mb.toFixed(1) + ' mb' : 'Pressure unavailable';
+    el('caption').textContent = [activeModel, stampFmt.format(utcMs(time)), pressure].join(' · ');
+    renderLiveDetails();
+  } else el('caption').textContent = `${activeModel} · ${clock(time)} ET · ${provider
     .getWaterLevel(time)
     .total.toFixed(1)} ft · ${pRead.mb.toFixed(1)} mb${contourNote}`;
 
@@ -1779,6 +1822,7 @@ function drawBarbs() {
   if (showWindLayer()) {
     activeWind().forEach((m, i) => {
       const { speed, deg } = provider.getWind(time, m, ptLL.lat, ptLL.lon, point);
+      if (!Number.isFinite(speed + deg)) return;
       const length = 42 + i * 16;
       bc.save();
       bc.rotate(deg * RAD);
@@ -1801,9 +1845,9 @@ function drawBarbs() {
   }
 
   if (showWaveLayer()) {
-    const isLand = isCatalogLand(ptLL.lat, ptLL.lon);
+    const isLand = !atPier() && isCatalogLand(ptLL.lat, ptLL.lon);
     const wv = provider.getWave(time, activeWave()[0], ptLL.lat, ptLL.lon, waveComponent, isLand);
-    if (wv.available) {
+    if (wv.available && Number.isFinite(wv.towardDeg)) {
       bc.save();
       bc.rotate(wv.towardDeg * RAD);
       bc.beginPath();
@@ -1885,6 +1929,7 @@ function particles(dt) {
       const p = world(x * W, y * H);
       const { lat, lon } = worldToLatLon(p.x, p.z);
       const { speed, deg } = provider.getWind(time, mWind, lat, lon, p);
+      if (!Number.isFinite(speed + deg)) continue;
       const dx = -Math.sin(deg * RAD);
       const dy = Math.cos(deg * RAD);
       const len = (0.34 + q) * speed;
@@ -1946,7 +1991,7 @@ function particles(dt) {
       }
       const isLand = isDryLocal || isCatalogLand(lat, lon);
       const wv = provider.getWave(time, mWave, lat, lon, waveComponent, isLand);
-      if (!wv.available) {
+      if (!wv.available || !Number.isFinite(wv.towardDeg + wv.periodSec)) {
         if (dt > 0) {
           seed[0] = (x + 0.013) % 1;
           seed[1] = (y + 0.017) % 1;
@@ -2353,7 +2398,7 @@ function restoreFallbackController(prevController = null) {
         bearing: 0,
         pitch: 0,
       },
-      initialTime: simUtcIso(time),
+      initialTime: cursorIso(time),
       initialDepthUnit: activeDepthUnit,
       onDegraded: (info) => {
         if (info?.message) setDegradedNotice(info.message);
@@ -2384,7 +2429,7 @@ catalogApp = exposeWindowController(
       bearing: 0,
       pitch: 0,
     },
-    initialTime: simUtcIso(time),
+    initialTime: cursorIso(time),
     initialDepthUnit: activeDepthUnit,
     onDegraded: (info) => {
       if (info?.message) setDegradedNotice(info.message);
@@ -2435,7 +2480,7 @@ async function upgradeToMapLibre() {
         bearing: 0,
         pitch: 0,
       },
-      initialTime: simUtcIso(time),
+      initialTime: cursorIso(time),
       initialDepthUnit: activeDepthUnit,
       onDegraded: (info) => {
         if (info?.message) setDegradedNotice(info.message);
@@ -2494,6 +2539,7 @@ async function upgradeToMapLibre() {
       syncCameraFromMap();
       drawMap();
     });
+    glMap.on('moveend', () => { if (!syncingToMap) update(); });
     glMap.on('style.load', () => {
       syncCameraFromMap();
       drawMap();
@@ -2775,37 +2821,41 @@ function scenario() {
 
 function update() {
   time = start + slider.value / 4;
-  catalogApp?.setTime?.(simUtcIso(time));
+  catalogApp?.setTime?.(cursorIso(time));
   const { height, total, surge } = provider.getWaterLevel(time);
   const ptLL = pointToLonLat(point, pointIsLocal);
   const inLocal = pointIsLocal && isInLocalDemCoverage(point.x, point.z);
-  const isLand = isCatalogLand(ptLL.lat, ptLL.lon);
+  const isLand = !atPier() && isCatalogLand(ptLL.lat, ptLL.lon);
   const mWind = activeWind()[0];
   const mWave = activeWave()[0];
 
   el('date').textContent = day(time);
   el('clock').textContent = clock(time);
-  el('reading').textContent = selected
+  el('zone').textContent = formatEasternCursor(utcMs(time)).tz_abbr;
+  slider.dataset.utc = cursorIso(time);
+  el('reading').textContent = atPier() ? 'MacMillan Pier · 42.0497° N, 70.1822° W' : selected
     ? `Footprint ${selected.id} · ${selected.addr ? 'Parcel address' : 'No address'} · ${formatLatLon(ptLL.lat, ptLL.lon)}`
     : inLocal
       ? `Harbor point · ${Math.round(1013485.78 + point.x)} E, ${Math.round(2846356.57 - point.z)} N · ${formatLatLon(ptLL.lat, ptLL.lon)}`
       : `Regional point · ${formatLatLon(ptLL.lat, ptLL.lon)} · Outside local DEM`;
 
-  el('astro').textContent = height.toFixed(1) + ' ft';
-  el('total').textContent = total.toFixed(1) + ' ft';
-  el('phase').textContent =
-    (time - 4.5) % 6.25 === 0
-      ? height > 5
-        ? 'High tide'
-        : 'Low tide'
-      : provider.getWaterLevel(time + 0.01).height > height
-        ? 'Rising'
-        : 'Falling';
-  el('surge').textContent = '+' + surge.toFixed(1) + ' ft surge';
+  if (simulation) {
+    el('astro').textContent = height.toFixed(1) + ' ft';
+    el('total').textContent = total.toFixed(1) + ' ft';
+    el('phase').textContent =
+      (time - 4.5) % 6.25 === 0
+        ? height > 5
+          ? 'High tide'
+          : 'Low tide'
+        : provider.getWaterLevel(time + 0.01).height > height
+          ? 'Rising'
+          : 'Falling';
+    el('surge').textContent = '+' + surge.toFixed(1) + ' ft surge';
+  }
 
   const pRead = provider.getPressureReading(time, mWind, ptLL.lat, ptLL.lon);
   el('press-model').textContent = mWind;
-  el('press-val').textContent = `${pRead.mb.toFixed(1)} mb (hPa) · ${pRead.inHg.toFixed(2)} inHg`;
+  el('press-val').textContent = !Number.isFinite(pRead.mb) ? 'Unavailable' : `${pRead.mb.toFixed(1)} mb (hPa) · ${pRead.inHg.toFixed(2)} inHg`;
   const tendPill = el('press-tendency');
   tendPill.textContent = pRead.tendency === 'unavailable' ? 'Unavailable' : pRead.tendencyLabel;
   tendPill.className = 'pill-tag ' + (pRead.tendency === 'unavailable' ? 'warn' : pRead.tendency);
@@ -2818,10 +2868,10 @@ function update() {
   const waveAct = el('wave-action');
   waveAct.replaceChildren();
   if (wv.available) {
-    el('wave-val').textContent = `${wv.heightFt.toFixed(1)} ft · ${wv.periodSec.toFixed(1)} s`;
-    el('wave-detail').textContent = `From ${bearing(wv.fromDeg)} (${wv.fromDeg}°) → toward ${bearing(
+    el('wave-val').textContent = waveText(wv);
+    el('wave-detail').textContent = !Number.isFinite(wv.fromDeg + wv.towardDeg) ? 'Direction unavailable' : `From ${bearing(wv.fromDeg)} (${Math.round(wv.fromDeg)}°) → toward ${bearing(
       wv.towardDeg,
-    )} (${wv.towardDeg}°)`;
+    )} (${Math.round(wv.towardDeg)}°)`;
   } else {
     el('wave-val').textContent = 'Unavailable';
     el('wave-detail').textContent = wv.reason;
@@ -2848,11 +2898,12 @@ function update() {
   }
 
   for (const m of windOrder) {
-    const { speed, deg } = provider.getWind(time, m, ptLL.lat, ptLL.lon, point);
+    const { speed, deg, gust } = provider.getWind(time, m, ptLL.lat, ptLL.lon, point);
     const cell = el('w-' + m);
     if (cell) {
       cell.textContent = enabledWind.has(m)
-        ? `${bearing(deg)} ${deg}° · ${speed}/${Math.round(speed * 1.32 + 2)}`
+        ? simulation ? `${bearing(deg)} ${deg}° · ${speed}/${Math.round(speed * 1.32 + 2)}`
+          : windText(speed, deg, gust)
         : 'Hidden';
     }
   }
@@ -2864,7 +2915,7 @@ function update() {
     } else {
       const r = provider.getWave(time, m, ptLL.lat, ptLL.lon, waveComponent, isLand);
       cell.textContent = r.available
-        ? `${r.heightFt.toFixed(1)} ft · ${r.periodSec.toFixed(1)}s →${bearing(r.towardDeg)}`
+        ? waveText(r) + (Number.isFinite(r.towardDeg) ? ' →' + bearing(r.towardDeg) : '')
         : isLand
           ? 'N/A (land)'
           : 'No coverage';
@@ -2875,17 +2926,17 @@ function update() {
     'aria-valuetext',
     [
       day(time),
-      clock(time) + ' ET',
-      height.toFixed(1) + ' ft astro',
-      total.toFixed(1) + ' feet with surge',
-      pRead.mb.toFixed(1) + ' mb',
+      clock(time) + ' ' + el('zone').textContent,
+      simulation ? height.toFixed(1) + ' ft astro' : 'Live forecast',
+      simulation ? total.toFixed(1) + ' feet with surge' : 'Water level in feet with surge unavailable',
+      Number.isFinite(pRead.mb) ? pRead.mb.toFixed(1) + ' mb' : 'pressure unavailable',
       wv.available ? `${wv.heightFt.toFixed(1)} ft waves` : 'waves unavailable',
     ].join(', '),
   );
   el('prev').disabled = time === 0;
   el('next').disabled = time === 48;
 
-  const easternCursor = formatEasternCursor(simUtcIso(time));
+  const easternCursor = formatEasternCursor(cursorIso(time));
   const stationState = operationalWeatherState?.stations || normalizeStationObservations();
   const obsUsgs = el('obs-usgs');
   const obsPvhm3 = el('obs-pvhm3');
@@ -2905,14 +2956,14 @@ function update() {
       ? `KPVC METAR: ${kp.wind_speed_kt ?? 'N/A'} kt${kp.gust_reported ? ` G${kp.wind_gust_kt} kt` : ' (no gust)'}`
       : 'KPVC METAR: Unavailable (point reading only)';
     obsModePill.textContent = operationalWeatherState?.packs?.['weather.wind-10m']
-      ? `Spatial V5.3 · ${easternCursor?.tz_abbr || 'ET'}`
-      : `Simulated · ${easternCursor?.tz_abbr || 'ET'}`;
+      ? `Stations · ${easternCursor?.tz_abbr || 'ET'}`
+      : simulation ? `Simulated · ${easternCursor?.tz_abbr || 'ET'}` : 'Unavailable';
     obsModePill.className = 'pill-tag ' + (stationState.degraded ? 'warn' : 'steady');
   }
 
   renderLegend();
   drawMap();
-  scenario();
+  if (simulation) scenario();
   draw();
 }
 
@@ -2938,6 +2989,7 @@ for (const btn of document.querySelectorAll('[data-hours]')) {
 }
 
 function step(n) {
+  followNow = false;
   const t = clamp(time + n / 4, 0, 48);
   if (t < start || t > start + hours) windowAt(t);
   else {
@@ -2947,7 +2999,7 @@ function step(n) {
 }
 el('prev').onclick = () => step(-1);
 el('next').onclick = () => step(1);
-slider.oninput = update;
+slider.oninput = () => { followNow = false; update(); };
 slider.onkeydown = (e) => {
   if (['ArrowLeft', 'ArrowRight'].includes(e.key)) {
     e.preventDefault();
@@ -2977,7 +3029,7 @@ function draw() {
 
   const x = (t) => left + ((t - start) * width) / hours;
   const ptLL = pointToLonLat(point, pointIsLocal);
-  const isLand = isCatalogLand(ptLL.lat, ptLL.lon);
+  const isLand = !atPier() && isCatalogLand(ptLL.lat, ptLL.lon);
   const wRows = rowOrder(windOrder, activeWind);
   const vRows = rowOrder(waveOrder, activeWave);
 
@@ -2995,7 +3047,7 @@ function draw() {
   const waveBottom = waveTop + 44 + (vRows.length - 1) * 38;
 
   const tideTop = waveBottom + 16;
-  const totalHeight = tideTop + 190;
+  const totalHeight = tideTop + (simulation ? 190 : 52);
   chart.style.height = totalHeight + 'px';
 
   const count = [24, 16, 12, 8, 6, 4, 3].find((n) => width / n >= 38) || 3;
@@ -3036,6 +3088,7 @@ function draw() {
       const mid = start + (hours * (j + 0.5)) / count;
       const a = x(mid);
       const { speed, deg } = provider.getWind(mid, m, ptLL.lat, ptLL.lon, point);
+      if (!Number.isFinite(speed)) continue;
       frag.append(
         svgEl('rect', {
           x: a - stepW / 2,
@@ -3052,10 +3105,10 @@ function draw() {
         svgEl(
           'text',
           { x: 5, y: 4, 'text-anchor': 'middle', 'font-size': 11.5, 'font-weight': 700 },
-          speed,
+          Math.round(speed),
         ),
         svgEl('path', {
-          transform: `translate(-10 0) rotate(${deg + 180})`,
+          transform: Number.isFinite(deg) ? `translate(-10 0) rotate(${deg + 180})` : 'scale(0)',
           d: 'M0 -6L3.5 3 1 2V5H-1V2L-3.5 3Z',
         }),
       );
@@ -3091,7 +3144,8 @@ function draw() {
       stroke: '#dce5e9',
     }),
   );
-  for (const lv of [pLo, Math.round((pLo + pHi) / 2), pHi]) {
+  const pressureTicks = Number.isFinite(pLo) ? [pLo, Math.round((pLo + pHi) / 2), pHi] : [];
+  for (const lv of pressureTicks) {
     const yy = py(lv);
     frag.append(
       svgEl('path', { d: `M${left} ${yy}h${width}`, stroke: '#e2ebef' }),
@@ -3104,13 +3158,14 @@ function draw() {
   }
   let pPath = '';
   pSamples.forEach(([t, p], idx) => {
-    pPath += `${idx ? 'L' : 'M'}${x(t)} ${py(p)}`;
+    if (!Number.isFinite(p)) return;
+    pPath += `${idx && Number.isFinite(pSamples[idx-1][1]) ? 'L' : 'M'}${x(t)} ${py(p)}`;
   });
   frag.append(
     svgEl('path', { d: pPath, fill: 'none', stroke: '#1b4965', 'stroke-width': 2.2 }),
   );
   const curP = provider.getPressure(time, mWind, ptLL.lat, ptLL.lon);
-  frag.append(
+  if (Number.isFinite(curP)) frag.append(
     svgEl('circle', {
       cx: x(time),
       cy: py(curP),
@@ -3129,7 +3184,7 @@ function draw() {
       return;
     }
     const testW = provider.getWave(time, m, ptLL.lat, ptLL.lon, waveComponent, isLand);
-    if (!testW.available) {
+    if (isLand || (simulation && !testW.available)) {
       frag.append(
         svgEl('rect', { x: left, y, width, height: 26, rx: 4, fill: '#eef2f5' }),
         svgEl(
@@ -3154,6 +3209,7 @@ function draw() {
       const mid = start + (hours * (j + 0.5)) / count;
       const a = x(mid);
       const r = provider.getWave(mid, m, ptLL.lat, ptLL.lon, waveComponent, false);
+      if (!r.available) continue;
       frag.append(
         svgEl('rect', {
           x: a - stepW / 2,
@@ -3173,7 +3229,7 @@ function draw() {
           r.heightFt.toFixed(1),
         ),
         svgEl('path', {
-          transform: `translate(-11 0) rotate(${r.towardDeg})`,
+          transform: Number.isFinite(r.towardDeg) ? `translate(-11 0) rotate(${r.towardDeg})` : 'scale(0)',
           d: 'M0 -6L3.5 3 1 2V5H-1V2L-3.5 3Z',
         }),
       );
@@ -3193,6 +3249,20 @@ function draw() {
       ),
     );
   };
+
+  if (!simulation) {
+    const ticks = Math.max(1, Math.floor(width / 88));
+    for (let i = 0; i <= ticks; i++) {
+      const t = start + Math.round(i * hours * 4 / ticks) / 4;
+      const align = i === ticks ? 'end' : i === 0 ? 'start' : 'middle';
+      addLabel(x(t), tideTop + 21, clock(t), navy, align, 650);
+      addLabel(x(t), tideTop + 36, day(t).slice(0, 3), navy, align);
+    }
+    frag.append(svgEl('path', { d: `M${x(time)} 18V${tideTop}`, stroke: navy, 'stroke-width': 2 }),
+      svgEl('circle', { cx: x(time), cy: tideTop, r: 6, fill: navy }));
+    chart.replaceChildren(frag);
+    return;
+  }
 
   const ty = (t) => tideTop + 125 - provider.getWaterLevel(t).height * 8.4;
   const forecast = (t) => tideTop + 125 - provider.getWaterLevel(t).total * 8.4;
@@ -3355,7 +3425,7 @@ function openWaveGuide(focusModelId) {
     card.append(h3);
 
     const rows = [
-      ['Source:', g.source],
+      ['Source:', simulation ? g.source : g.source.replace(' (simulated scenario)', '')],
       ['Update schedule:', g.updateSchedule],
       ['Strengths:', g.strengths],
       ['Limitations:', g.limitations],
@@ -3393,6 +3463,14 @@ if (hours !== 24) {
   slider.value = (time - start) * 4;
 }
 
+if (initialParams.has('sample')) {
+  const [lat, lon] = initialParams.get('sample').split(',').map(Number);
+  if (lat >= 18 && lat <= 62 && lon >= -90 && lon <= -25) {
+    point = latLonToWorld(lat, lon);
+    pointIsLocal = false;
+    selected = null;
+  }
+}
 if (decodedInitialView?.featureId) {
   const matched = homes.find((h) => h.id === decodedInitialView.featureId);
   if (matched) {
@@ -3442,18 +3520,129 @@ resizeCanvases();
 void upgradeToMapLibre();
 
 
+function windText(speed, deg, gust) {
+  if (!Number.isFinite(speed)) return 'Unavailable';
+  const dir = Number.isFinite(deg) ? bearing(deg) + ' ' : '';
+  return dir + speed.toFixed(1) + '/' + (Number.isFinite(gust) ? gust.toFixed(1) : '—');
+}
+
+function waveText(wave) {
+  return wave.heightFt.toFixed(1) + ' ft' + (Number.isFinite(wave.periodSec) ? ' · ' + wave.periodSec.toFixed(1) + ' s' : '');
+}
+
+function renderLiveDetails() {
+  const wind = activeWind()[0];
+  const wave = activeWave()[0];
+  const {lat,lon} = pointToLonLat(point, pointIsLocal);
+  const {speed,deg,gust} = provider.getWind(time, wind, lat, lon);
+  el('wind-model').textContent = 'Wind from · ' + wind;
+  el('wind-value').textContent = !Number.isFinite(speed) ? 'Unavailable' : [
+    Number.isFinite(deg) ? bearing(deg) + ' ' + deg.toFixed(1) + '°' : null,
+    speed.toFixed(2) + ' kt', Number.isFinite(gust) ? 'Gust ' + gust.toFixed(2) + ' kt' : 'Gust unavailable'
+  ].filter(Boolean).join(' · ');
+  el('forecast-status').textContent = liveStatus;
+  const layer = activeLayer === 'waves' ? 'waves' : activeLayer === 'pressure' ? 'pressure' : 'wind';
+  const model = provider.metadata(layer, layer === 'waves' ? wave : wind);
+  const coverage = model?.views[region()]?.coverage.status;
+  el('validity').textContent = model
+    ? `${coverage === 'full' ? 'Full' : coverage === 'partial' ? 'Partial' : 'No'} ${layer} coverage · Valid through ${stampFmt.format(Date.parse(model.valid_times.at(-1)))}`
+    : '';
+  const details = el('run-details');
+  details.replaceChildren();
+  for (const [layer,model] of [['wind',wind],['pressure',wind],['waves',wave]]) {
+    const m = provider.metadata(layer,model);
+    if (!m) continue;
+    const line = document.createElement('div');
+    const age = Math.max(0, Math.floor((Date.now() - Date.parse(m.issued_at))/60000));
+    const view = m.views[region()];
+    line.textContent = model + ' ' + layer + ' · ' + stampFmt.format(Date.parse(m.issued_at))
+      + ' · ' + Math.floor(age/60) + 'h ' + age%60 + 'm ago';
+    line.title = 'Run ' + m.run_id + ' · ' + view.coverage.status + ' coverage · valid through '
+      + stampFmt.format(Date.parse(m.valid_times.at(-1)));
+    details.append(line);
+  }
+  if (details.childElementCount) {
+    const label = document.createElement('strong');
+    label.textContent = 'Issued · ' + region().replaceAll('-', ' ') + ' grid';
+    details.prepend(label);
+  }
+}
+
+let refreshPending = false;
+let expiryTimer;
+let lastVerified;
+function setEdition(state, message) {
+  operationalWeatherState = state;
+  provider = createLiveProvider(state, utcMs, region);
+  liveStatus = message;
+  appRoot.dataset.edition = state?.sha256 || '';
+  el('sim-badge').textContent = state ? 'Live forecast' : 'Forecast unavailable';
+  if (followNow) originMs = anchor();
+  update();
+}
+
+function expireEdition() {
+  if (operationalWeatherState && Date.now() >= operationalWeatherState.expiresAt) {
+    setEdition(null, 'Guidance expired. Waiting for a verified update.');
+  }
+}
+
 async function refreshOperational() {
+  if (simulation || refreshPending) return operationalWeatherState;
+  refreshPending = true;
+  el('refresh-grid').disabled = true;
+  let next;
   try {
-    operationalWeatherState = await refreshOperationalWeather(loadedMapManifest);
-    update();
+    try {
+      next = await loadLive({previous:lastVerified});
+    } catch (error) {
+      if (isOfflineNow()) throw error;
+      await new Promise(resolve => setTimeout(resolve, 1500));
+      next = await loadLive({previous:lastVerified});
+    }
   } catch {
-    operationalWeatherState = {
-      packs: {},
-      packErrors: { all: 'offline' },
-      stations: normalizeStationObservations(),
-    };
+    // A transient publication mismatch cannot replace a verified, unexpired edition.
+    expireEdition();
+  } finally {
+    refreshPending = false;
+    el('refresh-grid').disabled = false;
+  }
+  if (next && next.expiresAt > Date.now()) {
+    lastVerified = next;
+    clearTimeout(expiryTimer);
+    expiryTimer = setTimeout(expireEdition, Math.max(0, next.expiresAt - Date.now() + 25));
+    setEdition(next, 'Verified ' + stampFmt.format(Date.now()) + ' · Checks every 5 min');
+  } else if (operationalWeatherState) {
+    setEdition(operationalWeatherState, 'Refresh failed. Showing the last verified grids until expiry.');
+    el('sim-badge').textContent = 'Saved forecast';
+  } else {
+    setEdition(null, 'Could not verify current guidance. Check your connection or retry.');
   }
   return operationalWeatherState;
+}
+
+if (!simulation) {
+  el('pier').onclick = () => pick(null, pier, null, false);
+  el('refresh-grid').onclick = refreshOperational;
+  el('now').onclick = () => {
+    followNow = true;
+    originMs = anchor();
+    windowAt(0);
+  };
+  window.addEventListener('online', refreshOperational);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      expireEdition();
+      void refreshOperational();
+    }
+  });
+  setInterval(refreshOperational, 300000);
+  setInterval(() => {
+    expireEdition();
+    if (followNow) originMs = anchor();
+    update();
+  }, 60000);
+  void refreshOperational();
 }
 
 if (typeof window !== 'undefined') {
