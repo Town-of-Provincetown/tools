@@ -91,7 +91,7 @@ const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const DAY=DAY_MS,MINSPAN=6*3600e3;
 const s=document.getElementById('s'),fig=document.getElementById('fig'),tip=document.getElementById('tip'),nav=document.getElementById('nav'),nv=document.getElementById('nv');
 let M=null,win=null,active=null,raf=0;
-const ZOOMS=[['1d',1],['2d',2],['7d',7],['14d',14],['All',0]];
+const ZOOMS=[['1d',1],['3d',3],['7d',7],['14d',14],['All',0]];
 document.getElementById('zb').innerHTML=ZOOMS.map(z=>`<button type="button" data-z="${z[1]}">${z[0]}</button>`).join('');
 const clamp=(v,a,b)=>Math.min(Math.max(v,a),b);
 function setWin(a,b,act){
