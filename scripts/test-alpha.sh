@@ -29,7 +29,9 @@ for env in development staging production; do
     fi
   done
   for path in water-level/index.html harbormaster-forecast/index.html; do
-    git show "$base:$path" | cmp - "$site/$path"
+    released=$base
+    if [[ $env == production && $path == harbormaster-forecast/* ]]; then released=HEAD; fi
+    git show "$released:$path" | cmp - "$site/$path"
     git show "$base:$path" | cmp - "$site/staging/$path"
   done
   grep -q pending "$site/development/lex-lean/index.html"
@@ -55,4 +57,4 @@ for env in development staging production; do
     test ! -e "$dir/tests"
   done
 done
-echo 'PASS: Alpha moved in order. Beta, GA and the portal stayed at their released versions.'
+echo 'PASS: Alpha moved in order. GA and the portal stayed at their released versions.'

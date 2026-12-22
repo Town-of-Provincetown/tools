@@ -9,7 +9,7 @@ on:
     inputs:
       tool:
         type: choice
-        options: [both, harbormaster-forecast, water-level]
+        options: [both, water-level]
         required: true
       target:
         type: choice

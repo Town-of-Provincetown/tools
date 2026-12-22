@@ -12,7 +12,7 @@ echo protected > water-level/index.html
 git add .
 git commit -qm base
 base=$(git rev-parse HEAD)
-for tool in bid-manager lex-lean bigboard public-code; do
+for tool in bid-manager lex-lean bigboard public-code harbormaster-forecast wind-and-tide; do
   mkdir "$tool"
   echo pilot > "$tool/index.html"
   git add .
@@ -26,8 +26,9 @@ reject() {
   if bash "$scope" "$good" HEAD; then exit 1; fi
   git switch --detach -q "$good"
 }
-for path in harbormaster-forecast wind-and-tide water-level scripts .github/workflows; do
+for path in water-level scripts .github/workflows; do
   mkdir -p "$path"
+  echo alpha >> harbormaster-forecast/index.html
   echo mixed > "$path/other"
   reject
 done
@@ -35,4 +36,4 @@ git mv water-level/index.html bigboard/moved
 reject
 ln -s ../water-level bigboard/link
 reject
-echo 'Accepted the four Alpha paths and rejected protected, mixed, shared, rename and link changes.'
+echo 'Accepted the six Alpha paths and rejected protected, mixed, shared, rename and link changes.'

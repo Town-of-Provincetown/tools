@@ -3,7 +3,6 @@ set -euo pipefail
 source_branch=development
 case "$TOOL" in
   water-level) paths=(water-level) ;;
-  harbormaster-forecast) paths=(harbormaster-forecast wind-and-tide) ;;
   both) paths=(harbormaster-forecast wind-and-tide water-level) ;;
   *) exit 2 ;;
 esac

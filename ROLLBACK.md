@@ -8,7 +8,11 @@ If the prior site was restored, verify it, review the incident and reconcile any
 
 The prior production copy must pass the Alpha revision checks and file comparisons for Bigboard and Public Code when present in the prior revision before publication and after a restore. For revisions with `public-code/landing-page`, verify the rendered root and original Harbor Tools portal. Earlier releases verify the original root directly. Run `bash scripts/test-pages-recovery.sh` for simulated failures against a disposable Git remote.
 
-## Forecast and Water Level
+## Forecast and its legacy redirect
+
+Direct Alpha preserves the previous production Forecast tree and redirect in the prior Pages package. Verify both entry points and the application modules against that archive on recovery. Resolve a production hold before another release. Use a scoped Alpha PR from current production to revert a released change.
+
+## Water Level
 
 The approved job rechecks the live files and browser journey after an interrupted publication. If the merge response is lost, it confirms the same PR, parents, tree, live site and hold without repeating the merge. Both tools are static sites. Neither writes a database. NOAA is a read-only upstream dependency. Before production, compare the prior site against its Git source and run its browser journey. Upload the prior site as verified-previous. The production job sets production-hold before switching traffic. Only the same run's failed publication, unchanged production branch and matching hold permit restoration. A prior site still serving gets verified in place. The recovery steps run inside the publisher without another approval. Verify restored files and repeat the journey. A failed release stays red and the hold remains until reviewed.
 
