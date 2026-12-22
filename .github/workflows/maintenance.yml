@@ -18,6 +18,7 @@ jobs:
           git diff --exit-code origin/production HEAD -- . ':!README.md' ':!ROLLBACK.md' ':!AGENTS.md' ':!scripts/**' ':!.github/workflows/**'
           grep -Fq 'https://github.com/Town-of-Provincetown/.github/blob/production/CI-CD-standard.md' AGENTS.md
           for file in scripts/*.sh; do bash -n "$file"; done
+          bash scripts/test-direct-scope.sh
           bash scripts/test-alpha-check.sh
           bash scripts/test-forward-alpha.sh
           bash scripts/request_test.sh

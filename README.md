@@ -11,14 +11,9 @@ When the selected Alpha revision contains `public-code/landing-page`, Pages serv
 
 ## Alpha promotion
 
-Push Bid Manager, Lex Lean, [Bigboard](bigboard/) and [Public Code](public-code/) changes to `development`. The build packages each source tree once.
-The production workflow publishes development, staging and production in sequence.
-Before advancing, it checks each tool’s `revision.txt` against its Git directory ID and compares the Bigboard and Public Code files byte for byte.
-Only `bid-manager/`, `lex-lean/`, `bigboard/` and `public-code/` advance. The publisher records those directories on each target branch.
-One development push starts the entire sequence. Stop if a check fails and inspect the run before retrying.
-Harbormaster Forecast and the Wind and Tide redirect are Beta. Water Level is GA.
-The portal and those tools retain their target branch versions. Changes to classifications require human approval.
-Run `scripts/test-alpha.sh` to check a mixed change. Run **Build Alpha tools** on development to retry. A matching hold triggers [forward recovery](ROLLBACK.md) without publishing again.
+For Bid Manager, Lex Lean, Bigboard and Public Code, start an `alpha/<topic>` branch at current production. Push it and open a production PR. Require **Tools verified production**. Rebase on production if the target moves. Check the live **Direct Alpha** publication after merging.
+
+Only regular files under `bid-manager/`, `lex-lean/`, `bigboard/` and `public-code/` qualify. Split mixed changes. The publisher preserves the checked previews and protected tool versions. It verifies the previous and new tool revisions and protected entry points, and holds failed releases for review. Use a checked PR for code recovery after reconciling any hold. Run `bash scripts/test-direct-scope.sh` to test path isolation.
 
 ## Configuration
 
