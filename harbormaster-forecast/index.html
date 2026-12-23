@@ -44,6 +44,9 @@ aside{background:#f8fbfc;padding:13px 15px}
 #clock{font-weight:720;font-size:23px}
 .section{margin-top:9px;border-top:1px solid #dce5e9;padding-top:8px}
 #address{width:100%;font-size:14px}
+#station-chart{width:100%;display:block;fill:#375468;font:11px system-ui}
+#station-hour{width:88%;margin:0 4% 0 8%;padding:0;accent-color:#15384d}
+#station-values{line-height:1.6;font-variant-numeric:tabular-nums}
 #reading{margin-top:5px}
 .inspector-card{margin-top:6px;padding:7px 9px;background:white;border:1px solid #d5e2e7;border-radius:7px;font-size:11.5px}
 .inspector-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:3px}
@@ -313,15 +316,31 @@ html[data-embed] :is(button,input,select){font-family:inherit}
         <a href="./models.html" data-section="data">Pier data and NOAA water levels →</a>
         <small>Wave guidance cannot resolve shelter behind the breakwater.</small>
       </div>
-      <div class="section reading-card simulation-only" id="station-observations">
+      <div class="section reading-card" id="station-observations">
         <div class="reading-head">
-          <small>Station observations (separate)</small>
-          <span id="obs-mode-pill" class="pill-tag">Live / Degraded</span>
+          <small>Current stations</small>
+          <span id="obs-mode-pill" class="pill-tag">Checking…</span>
         </div>
-        <small id="obs-usgs" class="muted">USGS MacMillan: Waiting (NAVD88 1988)</small>
-        <small id="obs-pvhm3" class="muted">NOAA PVHM3: Waiting (MLLW 1983-2001)</small>
-        <small id="obs-kpvc" class="muted">KPVC METAR: Waiting (no extrapolation)</small>
-        <small class="muted" id="obs-disclaimers">Point readings only; never extrapolated or mixed across datums. Never add Hs to water level or apply inverse-barometer shift.</small>
+        <small>Station readings follow the current time, independent of the map timeline.</small>
+        <small id="obs-usgs" class="muted"></small>
+        <small id="obs-pvhm3" class="muted"></small>
+        <small id="obs-kpvc" class="muted"></small>
+        <details id="water-details">
+          <summary>NOAA water levels and forecast</summary>
+          <p>Feet above MLLW (1983–2001) · Eastern time<br>0h is the start of the current hour.</p>
+          <svg id="station-chart" viewBox="0 0 306 122" role="img" aria-label="NOAA water levels from six hours before to eighteen hours after the current hour"></svg>
+          <input id="station-hour" disabled type="range" min="0" max="24" value="6" aria-label="Inspect NOAA water levels by hour" aria-describedby="station-values">
+          <div class="row"><strong id="station-time"></strong><button type="button" id="station-current">Current hour</button></div>
+          <div id="station-values" aria-live="polite"></div>
+          <small>The cursor shows exact hourly samples. Gaps indicate missing readings. USGS uses a different vertical reference.</small>
+          <h4>Next available steps</h4>
+          <div class="reading-card">
+            <small id="obs-tide"></small>
+            <small id="obs-forecast"></small>
+            <small id="obs-impact"></small>
+            <small class="muted">Point readings only. The comparison excludes simulated extra water, waves and pressure adjustments.</small>
+          </div>
+        </details>
       </div>
 
       <div class="row scenario simulation-only">
