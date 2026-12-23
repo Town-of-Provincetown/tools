@@ -9,7 +9,7 @@ const now = '2026-12-15T10:00:00Z'
 const later = '2026-12-15T10:10:00Z'
 const branches = ['development', 'staging', 'production']
 
-async function fixture() {
+async function fixture({ direct = {}, publication = 'success', previous = null } = {}) {
   function run(id, file, name, dev = false) {
     return {
       id,
@@ -44,8 +44,13 @@ async function fixture() {
     }
   }
   const jobs = branches.map((name, id) => ({ name, id, conclusion: 'success', completed_at: now }))
-  const api = { get: async () => ({ jobs }) }
-  const pipeline = await B.pipeline(api, 'tools', heads, runs, pulls, {}, null, {})
+  runs.unshift({ ...run(9, 'pages.yml', 'Direct Alpha'), event: 'push', ...direct })
+  const directJobs = [
+    { name: 'Alpha production checks', id: 90, conclusion: 'success', completed_at: now },
+    { name: 'publish', id: 91, conclusion: publication, completed_at: now },
+  ]
+  const api = { get: async (path) => ({ jobs: path.includes('/runs/9/') ? directJobs : jobs }) }
+  const pipeline = await B.pipeline(api, 'tools', heads, runs, pulls, {}, previous, {})
   const tools = { pipeline, pulls, graph: {}, issues: {}, checked: now }
   return { at: now, started: now, sharedAt: now, repos: { tools } }
 }
@@ -83,13 +88,14 @@ function projects(cache) {
 test('legacy group evidence expands to projects without inventing portal releases or changing totals', async () => {
   const c = await fixture()
   c.repos.tools.pipeline.parts[0].name = 'Bid Manager + Lex Lean'
+  delete c.repos.tools.pipeline.direct
   const original = structuredClone(c)
   const p = projects(c)
   assert.equal(p['bid-manager'].check.link, p['lex-lean'].check.link)
   assert.equal(p['bid-manager'].state, 'ok')
-  assert.equal(p['water-level'].stages[0].run.link, p['harbormaster-forecast'].stages[0].run.link)
+  assert.equal(p['water-level'].stages[0].state, 'ok')
   assert.equal(p['water-level'].stages[2].run.pr, 8)
-  assert.equal(p['harbormaster-forecast'].stages[2].run.pr, 6)
+  assert.equal(p['harbormaster-forecast'].stages[2].state, 'unknown')
   assert.equal(p.bigboard.state, 'unknown')
   assert.equal(p.portal.state, 'unknown')
   assert.deepEqual(Object.keys(B.model(c).repos), ['tools'])
@@ -124,7 +130,7 @@ test('a legacy branch with no Bigboard directory has no published dashboard to c
   )
 })
 
-test('actual file checks distinguish all three Alpha projects', async () => {
+test('actual file checks distinguish individual Alpha projects', async () => {
   const c = await fixture()
   await pages(c, { 'staging/lex-lean/revision.txt': () => new Response(heads[1]) })
   const p = projects(c)
@@ -145,8 +151,8 @@ test('actual file checks distinguish all three Alpha projects', async () => {
   assert.deepEqual(
     gates.map((g) => [g.state, g.passed, g.total]),
     [
-      ['tool', 6, 6],
-      ['different', 5, 6],
+      ['tool', 5, 5],
+      ['different', 4, 5],
       ['tool', 6, 6],
     ],
   )
@@ -195,14 +201,14 @@ test('shared failures, active jobs, skipped jobs and unmatched promotions stay s
   pipeline.evidence['Alpha build'].state = 'failed'
   pipeline.parts[0].stages[1].state = 'skipped'
   pipeline.parts[2].stages[2].state = 'running'
-  delete pulls['tools#6']
+  delete pulls['tools#6'] // Historical Forecast promotions do not gate Direct Alpha.
   const p = projects(c)
   assert.equal(p['bid-manager'].state, 'failed')
   assert.equal(p['lex-lean'].state, 'failed')
   assert.equal(p.bigboard.state, 'failed')
   assert.equal(p['lex-lean'].stages[1].state, 'skipped')
   assert.equal(p['water-level'].state, 'running')
-  assert.equal(p['harbormaster-forecast'].state, 'unknown')
+  assert.equal(p['harbormaster-forecast'].state, 'ok')
   assert.equal(pipeline.parts[1].stages[2].state, 'ok')
   assert.equal(B.model(c).repos.tools.ci.state, 'failed')
 })
@@ -241,4 +247,44 @@ test('only explicitly scoped open work appears under a project and counts once a
   assert.deepEqual(p['lex-lean'].work, [['tools#11'], []])
   assert.deepEqual(p.bigboard.work, [[], []])
   assert.deepEqual(B.model(c).repos.tools.open, [3, 1])
+})
+
+test('Forecast uses the exact Direct Alpha production check and publish jobs, leaving Water Level GA', async () => {
+  const c = await fixture()
+  await pages(c)
+  const p = projects(c)
+  const forecast = p['harbormaster-forecast']
+  assert.equal(forecast.level, 'Alpha')
+  assert.deepEqual(forecast.stages.map((s) => s.state), ['na', 'na', 'ok'])
+  assert.match(forecast.check.link, /runs\/9\/job\/90$/)
+  assert.match(forecast.stages[2].run.link, /runs\/9\/job\/91$/)
+  assert.equal(p['water-level'].level, 'GA')
+  assert.equal(p['water-level'].stages[2].run.pr, 8)
+  const model = B.model(c).repos.tools
+  assert.equal(B.locator(model, {})(heads[2]), '--T')
+  const live = B.overlay(c, [{ repo: 'tools', type: 'push', at: later, branch: 'production', sha: 'd'.repeat(40) }])
+  assert.equal(projects(live)['harbormaster-forecast'].check.state, 'unknown')
+})
+
+test('a merge, branch check, mismatched revision or unsuccessful publish cannot verify Forecast', async () => {
+  for (const [options, state] of [
+    [{ direct: { head_branch: 'alpha/forecast' } }, 'unknown'],
+    [{ direct: { event: 'pull_request' } }, 'unknown'],
+    [{ direct: { head_sha: heads[1] } }, 'unknown'],
+    [{ publication: 'skipped' }, 'skipped'],
+    [{ publication: 'failure' }, 'failed'],
+    [{ direct: { conclusion: 'failure' } }, 'failed'],
+  ]) {
+    const c = await fixture(options)
+    await pages(c)
+    assert.equal(projects(c)['harbormaster-forecast'].state, state)
+    assert.equal(projects(c)['water-level'].state, 'ok')
+    assert.equal(B.locator(B.model(c).repos.tools, {})(heads[2]), '--B')
+  }
+})
+
+test('an unsuccessful rerun supersedes older Direct Alpha proof for the same commit', async () => {
+  const previous = (await fixture()).repos.tools.pipeline
+  const c = await fixture({ previous, publication: 'failure' })
+  assert.equal(B.locator(B.model(c).repos.tools, {})(heads[2]), '--B')
 })

@@ -17,10 +17,12 @@ Select **6 projects** beside **tools** to expand the project list. Choose a row 
 | Project | Release evidence | Files compared with each branch |
 | --- | --- | --- |
 | Bid Manager and Lex Lean · Alpha | Shared build and promotion jobs | Each project’s own `revision.txt` against its directory ID |
-| Harbormaster Forecast · Beta | Shared tests and development preview with Water Level, then Forecast promotion PRs | Forecast and Wind and Tide redirect entry pages |
-| Water Level · GA | Shared tests and development preview, then separate PRs and production approval | Water Level entry page |
+| Harbormaster Forecast · Alpha | Direct Alpha production checks and publish job for the exact production revision | Forecast and Wind and Tide redirect entry pages |
+| Water Level · GA | Protected development tests, promotion PRs and production approval | Water Level entry page |
 | Bigboard · Alpha | Shared build and promotion jobs with Bid Manager and Lex Lean | Directory ID in `revision.txt`, entry page, scripts and stylesheet |
 | Harbor Tools portal | Published from each branch | Entry page and catalog pin |
+
+[Town release policy #5](https://github.com/Town-of-Provincetown/.github/pull/5) covers Forecast and its redirect. The [Direct Alpha workflow](../.github/workflows/pages.yml) preserves existing development and staging previews. Those environments show N/A for the current Forecast release. A branch build, a merge alone or an older promotion cannot verify publication. The production push must pass both the build and publish jobs. Scheduled sync also compares both published entry pages with the production revision.
 
 **Healthy** means all applicable results passed. A failure takes priority over running, differing, skipped or unverified results, in that order. **Differs** can mean publication is still catching up. An HTTP 404 for an expected file is a failure. An unavailable comparison is unverified. **N/A** excludes an inapplicable check or environment from the comparison.
 

@@ -445,7 +445,7 @@ function projectView(id) {
   if (x.pagesAt) h += '<div class="small">Published files checked ' + stamp(x.pagesAt) + '</div>'
   h += '<div class="timeline">'
   if (p.check.state !== 'na') {
-    const title = p.level === 'Alpha' ? 'Shared Alpha build' : 'Forecast and Water Level tests'
+    const title = p.direct ? 'Alpha production checks' : p.level === 'Alpha' ? 'Shared Alpha build' : 'Protected development tests'
     h += stop(
       p.check.state,
       title,
@@ -456,7 +456,7 @@ function projectView(id) {
   }
   for (const [i, { state, head, run, page }] of p.stages.entries()) {
     if (state === 'na') {
-      h += stop(state, envs[i], 'This branch does not include ' + p.name + '.')
+      h += stop(state, envs[i], p.direct ? 'Direct Alpha preserves this preview.' : 'This branch does not include ' + p.name + '.')
       continue
     }
     let body = '<div class="small">Branch · ' + shaLink('tools', head) + '</div>'
@@ -466,7 +466,7 @@ function projectView(id) {
       if (D.pulls[pr])
         body += `<div class="small">${action(pr, 'PR #' + run.pr)}${run.source ? ' · Source ' + shaLink('tools', run.source) : ''}</div>`
       body += run.link
-        ? logLink(run, (shared ? 'Shared run' : 'Promotion') + ' · ' + label(run.state)) + errors(run)
+        ? logLink(run, (p.direct ? 'Publish' : shared ? 'Shared run' : 'Promotion') + ' · ' + label(run.state)) + errors(run)
         : '<div class="small">No matching release run.</div>'
       if (run.reason) body += '<div class="small">' + esc(run.reason) + '</div>'
     }
@@ -534,6 +534,7 @@ function repoView(r) {
     if (x.parts.length) {
       for (let p of x.parts) {
         let a = p.stages[i]
+        if (a.state === 'na') continue
         body += line(
           ext(a.link, p.name) + ' ' + (a.pr ? action(r + '#' + a.pr, '#' + a.pr) : ''),
           [label(a.state), clock(a.at), a.source && sha(a.source)].filter(Boolean).join(' · '),
@@ -606,7 +607,9 @@ function describe(r, s, flags) {
         { link: record[2], at: record[1] },
         record[2]?.endsWith('/deployments') ? 'Deployments' : 'Evidence',
       )
-      if (f === 'T') {
+      if (f === 'T' && record[6] === 'direct') {
+        why = 'The Direct Alpha production job verified the selected Alpha paths, including Forecast and its redirect.'
+      } else if (f === 'T') {
         why =
           record[6] === 'source'
             ? 'The staging run verified this tool on the development site before promotion.'

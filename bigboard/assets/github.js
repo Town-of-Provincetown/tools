@@ -27,16 +27,17 @@ const Bigboard = (() => {
     {
       id: 'harbormaster-forecast',
       name: 'Harbormaster Forecast',
-      level: 'Beta',
+      level: 'Alpha',
+      direct: true,
       files: ['harbormaster-forecast/index.html', 'wind-and-tide/index.html'],
-      note: 'Forecast shares tests and development with Water Level. Its own promotion PRs also publish the Wind and Tide redirect.',
+      note: 'Direct Alpha checks Forecast and the Wind and Tide redirect together. The production publish job verifies the release. Development and staging retain their previous previews.',
     },
     {
       id: 'water-level',
       name: 'Water Level',
       level: 'GA',
       files: ['water-level/index.html'],
-      note: 'Water Level shares tests and development with Forecast. It has separate promotion PRs and requires production approval.',
+      note: 'Water Level retains its protected promotion PRs and requires production approval.',
     },
     {
       id: 'bigboard',
@@ -103,7 +104,7 @@ const Bigboard = (() => {
     tools: [
       'GitHub Pages',
       'Tool tests',
-      'Bid Manager, Lex Lean and Bigboard advance together. Forecast and Water Level share a development preview, then use separate promotion PRs. The Harbor Tools portal follows each branch.',
+      'Bid Manager, Lex Lean and Bigboard advance together. Forecast and its redirect use Direct Alpha. Water Level requires approved promotion. The Harbor Tools portal follows each branch.',
       'Build Alpha and test protected tools',
       'Promote by tool and check the URL',
       'Publish selected paths with recovery checks',
@@ -731,6 +732,31 @@ const Bigboard = (() => {
       check(find('checked-dev.yml', (r) => r.head_branch === 'development' && r.event === 'push'))
       await getJobs(find('pages.yml', (x) => x.name === 'Promote Alpha'))
       tools(out, runs, pulls, graph, find, job)
+      // Only the production push publishes. Branch checks also use pages.yml
+      // and may be newer than the actual release.
+      const direct = find(
+        'pages.yml',
+        (r) =>
+          r.name === 'Direct Alpha' &&
+          r.event === 'push' &&
+          r.head_branch === 'production' &&
+          validSHA(r.head_sha) &&
+          r.head_sha === heads[2],
+      )
+      if (direct) {
+        await getJobs(direct)
+        const check = info(direct, 'Alpha production checks')
+        const publish = info(direct, 'publish')
+        const state = worst([check, publish, info(direct)]).state
+        out.direct = { sha: direct.head_sha, check, publish: { ...publish, state } }
+        out.evidence['Alpha production checks'] = check
+        out.evidence['Direct Alpha publish'] = out.direct.publish
+        if (state === 'ok') {
+          out.events[2][direct.head_sha] = [
+            'tool', publish.at, publish.link, 'Direct Alpha', null, direct.head_sha, 'direct',
+          ]
+        }
+      }
     }
     for (const [i, g] of out.gates.entries()) {
       if (g.state !== 'ok' && !g.verified && previous?.gates[i]?.verified) {
@@ -738,8 +764,10 @@ const Bigboard = (() => {
         Object.assign(g, { verified, verifiedLink, verifiedAt })
       }
       // Keep recent exact events available after the branch advances.
-      const events = Object.entries(previous?.events[i] || {}).filter(([, x]) =>
-        ['ok', 'failed', 'skipped', 'artifact', 'tool'].includes(x[0]),
+      const events = Object.entries(previous?.events[i] || {}).filter(
+        ([sha, x]) =>
+          !(x[6] === 'direct' && sha === out.direct?.sha) &&
+          ['ok', 'failed', 'skipped', 'artifact', 'tool'].includes(x[0]),
       )
       out.events[i] = { ...Object.fromEntries(events.slice(-120)), ...out.events[i] }
     }
@@ -871,17 +899,29 @@ const Bigboard = (() => {
   // cached before per-project Pages comparisons were available.
   function toolModel(out, current, sharedAt) {
     const builds = { alpha: out.evidence['Alpha build'] || { state: 'unknown' }, protected: out.ci }
+    // Older caches contain protected Forecast promotions. Keep those records
+    // in history, but never use them to certify the Direct Alpha route.
+    out.summary = routes.tools[2]
+    const direct = out.direct?.sha === out.gates[2].head ? out.direct : null
+    builds.direct = direct?.check || { state: 'unknown' }
+    const forecast = projects.find((p) => p.direct)
+    out.parts = out.parts.filter((part) => part.name !== forecast.name)
+    out.parts.push({
+      name: forecast.name,
+      stages: [{ state: 'na' }, { state: 'na' }, direct?.publish || { state: 'unknown' }],
+    })
     out.projects = projects.map((project) => {
       const alpha = project.level === 'Alpha'
       const group = out.parts.find((p) =>
-        alpha
+        alpha && !project.direct
           ? p.name === alphaGroup || (p.name === legacyAlphaGroup && project.id !== 'bigboard')
           : p.name === project.name,
       )
-      const build = alpha ? builds.alpha : builds.protected
+      const build = project.direct ? builds.direct : alpha ? builds.alpha : builds.protected
       const check = group ? build : { state: project.level ? 'unknown' : 'na' }
       const stages = out.gates.map(({ head }, i) => {
         const run = project.level ? group?.stages[i] || { state: 'unknown' } : null
+        if (project.direct && i !== 2) return { state: 'na', head }
         // Require the corresponding promotion PR even for older snapshots.
         if (run?.state === 'ok' && i && !alpha) {
           const pull = current.pulls['tools#' + run.pr]
@@ -906,7 +946,9 @@ const Bigboard = (() => {
       return { ...project, work, check, stages, state: worst([check, ...stages]).state }
     })
     out.pagesAt = current.pages && sharedAt
-    out.evidence['Forecast + Water Level tests'] = builds.protected
+    out.evidence['Alpha production checks'] = builds.direct
+    out.evidence['Direct Alpha publish'] = direct?.publish || { state: 'unknown' }
+    out.evidence['Protected development tests'] = builds.protected
     out.ci = { state: worst(Object.values(builds)).state, label: 'Shared checks' }
     out.gates = out.gates.map(({ head, gate }, i) => {
       const results = out.projects.map((p) => p.stages[i]).filter((s) => s.state !== 'na')
