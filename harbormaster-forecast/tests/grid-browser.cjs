@@ -69,6 +69,17 @@ const url = new URL('harbormaster-forecast/', process.argv[2]).href;
       await p.reload();
       await p.waitForSelector('#scrub[aria-valuetext]',{state:'attached'});
       assert.match(await read('sim-badge'),/Simulation/);
+      // Detached iframe links still provide the standalone header and normal navigation.
+      await p.goto(url+'?embed=woodblock&layout=v1#simulation');
+      await p.waitForSelector('#app-root[data-mode=simulation] h1');
+      assert.equal(new URL(p.url()).search,'');
+      await p.click('#switch-mode');
+      await p.waitForSelector('#app-root[data-mode=live]');
+      await p.goto(url+'models.html?embed=woodblock&layout=v1');
+      await p.getByRole('link',{name:/Live Map/}).click();
+      await p.waitForSelector('#app-root[data-mode=live] h1');
+      await p.goto(url+'#unknown');
+      await p.waitForSelector('#app-root[data-mode=live]');
       assert.deepEqual(errors,[]);
       console.log(mobile?'Mobile':'Desktop','grid journey passed');
       await p.close();
