@@ -3676,6 +3676,7 @@ if (!simulation) {
     },
   });
   slider.addEventListener('change',syncViewTime);
+  el('time-cursor')?.addEventListener('change',syncViewTime);
   slider.addEventListener('keydown',event => {
     if (['ArrowLeft','ArrowRight'].includes(event.key)) syncViewTime();
   });

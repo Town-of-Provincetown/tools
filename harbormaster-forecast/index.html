@@ -97,6 +97,11 @@ input[type=checkbox]{margin:0;min-height:16px;width:16px;cursor:pointer}
 #plot:focus-within{outline:2px solid #14798c}
 details{border-top:1px solid #dbe6ea;padding-top:8px;margin-top:8px}
 a{color:#006d83}
+#my-views{max-width:30rem}
+#my-views :is(input,select){display:block;width:100%;margin:6px 0}
+#my-views p{margin:6px 0 12px}
+#my-views h2{margin:0}
+#my-views-status{min-height:1.5em}
 dialog{border:1px solid #cadae1;border-radius:12px;max-width:680px;width:calc(100vw - 24px);padding:18px 20px;color:#15384d;box-shadow:0 16px 48px #0a253640}
 dialog::backdrop{background:#0a253660}
 .guide-card{border:1px solid #dce5e9;border-radius:8px;padding:10px 12px;margin-top:10px;background:#f8fbfc}
@@ -186,6 +191,7 @@ html[data-embed] :is(button,input,select){font-family:inherit}
       <label class="bar-group live-only"><span class="bar-label">View</span>
         <select id="public-view"><option value="" disabled selected>Choose view</option></select>
       </label>
+      <button class="live-only" type="button" id="open-views" aria-haspopup="dialog">My views</button>
       <div class="bar-group" role="group" aria-label="Map layer">
         <span class="bar-label">Layer</span>
         <button type="button" data-layer="wind" aria-pressed="true">Wind</button>
@@ -418,6 +424,23 @@ html[data-embed] :is(button,input,select){font-family:inherit}
   </details>
 </main>
 
+<dialog id="my-views" aria-labelledby="my-views-title">
+  <div class="row"><h2 id="my-views-title">My views</h2>
+    <form method="dialog"><button>Close</button></form>
+  </div>
+  <p class="muted">Save a preset and time on this browser. Names stay out of shared links. Custom map settings are excluded.</p>
+  <form id="name-view">
+    <p id="view-summary"></p>
+    <label>View name<input id="view-name" required maxlength="48" autocomplete="off"></label>
+    <button id="save-view" type="submit">Save view</button>
+  </form>
+  <div id="local-list" class="section" hidden>
+    <label>Saved views<select id="saved-views"></select></label>
+    <button type="button" id="apply-view">Open</button>
+    <button type="button" id="delete-view">Delete</button>
+  </div>
+  <div role="status" id="my-views-status"></div>
+</dialog>
 <dialog id="guide" aria-labelledby="guideTitle">
  <div class="row"><h2 id="guideTitle"></h2><form method="dialog"><button autofocus>Close</button></form></div>
  <p id="guideName"></p>

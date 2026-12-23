@@ -86,5 +86,122 @@ export function connectViews({select, embedded, render, readTime, status}) {
     restore();
     window.addEventListener('popstate',restore);
   }
+  mountLibrary(select,readTime,(view,time) => {
+    applied = undefined;
+    write(view,time,'push');
+  });
   return sync;
+}
+
+const libraryKey = 'harbormaster-forecast:views:v1';
+const limit = 24;
+function validName(name) {
+  return typeof name === 'string' && name.length > 0 && name.length <= 48 && name === name.trim();
+}
+
+export function readLibrary(raw) {
+  const items = raw === null ? [] : JSON.parse(raw);
+  if (!Array.isArray(items) || items.length > limit) throw new Error('Invalid library');
+  return items.map(({name,view,time}) => {
+    if (!validName(name) || typeof time !== 'string' || typeof view !== 'string' ||
+        !decode(new URLSearchParams({time,view}).toString())) throw new Error('Invalid view');
+    return {name,view,time};
+  });
+}
+
+function mountLibrary(select,readTime,restore) {
+  const el = id => document.getElementById(id);
+  const dialog = el('my-views');
+  const input = el('view-name');
+  const saved = el('saved-views');
+  const message = el('my-views-status');
+  const remove = el('delete-view');
+  let records = [];
+  let snapshot;
+  let current;
+  function paint() {
+    saved.replaceChildren(...records.map(({name}, index) => new Option(name, String(index))));
+    el('local-list').hidden = records.length === 0;
+    remove.textContent = 'Delete';
+  }
+  function load() {
+    records = [];
+    input.value = '';
+    current = select.value ? {view:select.value,time:readTime()} : null;
+    el('view-summary').textContent = current
+      ? recipes[current.view].label + ' · ' + (current.time === 'now' ? 'Now' : current.time)
+      : 'Choose a preset on the map before saving.';
+    message.textContent = '';
+    try {
+      snapshot = localStorage.getItem(libraryKey);
+      records = readLibrary(snapshot);
+    } catch {
+      current = null;
+      message.textContent = 'Saved views unavailable. You can still share a link.';
+    }
+    input.disabled = el('save-view').disabled = !current;
+    paint();
+  }
+  function write(next) {
+    try {
+      if (localStorage.getItem(libraryKey) !== snapshot) {
+        load();
+        message.textContent = 'Views changed in another tab. Review and try again.';
+        return false;
+      }
+      const raw = JSON.stringify(next);
+      localStorage.setItem(libraryKey,raw);
+      snapshot = raw;
+    } catch {
+      message.textContent = 'Could not update local storage. No changes saved.';
+      return false;
+    }
+    records = next;
+    paint();
+    return true;
+  }
+  el('open-views').onclick = () => {
+    load();
+    dialog.showModal();
+    if (current) input.focus();
+    else if (records.length) saved.focus();
+  };
+  dialog.addEventListener('keydown', event => {
+    if (event.key === 'Escape') event.stopPropagation();
+  });
+  el('name-view').onsubmit = event => {
+    event.preventDefault();
+    const name = input.value.trim();
+    if (!current) return;
+    if (!validName(name)) message.textContent = 'Enter a name.';
+    else if (records.some(item => item.name.toLowerCase() === name.toLowerCase()))
+      message.textContent = 'That name is already saved. Choose another.';
+    else if (records.length >= limit) message.textContent = 'Delete a view before adding another.';
+    else if (write([{name,...current},...records])) {
+      input.value = '';
+      message.textContent = 'Saved on this browser.';
+      saved.focus();
+      return;
+    }
+    input.focus();
+  };
+  el('apply-view').onclick = () => {
+    const {view,time} = records[saved.selectedIndex];
+    dialog.close();
+    restore(view,time);
+  };
+  saved.onchange = () => { remove.textContent = 'Delete'; };
+  remove.onblur = saved.onchange;
+  remove.onclick = () => {
+    if (remove.textContent === 'Delete') {
+      remove.textContent = 'Confirm delete';
+      return;
+    }
+    if (write(records.filter((_,i) => i !== saved.selectedIndex))) {
+      message.textContent = 'View deleted.';
+      if (records.length) saved.focus();
+      else if (current) input.focus();
+      else dialog.querySelector('button').focus();
+    }
+  };
 }

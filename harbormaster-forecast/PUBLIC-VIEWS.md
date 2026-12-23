@@ -15,8 +15,12 @@ The flooding preset provides environmental context only. It does not predict inu
 
 - Direct links use the tool URL with a query, for example `?time=now&view=marine`. The optional kit uses the same query on `#/harbormaster-forecast`.
 - Presets add a history entry. Timeline steps and scrubbing replace that entry with a fixed UTC second. Now restores following time. Invalid or repeated preset fields fall back to Harbor overview.
-- The address records only preset and time. Share view retains the existing standalone format for custom map settings. Before release, agree on the schema for custom camera, opacity, layer and model settings with WoodBlock and complete local naming and deletion. Do not add personal labels to URLs.
+- The address records only preset and time. Share view retains the existing standalone format for custom map settings. Before release, agree on the schema for custom camera, opacity, layer and model settings with WoodBlock. Do not add personal labels to URLs.
 - The new state channel is disabled in the production shell. Keep the kit and shell registration gated on independent approval and verification.
+
+## My views
+
+Open My views to name the selected preset and cursor. Names stay in local browser storage, separate from URLs, the WoodBlock channel and the simulator. Up to 24 entries with distinct names of up to 48 characters are supported. An existing view opens with its saved Now or fixed time. To remove a saved entry, choose Delete and then Confirm delete. Escape dismisses the dialog and restores focus. Storage failure leaves sharing and preset selection available.
 
 ## Local verification
 

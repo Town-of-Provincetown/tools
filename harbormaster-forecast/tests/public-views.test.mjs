@@ -15,3 +15,13 @@ test('reject invalid dates, private identifiers, arbitrary labels and ambiguous 
     'view=custom','time=2026-02-30T00%3A00%3A00Z','time=now&view=storm&key=abc',
     'view=marine&time=now','view='+'a'.repeat(513)]) assert.equal(decode(input), null);
 });
+
+import {readLibrary} from '../public-views.mjs';
+test('local saved views accept only bounded names and public values', () => {
+  const item = {name:'Home', view:'marine', time:'now'};
+  assert.deepEqual(readLibrary(null),[]);
+  assert.deepEqual(readLibrary(JSON.stringify([{...item,extra:'ignore'}])),[item]);
+  for (const raw of ['bad', '{}',JSON.stringify(Array(25).fill(item)),
+    ...[{name:''},{name:'x'.repeat(49)},{time:'today'},{view:'private'},{view:['marine']}]
+      .map(extra=>JSON.stringify([{...item,...extra}]))]) assert.throws(()=>readLibrary(raw));
+});
