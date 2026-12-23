@@ -1,4 +1,5 @@
 import { mountWorkspace } from './workspace.mjs';
+import { connectViews } from './public-views.mjs';
 import { loadLive, createLiveProvider } from './live.mjs';
 import { mountOverlays, inspectionFields } from './overlays.mjs';
 import { loadCatalogPin } from './catalog.mjs';
@@ -420,7 +421,7 @@ const hasExplicitShareParams =
   initialParams.has('feature') ||
   initialParams.has('featureId') ||
   hasHashCamera;
-const decodedInitialView = hasExplicitShareParams
+const decodedInitialView = hasExplicitShareParams && !initialParams.has('view')
   ? decodeViewState(`${initialLoc.search}${initialLoc.hash}`)
   : null;
 
@@ -3649,10 +3650,39 @@ async function refreshOperational() {
 if (!simulation) {
   el('pier').onclick = () => pick(null, pier, null, false);
   el('refresh-grid').onclick = refreshOperational;
+  const syncViewTime = connectViews({
+    select:el('public-view'), embedded:window.woodblockKit?.embedded,
+    status:el('share-status'), readTime:() => followNow ? 'now' : cursorIso(time),
+    render(recipe, instant) {
+      followNow = instant === 'now';
+      originMs = followNow ? anchor() : Date.parse(instant);
+      hours = recipe.hours;
+      document.querySelectorAll('[data-hours]').forEach(btn =>
+        btn.setAttribute('aria-pressed', String(+btn.dataset.hours === hours)));
+      windOrder = [recipe.wind, ...Object.keys(provider.windModels).filter(id => id !== recipe.wind)];
+      waveOrder = ['WW3', ...Object.keys(provider.waveModels).filter(id => id !== 'WW3')];
+      enabledWind = new Set(windOrder);
+      enabledWave = new Set(waveOrder);
+      waveComponent = 'total';
+      windIsobars = false;
+      Object.assign(combinedOverlays, {wind:true, waves:true, pressure:true, water:false});
+      Object.assign(pressureOpts, {shading:true, interval:4, track:false});
+      windowAt(0);
+      modelList();
+      document.querySelector('[data-preset="' + recipe.extent + '"]').click();
+      document.querySelector('[data-layer="' + recipe.layer + '"]').click();
+    },
+  });
+  slider.addEventListener('change',syncViewTime);
+  slider.addEventListener('keydown',event => {
+    if (['ArrowLeft','ArrowRight'].includes(event.key)) syncViewTime();
+  });
+  for (const id of ['prev','next']) el(id).addEventListener('click',syncViewTime);
   el('now').onclick = () => {
     followNow = true;
     originMs = anchor();
     windowAt(0);
+    syncViewTime();
   };
   window.addEventListener('online', refreshOperational);
   document.addEventListener('visibilitychange', () => {

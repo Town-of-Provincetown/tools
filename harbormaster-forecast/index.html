@@ -183,6 +183,9 @@ html[data-embed] :is(button,input,select){font-family:inherit}
   </div>
   <section class="controls-bar" aria-label="Map layers, styles, and regional views">
     <div class="row">
+      <label class="bar-group live-only"><span class="bar-label">View</span>
+        <select id="public-view"><option value="" disabled selected>Choose view</option></select>
+      </label>
       <div class="bar-group" role="group" aria-label="Map layer">
         <span class="bar-label">Layer</span>
         <button type="button" data-layer="wind" aria-pressed="true">Wind</button>
