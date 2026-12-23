@@ -4,11 +4,13 @@ The map opens on live guidance at MacMillan Pier. A 15-minute UTC cursor drives 
 
 Use **Open simulator** for the separate fictional storm and flood scenario. Shared views retain the selected mode, cursor, models and inspection point. Legacy `wind-and-tide/` links preserve query and hash.
 
-## Station panel preview (#47)
+## Current stations (#47)
 
-The local preview vendors `stations.mjs` from the draft Data Catalog station
-contract at `268e680` (#235). Reconcile it with the accepted revision before
-release. The panel uses wall-clock Eastern time and polls KPVC every five
+The live map and simulator use the [Data Catalog station contract](https://github.com/Town-of-Provincetown/data-catalog/blob/b6eb296e7297da4d489174c1a8ac5d7eeb762023/browser/forecast/stations.mjs)
+from release `b6eb296` (#235). The vendored `stations.mjs` matches that file
+byte for byte. The shared forecast client differs only by a trailing blank line.
+
+The panel uses wall-clock Eastern time and polls KPVC every five
 minutes, USGS and PVHM3 every ten minutes and tide predictions hourly. Failed
 sources remain unavailable. The forecast comparison uses the next NOAA
 forecast step and the selected local connected-water threshold. The live and simulator maps share a wall-clock station panel. Expand NOAA water levels
