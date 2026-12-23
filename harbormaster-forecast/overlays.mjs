@@ -209,5 +209,8 @@ export function mountOverlays(params, assets) {
       );
   }
   render(null);
-  return { render, updateScale, share, reset: () => settings.clear(), visible: (id) => settings.get(id)?.visible !== false };
+  return { render, updateScale, share, reset(value) {
+    settings.clear();
+    for (const [key, item] of decodeOverlays(value)) settings.set(key, item);
+  }, visible: (id) => settings.get(id)?.visible !== false };
 }

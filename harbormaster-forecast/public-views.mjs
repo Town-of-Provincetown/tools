@@ -22,11 +22,12 @@ export function decode(query) {
   return expected.toString() === query ? {view,time} : null;
 }
 
-export function connectViews({select, embedded, render, readTime, status}) {
+export function connectViews({select, embedded, render, readTime, saveMap, status}) {
   let child;
   let applied;
   let pending;
   let hydrated = false;
+  let savedMap;
   for (const [id, recipe] of Object.entries(recipes)) select.add(new Option(recipe.label,id));
 
   function apply(fields, fromShell = false) {
@@ -44,12 +45,13 @@ export function connectViews({select, embedded, render, readTime, status}) {
     const query = new URLSearchParams({time, view}).toString();
     // Acknowledging an edit must not reset the camera or other working controls.
     if (query !== applied) {
-      render(recipes[view], time);
+      render(recipes[view], time, savedMap);
+      savedMap = undefined;
       select.value = view;
       applied = query;
       status.textContent = view === 'flood'
         ? 'Terrain and weather context only. This view does not predict flooding.'
-        : 'The address shares this preset and time. Use Share for custom map settings.';
+        : '';
     }
   }
 
@@ -78,7 +80,7 @@ export function connectViews({select, embedded, render, readTime, status}) {
   } else {
     function restore() {
       const params = new URLSearchParams(location.search);
-      if (!params.has('view') && !applied && !(params.size === 1 && params.has('time'))) return;
+      if (!params.has('view') && params.size) return;
       const state = decode(location.search.slice(1));
       apply(state || {});
       if (!state) status.textContent = 'Invalid view. Showing Harbor overview.';
@@ -86,7 +88,8 @@ export function connectViews({select, embedded, render, readTime, status}) {
     restore();
     window.addEventListener('popstate',restore);
   }
-  mountLibrary(select,readTime,(view,time) => {
+  mountLibrary(select,readTime,saveMap,(view,time,map) => {
+    savedMap = map;
     applied = undefined;
     write(view,time,'push');
   });
@@ -102,14 +105,15 @@ function validName(name) {
 export function readLibrary(raw) {
   const items = raw === null ? [] : JSON.parse(raw);
   if (!Array.isArray(items) || items.length > limit) throw new Error('Invalid library');
-  return items.map(({name,view,time}) => {
+  return items.map(({name,view,time,map}) => {
     if (!validName(name) || typeof time !== 'string' || typeof view !== 'string' ||
         !decode(new URLSearchParams({time,view}).toString())) throw new Error('Invalid view');
-    return {name,view,time};
+    if (map !== undefined && (typeof map !== 'string' || map.length > 1024)) throw new Error('Invalid map');
+    return map ? {name,view,time,map} : {name,view,time};
   });
 }
 
-function mountLibrary(select,readTime,restore) {
+function mountLibrary(select,readTime,saveMap,restore) {
   const el = id => document.getElementById(id);
   const dialog = el('my-views');
   const input = el('view-name');
@@ -127,7 +131,7 @@ function mountLibrary(select,readTime,restore) {
   function load() {
     records = [];
     input.value = '';
-    current = select.value ? {view:select.value,time:readTime()} : null;
+    current = {view:select.value || 'harbor',time:readTime(),map:saveMap()};
     el('view-summary').textContent = current
       ? recipes[current.view].label + ' · ' + (current.time === 'now' ? 'Now' : current.time)
       : 'Choose a preset on the map before saving.';
@@ -186,9 +190,9 @@ function mountLibrary(select,readTime,restore) {
     input.focus();
   };
   el('apply-view').onclick = () => {
-    const {view,time} = records[saved.selectedIndex];
+    const {view,time,map} = records[saved.selectedIndex];
     dialog.close();
-    restore(view,time);
+    restore(view,time,map);
   };
   saved.onchange = () => { remove.textContent = 'Delete'; };
   remove.onblur = saved.onchange;

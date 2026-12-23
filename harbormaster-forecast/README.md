@@ -77,6 +77,8 @@ Run `node harbormaster-forecast/tests/overlays.browser.cjs "$PREVIEW_URL/"` with
 
 ## WoodBlock workspace
 
+See [presets, saved views and sharing](PUBLIC-VIEWS.md).
+
 Forecast uses the kit v1 heading, action and row components. The shell owns section navigation. The map uses a right inspector in place of the kit's left navigation rail. Below 881 CSS pixels the inspector becomes a scrollable inline bottom sheet. The toolbar rows scroll horizontally to accommodate all geographic scopes and layer options. Native buttons and range controls remain in the keyboard order.
 
 The sticky time control mirrors the comparison chart cursor. Only the original slider updates Forecast time, so UTC, Eastern time, simulation and shared links use the same conversion. Collapsing the chart keeps the map, selection and timeline mounted. Closing a reading with Escape returns focus to the disclosure, except inside editable controls. The timeline, map legends and scale stay local to Forecast.

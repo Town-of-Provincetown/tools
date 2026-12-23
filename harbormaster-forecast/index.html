@@ -167,7 +167,7 @@ html[data-embed] :is(button,input,select){font-family:inherit}
 <link rel="stylesheet" href="./workspace.css">
 <script src="./standalone.js"></script>
 <script src="/design-system/system.js"></script>
-<script src="/design-system/kit/v1/tool.js" data-tool="harbormaster-forecast" data-views="simulation"></script>
+<script src="/design-system/kit/v1/tool.js" data-tool="harbormaster-forecast" data-views="stations simulation"></script>
 <main id="app-root" class="wb" data-wind-mode="animated" data-reduced-motion="no-preference">
   <header class="wb-heading" data-standalone>
     <div class="group brand" data-standalone>
@@ -184,11 +184,12 @@ html[data-embed] :is(button,input,select){font-family:inherit}
     <button type="button" id="refresh-grid" class="live-only wb-button">Refresh</button>
     <button type="button" id="share-view" class="wb-button" data-kind="primary">Share view</button>
     <span id="share-status" class="muted" aria-live="polite"></span>
+    <a class="live-only" href="#stations" data-section="stations">Stations</a>
     <a id="switch-mode" href="?mode=simulation">Open simulator</a>
   </div>
   <section class="controls-bar" aria-label="Map layers, styles, and regional views">
     <div class="row">
-      <label class="bar-group live-only"><span class="bar-label">View</span>
+      <label class="bar-group live-only"><span class="bar-label">Preset</span>
         <select id="public-view"><option value="" disabled selected>Choose view</option></select>
       </label>
       <button class="live-only" type="button" id="open-views" aria-haspopup="dialog">My views</button>
@@ -219,7 +220,7 @@ html[data-embed] :is(button,input,select){font-family:inherit}
     </div>
     <div class="row">
       <div class="bar-group" role="group" aria-label="Regional and local views">
-        <span class="bar-label">View</span>
+        <span class="bar-label">Extent</span>
         <button type="button" data-preset="street" aria-pressed="true">Commercial St</button>
         <button type="button" data-preset="town" aria-pressed="false">Town</button>
         <button type="button" data-preset="harbor" aria-pressed="false">Harbor</button>
@@ -229,15 +230,7 @@ html[data-embed] :is(button,input,select){font-family:inherit}
         <button type="button" data-preset="north-atlantic" aria-pressed="false">North Atlantic</button>
       </div>
     </div>
-    <details id="overlays">
-      <summary>Map overlays &amp; sources</summary>
-      <div class="row">
-        <p id="overlay-status" role="status">Loading catalog…</p>
-        <button type="button" id="inspect-center">Inspect map center</button>
-      </div>
-      <div id="overlay-list"></div>
-      <p>Switch styles for more layers. Nautical shows depths, Satellite includes MassGIS aerials, and Terrain shows hillshade. Historic shorelines appear in Forecast. <a href="./maps/manifest.json">Catalog sources and coverage</a></p>
-    </details>
+
   </section>
 
   <div class="top">
@@ -258,7 +251,7 @@ html[data-embed] :is(button,input,select){font-family:inherit}
     </div>
 
     <aside id="inspector" aria-label="Location and readings">
-      <button id="toggle-readings" type="button" aria-expanded="true" aria-controls="readings">Location and readings</button>
+      <button id="toggle-readings" type="button" aria-expanded="true" aria-controls="readings">Location, layers and readings</button>
       <div id="readings">
       <div class="section">
         <input id="address" list="addresses" placeholder="Find an address or tap the map" aria-label="Find building by address">
@@ -275,6 +268,15 @@ html[data-embed] :is(button,input,select){font-family:inherit}
         </div>
       </div>
 
+    <details id="overlays">
+      <summary>Map overlays &amp; sources</summary>
+      <div class="row">
+        <p id="overlay-status" role="status">Loading catalog…</p>
+        <button type="button" id="inspect-center">Inspect map center</button>
+      </div>
+      <div id="overlay-list"></div>
+      <p>Switch styles for more layers. Nautical shows depths, Satellite includes MassGIS aerials, and Terrain shows hillshade. Historic shorelines appear in Forecast. <a href="./maps/manifest.json">Catalog sources and coverage</a></p>
+    </details>
       <div class="section live-only">
         <small id="wind-model"></small>
         <span id="wind-value"></span>
@@ -318,7 +320,7 @@ html[data-embed] :is(button,input,select){font-family:inherit}
         <a href="./models.html" data-section="data">Pier data and NOAA water levels →</a>
         <small>Wave guidance cannot resolve shelter behind the breakwater.</small>
       </div>
-      <div class="section reading-card" id="station-observations">
+      <div class="section reading-card" id="station-observations" aria-label="Current stations" role="region" tabindex="-1">
         <div class="reading-head">
           <small>Current stations</small>
           <span id="obs-mode-pill" class="pill-tag">Checking…</span>
@@ -428,7 +430,7 @@ html[data-embed] :is(button,input,select){font-family:inherit}
   <div class="row"><h2 id="my-views-title">My views</h2>
     <form method="dialog"><button>Close</button></form>
   </div>
-  <p class="muted">Save a preset and time on this browser. Names stay out of shared links. Custom map settings are excluded.</p>
+  <p class="muted">Save the map, models, overlays and time on this browser. Names stay out of shared links. Use Share view for a standalone map link.</p>
   <form id="name-view">
     <p id="view-summary"></p>
     <label>View name<input id="view-name" required maxlength="48" autocomplete="off"></label>

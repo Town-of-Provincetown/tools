@@ -11,8 +11,25 @@ export function mountWorkspace(slider, redraw) {
     toggle.setAttribute('aria-expanded', String(open));
     readings.hidden = !open;
   }
+  function showStations() {
+    if (location.hash !== '#stations') return;
+    disclose(true);
+    doc.getElementById('water-details').open = true;
+    const panel = doc.getElementById('station-observations');
+    panel.focus({preventScroll:true});
+    panel.scrollIntoView({block:'center'});
+  }
+  window.addEventListener('hashchange', showStations);
+  doc.querySelector('[data-section="stations"]')?.addEventListener('click', () => {
+    if (location.hash === '#stations') showStations();
+  });
+  requestAnimationFrame(showStations);
   // Let feature inspection reopen the sheet before the map hands off focus.
   doc.getElementById('inspect-center')?.addEventListener('click', () => disclose(true));
+  const feature = doc.getElementById('inspector-panel');
+  new MutationObserver(changes => {
+    if (!feature.hidden && readings.hidden && changes.some(change => change.oldValue !== null)) disclose(true);
+  }).observe(feature,{attributes:true,attributeFilter:['hidden'],attributeOldValue:true});
   toggle.addEventListener('click', () => disclose(readings.hidden));
   readings.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !event.defaultPrevented &&

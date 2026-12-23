@@ -22,6 +22,6 @@ test('local saved views accept only bounded names and public values', () => {
   assert.deepEqual(readLibrary(null),[]);
   assert.deepEqual(readLibrary(JSON.stringify([{...item,extra:'ignore'}])),[item]);
   for (const raw of ['bad', '{}',JSON.stringify(Array(25).fill(item)),
-    ...[{name:''},{name:'x'.repeat(49)},{time:'today'},{view:'private'},{view:['marine']}]
+    ...[{map:'a'.repeat(1025)},{map:[]},{name:''},{name:'x'.repeat(49)},{time:'today'},{view:'private'},{view:['marine']}]
       .map(extra=>JSON.stringify([{...item,...extra}]))]) assert.throws(()=>readLibrary(raw));
 });

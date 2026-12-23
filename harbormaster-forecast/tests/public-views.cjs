@@ -1,4 +1,4 @@
-// Test local branches with the proposed shell schema enabled only inside Chrome.
+// Exercise the real shell and standalone app against deterministic grids.
 const {chromium} = require('playwright-core');
 const assert = require('node:assert/strict');
 (async()=>{
@@ -11,25 +11,19 @@ const assert = require('node:assert/strict');
     for (const width of [390,1280]) for (const embedded of [false,true]) {
       const root = origin + (embedded ? '/woodblock/#/harbormaster-forecast' : '/tools/harbormaster-forecast/');
       const page = await browser.newPage({viewport:{width,height:844},isMobile:width<500,hasTouch:width<500,reducedMotion:'reduce'});
-      page.setDefaultTimeout(6500);
+      page.setDefaultTimeout(15000);
       const errors = [];
       page.on('pageerror', e=>{errors.push(e.message);console.error(e.message)});
       await page.clock.install({time:new Date(at+hour)});
       await page.route('https://**',r=>r.abort());
       await page.route('https://town-of-provincetown.github.io/data-catalog/data/forecasts/**', r =>
         r.fulfill({body:data.files.get(new URL(r.request().url()).pathname.split('/').pop()),headers:{'Access-Control-Allow-Origin':'*'}}));
-      await page.route('**/woodblock/woodblock.js*',async r=>{
-        const response = await r.fetch();
-        const body = (await response.text()).replace('const publicSchemas = new Map()',
-          'const publicSchemas = new Map([["harbormaster-forecast/home",' + JSON.stringify(schema) + ']])');
-        await r.fulfill({response,body});
-      });
       const app = embedded ? page.frameLocator('main iframe') : page;
       const view = app.locator('#public-view');
-      const check = async id=>{
+      const check = async (id,layer = recipes[id].layer)=>{
         await app.locator('#public-view option[value="'+id+'"]:checked').waitFor({state:'attached'});
         await app.locator('#app-root[data-edition]:not([data-edition=""])').waitFor();
-        assert.equal(await app.locator('[data-layer][aria-pressed=true]').getAttribute('data-layer'),recipes[id].layer);
+        assert.equal(await app.locator('[data-layer][aria-pressed=true]').getAttribute('data-layer'),layer);
         assert(await view.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       };
       for (const id of schema.view) {
@@ -50,6 +44,7 @@ const assert = require('node:assert/strict');
       const input = app.locator('#view-name');
       const saved = app.locator('#saved-views');
       const status = app.locator('#my-views-status');
+      await app.locator('[data-layer=pressure]').click();
       await opener.press('Enter');
       await input.fill('Private <harbor>');
       await input.press('Enter');
@@ -67,7 +62,7 @@ const assert = require('node:assert/strict');
       await opener.click();
       await app.locator('#apply-view').press('Enter');
       await page.waitForURL(root+'?time=2026-11-01T06%3A15%3A00Z&view=marine');
-      await check('marine');
+      await check('marine','pressure');
       await opener.click();
       const del = app.locator('#delete-view');
       await del.press('Enter');
