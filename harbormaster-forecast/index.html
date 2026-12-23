@@ -4,6 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23103950'/%3E%3Cpath d='M5 21c3-3 6-3 9 0s6 3 9 0 3-2 4-1v5H5z' fill='%2322d3ee'/%3E%3C/svg%3E">
 <title>Harbormaster Forecast · Provincetown Harbor &amp; Regional Forecast</title>
+<link rel="stylesheet" href="/design-system/kit/v1/kit.css">
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#edf3f6;color:#15384d;font:14px/1.42 system-ui,sans-serif;font-variant-numeric:tabular-nums}
@@ -96,6 +97,11 @@ input[type=checkbox]{margin:0;min-height:16px;width:16px;cursor:pointer}
 #plot:focus-within{outline:2px solid #14798c}
 details{border-top:1px solid #dbe6ea;padding-top:8px;margin-top:8px}
 a{color:#006d83}
+#my-views{max-width:30rem}
+#my-views :is(input,select){display:block;width:100%;margin:6px 0}
+#my-views p{margin:6px 0 12px}
+#my-views h2{margin:0}
+#my-views-status{min-height:1.5em}
 dialog{border:1px solid #cadae1;border-radius:12px;max-width:680px;width:calc(100vw - 24px);padding:18px 20px;color:#15384d;box-shadow:0 16px 48px #0a253640}
 dialog::backdrop{background:#0a253660}
 .guide-card{border:1px solid #dce5e9;border-radius:8px;padding:10px 12px;margin-top:10px;background:#f8fbfc}
@@ -158,11 +164,12 @@ html[data-embed] :is(button,input,select){font-family:inherit}
 #overlay-list input[type=range]{width:calc(100% - 48px);margin:0 8px 0 0}
 #overlay-list span{font-variant-numeric:tabular-nums}
 </style>
+<link rel="stylesheet" href="./workspace.css">
 <script src="./standalone.js"></script>
 <script src="/design-system/system.js"></script>
-<script src="/design-system/kit/v1/tool.js" data-tool="harbormaster-forecast" data-views="simulation"></script>
-<main id="app-root" data-wind-mode="animated" data-reduced-motion="no-preference">
-  <header>
+<script src="/design-system/kit/v1/tool.js" data-tool="harbormaster-forecast" data-views="stations simulation"></script>
+<main id="app-root" class="wb" data-wind-mode="animated" data-reduced-motion="no-preference">
+  <header class="wb-heading" data-standalone>
     <div class="group brand" data-standalone>
       <h1>Harbormaster Forecast</h1>
       <small>Provincetown Harbor &amp; Regional Forecast</small>
@@ -171,14 +178,21 @@ html[data-embed] :is(button,input,select){font-family:inherit}
 
   </header>
 
-  <div id="forecast-strip">
-    <span class="badge" id="sim-badge">Loading forecast…</span>
+  <div id="forecast-strip" class="wb-row">
+    <span class="badge" id="sim-badge" role="status">Loading forecast…</span>
     <span id="forecast-status" role="status"></span>
-    <button type="button" id="refresh-grid" class="live-only">Refresh</button>
+    <button type="button" id="refresh-grid" class="live-only wb-button">Refresh</button>
+    <button type="button" id="share-view" class="wb-button" data-kind="primary">Share view</button>
+    <span id="share-status" class="muted" aria-live="polite"></span>
+    <a class="live-only" href="#stations" data-section="stations">Stations</a>
     <a id="switch-mode" href="?mode=simulation">Open simulator</a>
   </div>
   <section class="controls-bar" aria-label="Map layers, styles, and regional views">
     <div class="row">
+      <label class="bar-group live-only"><span class="bar-label">Preset</span>
+        <select id="public-view"><option value="" disabled selected>Choose view</option></select>
+      </label>
+      <button class="live-only" type="button" id="open-views" aria-haspopup="dialog">My views</button>
       <div class="bar-group" role="group" aria-label="Map layer">
         <span class="bar-label">Layer</span>
         <button type="button" data-layer="wind" aria-pressed="true">Wind</button>
@@ -201,13 +215,12 @@ html[data-embed] :is(button,input,select){font-family:inherit}
         <span class="bar-label">Depth</span>
         <button type="button" data-unit="ft" aria-pressed="true" aria-label="Depth in feet">ft</button>
         <button type="button" data-unit="m" aria-pressed="false" aria-label="Depth in meters">m</button>
-        <button type="button" id="share-view">Share view</button>
-        <span id="share-status" class="muted" aria-live="polite"></span>
+
       </div>
     </div>
     <div class="row">
       <div class="bar-group" role="group" aria-label="Regional and local views">
-        <span class="bar-label">View</span>
+        <span class="bar-label">Extent</span>
         <button type="button" data-preset="street" aria-pressed="true">Commercial St</button>
         <button type="button" data-preset="town" aria-pressed="false">Town</button>
         <button type="button" data-preset="harbor" aria-pressed="false">Harbor</button>
@@ -217,15 +230,7 @@ html[data-embed] :is(button,input,select){font-family:inherit}
         <button type="button" data-preset="north-atlantic" aria-pressed="false">North Atlantic</button>
       </div>
     </div>
-    <details id="overlays">
-      <summary>Map overlays &amp; sources</summary>
-      <div class="row">
-        <p id="overlay-status" role="status">Loading catalog…</p>
-        <button type="button" id="inspect-center">Inspect map center</button>
-      </div>
-      <div id="overlay-list"></div>
-      <p>Switch styles for more layers. Nautical shows depths, Satellite includes MassGIS aerials, and Terrain shows hillshade. Historic shorelines appear in Forecast. <a href="./maps/manifest.json">Catalog sources and coverage</a></p>
-    </details>
+
   </section>
 
   <div class="top">
@@ -245,19 +250,9 @@ html[data-embed] :is(button,input,select){font-family:inherit}
       <div class="caption" id="caption">Loading MacMillan geography…</div>
     </div>
 
-    <aside>
-      <div class="row">
-        <div>
-          <div id="date"></div>
-          <span id="clock"></span> <span id="zone">ET</span>
-        </div>
-        <div class="group">
-          <button type="button" class="live-only" id="now">Now</button>
-          <button type="button" id="prev" aria-label="Back 15 minutes">‹</button>
-          <button type="button" id="next" aria-label="Forward 15 minutes">›</button>
-        </div>
-      </div>
-
+    <aside id="inspector" aria-label="Location and readings">
+      <button id="toggle-readings" type="button" aria-expanded="true" aria-controls="readings">Location, layers and readings</button>
+      <div id="readings">
       <div class="section">
         <input id="address" list="addresses" placeholder="Find an address or tap the map" aria-label="Find building by address">
         <datalist id="addresses"></datalist>
@@ -273,6 +268,15 @@ html[data-embed] :is(button,input,select){font-family:inherit}
         </div>
       </div>
 
+    <details id="overlays">
+      <summary>Map overlays &amp; sources</summary>
+      <div class="row">
+        <p id="overlay-status" role="status">Loading catalog…</p>
+        <button type="button" id="inspect-center">Inspect map center</button>
+      </div>
+      <div id="overlay-list"></div>
+      <p>Switch styles for more layers. Nautical shows depths, Satellite includes MassGIS aerials, and Terrain shows hillshade. Historic shorelines appear in Forecast. <a href="./maps/manifest.json">Catalog sources and coverage</a></p>
+    </details>
       <div class="section live-only">
         <small id="wind-model"></small>
         <span id="wind-value"></span>
@@ -316,7 +320,7 @@ html[data-embed] :is(button,input,select){font-family:inherit}
         <a href="./models.html" data-section="data">Pier data and NOAA water levels →</a>
         <small>Wave guidance cannot resolve shelter behind the breakwater.</small>
       </div>
-      <div class="section reading-card" id="station-observations">
+      <div class="section reading-card" id="station-observations" aria-label="Current stations" role="region" tabindex="-1">
         <div class="reading-head">
           <small>Current stations</small>
           <span id="obs-mode-pill" class="pill-tag">Checking…</span>
@@ -357,7 +361,21 @@ html[data-embed] :is(button,input,select){font-family:inherit}
         <span id="intervals"></span>
         <small style="width:100%">Uniform what-if feet added to tide + surge only (unvalidated simulation-only scenario). Potential exposure — not observed damage · DEM vertical uncertainty (0.33 ft RMSE).</small>
       </div>
+      </div>
     </aside>
+  </div>
+
+  <div id="time-bar" class="wb-row" role="group" aria-label="Forecast time">
+        <div>
+          <div id="date"></div>
+          <span id="clock"></span> <span id="zone">ET</span>
+        </div>
+        <input type="range" id="time-cursor" aria-label="Forecast time in 15-minute steps">
+        <div class="group">
+          <button type="button" class="live-only" id="now">Now</button>
+          <button type="button" id="prev" aria-label="Back 15 minutes">‹</button>
+          <button type="button" id="next" aria-label="Forward 15 minutes">›</button>
+        </div>
   </div>
 
   <div id="map-status-bar" class="map-status-bar" aria-label="Base map attribution and notices">
@@ -370,6 +388,8 @@ html[data-embed] :is(button,input,select){font-family:inherit}
 
   <div class="legend" id="legend-bar"></div>
 
+  <details id="comparison" open>
+    <summary>Compare models</summary>
   <div class="row">
     <div class="legend">
       <b>Timeline (ET)</b>
@@ -397,6 +417,8 @@ html[data-embed] :is(button,input,select){font-family:inherit}
     <input id="scrub" type="range" min="0" max="96" value="43" aria-label="Time in 15-minute steps">
   </div>
 
+  </details>
+
   <details>
     <summary>Sources, scenario assumptions &amp; limitations</summary>
     <p>Shared base map rendering uses the pinned <a href="https://github.com/Town-of-Provincetown/data-catalog">Town Data Catalog</a> MapLibre GL JS client (edition 2026-12-16.6, commit 649faee3: Natural Earth v5.1.2 global basemap, Protomaps New England, NOAA ENC nautical charts, MassGIS buildings/roads/2023 orthoimagery, USCG navigation aids, and USGS/NOAA topobathymetry). Connected-water reach &amp; topobathy DEM grids use pinned Data Catalog V5.4 edition 2026-12-16.8 (live Railway objects with pinned offline fallback) and benchmark-verified NOAA NWPS PVHM3 / CO-OPS 8446121 offset 5.462 ft (MLLW 1983-2001 to NAVD88 1988). Potential exposure — not observed damage; DEM vertical uncertainty (0.33 ft RMSE).</p>
@@ -404,6 +426,23 @@ html[data-embed] :is(button,input,select){font-family:inherit}
   </details>
 </main>
 
+<dialog id="my-views" aria-labelledby="my-views-title">
+  <div class="row"><h2 id="my-views-title">My views</h2>
+    <form method="dialog"><button>Close</button></form>
+  </div>
+  <p class="muted">Save the map, models, overlays and time on this browser. Names stay out of shared links. Use Share view for a standalone map link.</p>
+  <form id="name-view">
+    <p id="view-summary"></p>
+    <label>View name<input id="view-name" required maxlength="48" autocomplete="off"></label>
+    <button id="save-view" type="submit">Save view</button>
+  </form>
+  <div id="local-list" class="section" hidden>
+    <label>Saved views<select id="saved-views"></select></label>
+    <button type="button" id="apply-view">Open</button>
+    <button type="button" id="delete-view">Delete</button>
+  </div>
+  <div role="status" id="my-views-status"></div>
+</dialog>
 <dialog id="guide" aria-labelledby="guideTitle">
  <div class="row"><h2 id="guideTitle"></h2><form method="dialog"><button autofocus>Close</button></form></div>
  <p id="guideName"></p>

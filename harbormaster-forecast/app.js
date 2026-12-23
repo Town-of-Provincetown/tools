@@ -1,6 +1,8 @@
+import { mountWorkspace } from './workspace.mjs';
 import { loadLive, createLiveProvider } from './live.mjs';
 import { mountOverlays, inspectionFields } from './overlays.mjs';
 import { loadCatalogPin } from './catalog.mjs';
+import { connectViews } from './public-views.mjs';
 import {
   BENCHMARK_STATION,
   DEM_UNCERTAINTY_NOTICE,
@@ -94,6 +96,7 @@ const WORLD_WIDTH_FT = 2 * Math.PI * R_FT * COS0;
 const el = (id) => document.getElementById(id);
 const appRoot = el('app-root');
 const slider = el('scrub');
+const syncWorkspace = mountWorkspace(slider, draw);
 const chart = el('chart');
 const mapHost = el('map');
 const mapGlHost = el('map-gl');
@@ -418,7 +421,7 @@ const hasExplicitShareParams =
   initialParams.has('feature') ||
   initialParams.has('featureId') ||
   hasHashCamera;
-const decodedInitialView = hasExplicitShareParams
+const decodedInitialView = hasExplicitShareParams && !initialParams.has('view')
   ? decodeViewState(`${initialLoc.search}${initialLoc.hash}`)
   : null;
 
@@ -1211,7 +1214,7 @@ for (const btn of document.querySelectorAll('[data-unit]')) {
   };
 }
 
-el('share-view').onclick = () => {
+function mapQuery() {
   let ll = worldToLatLon(cx, cz);
   let z = scaleToZoom(scale);
   if (usingMapLibre && activeMap && typeof activeMap.getCenter === 'function') {
@@ -1230,7 +1233,7 @@ el('share-view').onclick = () => {
     zoom: z,
     style: activeStyleId,
     layers: [activeLayer],
-    time: cursorIso(time),
+    time: followNow ? undefined : cursorIso(time),
     unit: activeDepthUnit,
     featureId: selected?.id || inspectedFeature?.id || null,
   });
@@ -1250,6 +1253,18 @@ el('share-view').onclick = () => {
     merged.set('sample', [ll.lat.toFixed(7), ll.lon.toFixed(7)].join(','));
   }
   overlayPanel.share(merged);
+  return merged;
+}
+
+function saveMap() {
+  const params = mapQuery();
+  for (const key of ['feature','sample','mode','check','time']) params.delete(key);
+  return params.toString();
+}
+
+el('share-view').onclick = () => {
+  const loc = safeReadSearchAndHash();
+  const merged = mapQuery();
   const finalQuery = `?${merged.toString()}`;
   const finalHash = loc.hash === '#map' ? '#map' : '';
   const statusEl = el('share-status');
@@ -1269,7 +1284,7 @@ el('share-view').onclick = () => {
   }
   safeReplaceUrl(finalQuery, finalHash);
   if (statusEl) {
-    statusEl.textContent = `Share link updated (${activeStyleId}, z${z.toFixed(1)})`;
+    statusEl.textContent = `Share link updated (${activeStyleId}, z${merged.get("z")})`;
   }
 };
 
@@ -2969,6 +2984,7 @@ function update() {
       wv.available ? `${wv.heightFt.toFixed(1)} ft waves` : 'waves unavailable',
     ].join(', '),
   );
+  syncWorkspace();
   el('prev').disabled = time === 0;
   el('next').disabled = time === 48;
 
@@ -3646,10 +3662,56 @@ async function refreshOperational() {
 if (!simulation) {
   el('pier').onclick = () => pick(null, pier, null, false);
   el('refresh-grid').onclick = refreshOperational;
+  const syncViewTime = connectViews({
+    select:el('public-view'), embedded:window.woodblockKit?.embedded,
+    status:el('share-status'), readTime:() => followNow ? 'now' : cursorIso(time),
+    saveMap,
+    render(recipe, instant, saved) {
+      const params = new URLSearchParams(saved || '');
+      const map = saved && decodeViewState(params);
+      const wind = Object.keys(provider.windModels).find(k => k === params.get('wind')) || recipe.wind;
+      const wave = Object.keys(provider.waveModels).find(k => k === params.get('wave')) || 'WW3';
+      followNow = instant === 'now';
+      originMs = followNow ? anchor() : Date.parse(instant);
+      hours = [12,24,48].includes(Number(params.get('hours'))) ? Number(params.get('hours')) : recipe.hours;
+      document.querySelectorAll('[data-hours]').forEach(btn =>
+        btn.setAttribute('aria-pressed', String(+btn.dataset.hours === hours)));
+      windOrder = [wind, ...Object.keys(provider.windModels).filter(id => id !== wind)];
+      waveOrder = [wave, ...Object.keys(provider.waveModels).filter(id => id !== wave)];
+      enabledWind = new Set(windOrder);
+      enabledWave = new Set(waveOrder);
+      waveComponent = ['wind','swell'].includes(params.get('component')) ? params.get('component') : 'total';
+      windIsobars = false;
+      Object.assign(combinedOverlays, {wind:true, waves:true, pressure:true, water:false});
+      Object.assign(pressureOpts, {shading:true, interval:4, track:false});
+      overlayPanel.reset(params.get('overlays'));
+      activeDepthUnit = map?.unit === 'm' ? 'm' : 'ft';
+      catalogApp?.setDepthUnit(activeDepthUnit);
+      void switchBaseStyle(map?.style || recipe.style);
+      windowAt(0);
+      modelList();
+      if (map) {
+        setActivePreset(null);
+        const pt = latLonToWorld(map.lat, map.lon);
+        locate(pt.x, pt.z, zoomToScale(map.zoom));
+      } else {
+        document.querySelector('[data-preset="' + recipe.extent + '"]').click();
+      }
+      const layer = map?.layers?.find(id => VALID_LAYERS.has(id) && id !== 'water') || recipe.layer;
+      document.querySelector('[data-layer="' + layer + '"]').click();
+    },
+  });
+  slider.addEventListener('change',syncViewTime);
+  el('time-cursor')?.addEventListener('change',syncViewTime);
+  slider.addEventListener('keydown',event => {
+    if (['ArrowLeft','ArrowRight'].includes(event.key)) syncViewTime();
+  });
+  for (const id of ['prev','next']) el(id).addEventListener('click',syncViewTime);
   el('now').onclick = () => {
     followNow = true;
     originMs = anchor();
     windowAt(0);
+    syncViewTime();
   };
   window.addEventListener('online', refreshOperational);
   document.addEventListener('visibilitychange', () => {

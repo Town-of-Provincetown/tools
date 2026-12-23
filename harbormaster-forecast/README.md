@@ -74,3 +74,13 @@ The pinned map manifest has 21 assets (edition `2026-12-16.8`). The four styles 
 All four support local roads, MacMillan Pier, buildings and navigation aids. Path and structure coverage varies by style. Parcel linkage uses the public LOC_ID on matched footprints. There is no separate parcel boundary layer. The address index supports lookup. The numeric harbor depth grid is distinct from chart soundings and has no rendered layer in these styles. The three model packs and four flood grids are outside this panel. Without WebGL the basic geographic canvas and address search remain available. Direct imagery depends on upstream availability.
 
 Run `node harbormaster-forecast/tests/overlays.browser.cjs "$PREVIEW_URL/"` with Chrome, playwright-core and access to the pinned map libraries. This exercises keyboard and touch controls, delayed tiles, style changes, view links and blocked WebGL library fallback.
+
+## WoodBlock workspace
+
+See [presets, saved views and sharing](PUBLIC-VIEWS.md).
+
+Forecast uses the kit v1 heading, action and row components. The shell owns section navigation. The map uses a right inspector in place of the kit's left navigation rail. Below 881 CSS pixels the inspector becomes a scrollable inline bottom sheet. The toolbar rows scroll horizontally to accommodate all geographic scopes and layer options. Native buttons and range controls remain in the keyboard order.
+
+The sticky time control mirrors the comparison chart cursor. Only the original slider updates Forecast time, so UTC, Eastern time, simulation and shared links use the same conversion. Collapsing the chart keeps the map, selection and timeline mounted. Closing a reading with Escape returns focus to the disclosure, except inside editable controls. The timeline, map legends and scale stay local to Forecast.
+
+For the workspace smoke test, serve the Tools production tree under `/tools/`, the Design System under `/design-system/` and the WoodBlock site under `/woodblock/` on one loopback origin. Run `node tests/workspace.cjs http://127.0.0.1:8736/ /tmp` with Playwright Core and Chrome available. The optional second argument is an existing screenshot directory. These screenshots use deterministic weather fixtures and are unsuitable for operational guidance.

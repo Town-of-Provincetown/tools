@@ -9,22 +9,53 @@
       "id": "home",
       "name": "Live Map",
       "description": "Explore live wind, pressure and wave forecasts",
-      "keywords": ["forecast", "wind", "pressure", "waves"],
+      "keywords": [
+        "forecast",
+        "wind",
+        "pressure",
+        "waves"
+      ],
       "template": "workspace"
+    },
+    {
+      "id": "stations",
+      "name": "Stations",
+      "template": "workspace",
+      "description": "Inspect harbor water levels, tide predictions and airport wind",
+      "keywords": [
+        "NOAA",
+        "USGS",
+        "KPVC",
+        "PVHM3",
+        "gauge",
+        "observations"
+      ]
     },
     {
       "id": "data",
       "name": "Forecast Data",
       "entry": "./models.html",
       "description": "Published model guidance and NOAA readings for MacMillan Pier",
-      "keywords": ["NOAA", "GFS", "ECMWF", "gauge", "water level", "waves"]
+      "keywords": [
+        "NOAA",
+        "GFS",
+        "ECMWF",
+        "gauge",
+        "water level",
+        "waves"
+      ]
     },
     {
       "id": "simulation",
       "name": "Simulation",
       "template": "workspace",
       "description": "Explore a fictional storm, tide and surge scenario",
-      "keywords": ["simulator", "storm", "surge", "tide"]
+      "keywords": [
+        "simulator",
+        "storm",
+        "surge",
+        "tide"
+      ]
     }
   ]
 }
