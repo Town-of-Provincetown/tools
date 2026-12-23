@@ -1,9 +1,9 @@
 // Public recipes for the live map only. Never serialize selected properties or device state.
 export const recipes = {
-  harbor: {label:'Harbor overview', extent:'harbor', layer:'wind', wind:'ECMWF', hours:24},
-  marine: {label:'Marine operations', extent:'bay', layer:'waves', wind:'HRRR', hours:12},
-  flood: {label:'Coastal flooding', extent:'town', layer:'combined', wind:'HRRR', hours:12},
-  storm: {label:'Storm watch', extent:'new-england', layer:'pressure', wind:'GFS', hours:48},
+  harbor: {label:'Harbor overview', extent:'harbor', style:'forecast', layer:'wind', wind:'ECMWF', hours:24},
+  marine: {label:'Marine operations', extent:'bay', style:'nautical', layer:'waves', wind:'HRRR', hours:12},
+  flood: {label:'Coastal flooding', extent:'town', style:'terrain', layer:'combined', wind:'HRRR', hours:12},
+  storm: {label:'Storm watch', extent:'new-england', style:'forecast', layer:'pressure', wind:'GFS', hours:48},
 };
 export const schema = {view:Object.keys(recipes), time:'time'};
 
@@ -36,6 +36,9 @@ export function connectViews({select, embedded, render, readTime, status}) {
       render(recipes[view], time);
       select.value = view;
       applied = query;
+      status.textContent = view === 'flood'
+        ? 'Terrain and weather context only. This view does not predict flooding.'
+        : 'The address shares this preset and time. Use Share for custom map settings.';
     }
     if (pending) {
       const edit = pending;
@@ -46,7 +49,7 @@ export function connectViews({select, embedded, render, readTime, status}) {
 
   function write(view, time, mode) {
     const query = new URLSearchParams({time, view}).toString();
-    if (query === applied) return;
+    if (query === applied && mode !== 'push') return;
     if (mode === 'push') apply({view,time});
     applied = query;
     if (embedded) {
@@ -69,7 +72,7 @@ export function connectViews({select, embedded, render, readTime, status}) {
       if (!params.has('view') && !applied) return;
       const state = decode(location.search.slice(1));
       apply(state || {});
-      status.textContent = state ? '' : 'Invalid view. Showing Harbor overview.';
+      if (!state) status.textContent = 'Invalid view. Showing Harbor overview.';
     }
     restore();
     window.addEventListener('popstate',restore);

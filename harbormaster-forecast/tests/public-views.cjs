@@ -8,9 +8,9 @@ const assert = require('node:assert/strict');
   const data = release();
   const browser = await chromium.launch({channel:'chrome'});
   try {
-    for (const embedded of [false,true]) {
+    for (const width of [390,1280]) for (const embedded of [false,true]) {
       const root = origin + (embedded ? '/woodblock/#/harbormaster-forecast' : '/tools/harbormaster-forecast/');
-      const page = await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+      const page = await browser.newPage({viewport:{width,height:844},isMobile:width<500,hasTouch:width<500,reducedMotion:'reduce'});
       page.setDefaultTimeout(6500);
       const errors = [];
       page.on('pageerror', e=>{errors.push(e.message);console.error(e.message)});
@@ -51,7 +51,7 @@ const assert = require('node:assert/strict');
       await page.goto(root+'?view=storm&view=marine');
       await check('harbor');
       assert.deepEqual(errors,[]);
-      console.log(embedded ? 'Embedded passed' : 'Standalone passed');
+      console.log(width, embedded ? 'Embedded passed' : 'Standalone passed');
       await page.close();
     }
   } finally {await browser.close()}

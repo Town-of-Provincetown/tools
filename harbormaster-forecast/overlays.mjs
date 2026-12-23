@@ -209,5 +209,5 @@ export function mountOverlays(params, assets) {
       );
   }
   render(null);
-  return { render, updateScale, share, visible: (id) => settings.get(id)?.visible !== false };
+  return { render, updateScale, share, reset: () => settings.clear(), visible: (id) => settings.get(id)?.visible !== false };
 }

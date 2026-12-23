@@ -1,9 +1,9 @@
 import { mountWorkspace } from './workspace.mjs';
-import { connectViews } from './public-views.mjs';
 import { loadLive, createLiveProvider } from './live.mjs';
 import { mountOverlays, inspectionFields } from './overlays.mjs';
 import { loadCatalogPin } from './catalog.mjs';
 import {
+import { connectViews } from './public-views.mjs';
   BENCHMARK_STATION,
   DEM_UNCERTAINTY_NOTICE,
   EXPOSURE_NOTICE,
@@ -3667,6 +3667,8 @@ if (!simulation) {
       windIsobars = false;
       Object.assign(combinedOverlays, {wind:true, waves:true, pressure:true, water:false});
       Object.assign(pressureOpts, {shading:true, interval:4, track:false});
+      overlayPanel.reset();
+      void switchBaseStyle(recipe.style);
       windowAt(0);
       modelList();
       document.querySelector('[data-preset="' + recipe.extent + '"]').click();
