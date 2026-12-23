@@ -15,6 +15,7 @@ import {
   evaluateWaterGaugeIntegrity,
   sampleGridBilinear,
 } from './maps/flood.mjs';
+import { startStationPanel } from './station-panel.mjs';
 import {
   COS0,
   LOCAL_BOUNDS,
@@ -2803,9 +2804,13 @@ function modelList() {
 }
 
 let overlap = [];
-function scenario() {
+const showStationThreshold = startStationPanel(el);
+
+function updateReach() {
   const inLocal = pointIsLocal && isInLocalDemCoverage(point.x, point.z);
   const level = selected ? perimeter(selected) : inLocal ? reach(point.x, point.z) : NaN;
+  showStationThreshold(level, inLocal ? pointToLonLat(point, true) : null);
+  if (!simulation) return;
   const extra = +el('extra').value;
   const gap = provider.getWaterLevel(time).total + extra - level;
   overlap = [];
@@ -2967,34 +2972,9 @@ function update() {
   el('prev').disabled = time === 0;
   el('next').disabled = time === 48;
 
-  const easternCursor = formatEasternCursor(cursorIso(time));
-  const stationState = operationalWeatherState?.stations || normalizeStationObservations();
-  const obsUsgs = el('obs-usgs');
-  const obsPvhm3 = el('obs-pvhm3');
-  const obsKpvc = el('obs-kpvc');
-  const obsModePill = el('obs-mode-pill');
-  if (obsUsgs && obsPvhm3 && obsKpvc && obsModePill) {
-    const u = stationState.stations.usgs_macmillan;
-    const pv = stationState.stations.pvhm3;
-    const kp = stationState.stations.kpvc;
-    obsUsgs.textContent = u.available
-      ? `USGS MacMillan: ${u.value.toFixed(2)} ft ${u.datum} (${u.epoch})`
-      : `USGS MacMillan: Unavailable (${u.datum} ${u.epoch})`;
-    obsPvhm3.textContent = pv.available
-      ? `NOAA PVHM3: ${pv.value.toFixed(2)} ft ${pv.datum} (${pv.epoch})`
-      : `NOAA PVHM3: Unavailable (${pv.datum} ${pv.epoch}; -999 masked)`;
-    obsKpvc.textContent = kp.available
-      ? `KPVC METAR: ${kp.wind_speed_kt ?? 'N/A'} kt${kp.gust_reported ? ` G${kp.wind_gust_kt} kt` : ' (no gust)'}`
-      : 'KPVC METAR: Unavailable (point reading only)';
-    obsModePill.textContent = operationalWeatherState?.packs?.['weather.wind-10m']
-      ? `Stations · ${easternCursor?.tz_abbr || 'ET'}`
-      : simulation ? `Simulated · ${easternCursor?.tz_abbr || 'ET'}` : 'Unavailable';
-    obsModePill.className = 'pill-tag ' + (stationState.degraded ? 'warn' : 'steady');
-  }
-
   renderLegend();
   drawMap();
-  if (simulation) scenario();
+  updateReach();
   draw();
 }
 
