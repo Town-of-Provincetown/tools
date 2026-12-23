@@ -5,23 +5,32 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Provincetown Harbor Water Level</title>
 <style>
-/*
-VOICE: an operations graph, plain and exact, like the agency hydrograph it replaces.
-IDEA: the NWPS hydrograph, re-timed to Eastern Time, with its range navigator.
-PICTURE: the water-level line itself, observed solid, forecast dashed, tide prediction dotted, flood bands behind.
-COLOUR and TYPE: white plot, navy observed, violet forecast, teal prediction, NWS flood colours; Inter.
-LAYOUT: fills the window: title row, figures, chart, range navigator with zoom buttons, footnote.
-*/
-:root{color-scheme:light dark;--bg:light-dark(#fff,#10141c);--ink:light-dark(#14181f,#e6e9ef);--mute:light-dark(#5b6472,#9aa3b2);--grid:light-dark(#e3e7ee,#262d3a);--obs:light-dark(#1d3fb8,#7fa2ff);--fc:light-dark(#8a2be2,#c79bff);--pr:light-dark(#0b7a75,#5eead4);--now:light-dark(#9aa3b2,#5b6472)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10141c);--ink:light-dark(#14181f,#e6e9ef);--mute:light-dark(#5b6472,#9aa3b2);--grid:light-dark(#e3e7ee,#262d3a);--obs:light-dark(#1d3fb8,#7fa2ff);--fc:light-dark(#02766f,#5eead4);--pr:light-dark(#64748b,#b4c4dc);--now:light-dark(#9aa3b2,#5b6472)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
-.wrap{--h:clamp(340px,52vh,620px);padding:14px 14px 10px}
-h1{font-size:17px;line-height:1.2;margin:0;font-weight:650}
-.sub{color:var(--mute);font-size:13px;margin:2px 0 10px}
-.stats{display:flex;flex-wrap:wrap;gap:6px 22px;margin-bottom:8px}
-.stat b{display:block;font-size:20px;font-weight:650;white-space:nowrap}
-.stat span{color:var(--mute);font-size:13px;white-space:nowrap}
+.wrap{--h:clamp(300px,46vh,620px);padding:clamp(16px,4vw,48px)}
+.wb .wrap{padding:0}
+.wb{color-scheme:light}
+header,h1,.bar,#zb{display:flex;align-items:center;gap:8px}
+header,.bar{justify-content:space-between;flex-wrap:wrap}
+h1{font-size:clamp(22px,3vw,32px);line-height:1.2;margin:0;letter-spacing:-.035em}
+h1 img{width:2.12em}
+.sub,.stat span,.stat small{color:var(--mute);font-size:13px}
+.sub{margin-top:5px}
+#direct{color:var(--obs);font-weight:600;text-decoration:none;border:1px solid var(--grid);padding:8px 12px;border-radius:6px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);padding:16px 0;margin:18px 0;background:light-dark(#f7f9fd,#192232);border-radius:8px}
+.stat{display:grid;align-content:start;gap:4px;padding:0 18px;font-variant-numeric:tabular-nums}
+.stat+.stat{border-left:1px solid var(--grid)}
+.stat span{font-weight:600}
+.stat b{font-size:22px;line-height:1.2}
+.stat:first-child b{font-size:30px}
+.stat em{color:var(--fc);font:600 14px system-ui}
+.stats:empty,#warning:empty{display:none}
+#warning{font-weight:600;margin-block:8px}
+h2{margin:0;font-size:19px;letter-spacing:-.02em;color:var(--ink)}
+#zb{gap:2px;background:light-dark(#eef2fc,#192232);border-radius:6px}
+#legcats{display:flex;flex-wrap:wrap}
 .fig{position:relative;height:var(--h)}
 .fig>#s{position:absolute;inset:0;width:100%;height:100%}
 svg text{font:12px Inter,system-ui,sans-serif;fill:var(--mute)}
@@ -29,8 +38,8 @@ svg text{font:12px Inter,system-ui,sans-serif;fill:var(--mute)}
 .nav>svg{position:absolute;inset:0;width:100%;height:100%}
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 6px;margin-top:6px;font-size:13px;color:var(--mute)}
 .bar .zl{margin-right:4px}
-.bar button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--grid);border-radius:6px;padding:4px 10px;min-height:32px;min-width:44px;cursor:pointer}
-.bar button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.bar button{font:inherit;color:var(--ink);background:transparent;border:1px solid transparent;border-radius:6px;padding:4px 8px;min-height:32px;min-width:44px;cursor:pointer}
+.bar button.on{background:var(--obs);color:var(--bg);border-color:var(--obs)}
 .bar button:focus-visible{outline:2px solid var(--obs);outline-offset:2px}
 .rng{margin-left:auto;color:var(--obs);font-weight:550;white-space:nowrap}
 .leg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mute);margin-top:8px}
@@ -43,25 +52,38 @@ html{scrollbar-color:var(--mute) var(--grid)}
 ::-webkit-scrollbar-thumb{background:var(--mute);border-radius:6px;border:2px solid var(--grid)}
 .more{position:fixed;left:0;right:0;bottom:0;height:56px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:8px;pointer-events:none;background:linear-gradient(to bottom,transparent,var(--bg) 75%);opacity:0;transition:opacity .2s;z-index:5}
 .more span{background:var(--ink);color:var(--bg);font-size:12px;font-weight:650;border-radius:999px;padding:4px 12px}
-@media(max-width:520px){
-  .wrap{--h:clamp(260px,44vh,420px);padding:10px 10px 8px}
-  .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 10px}
-  .stat b{font-size:17px}
-  .stat span{white-space:normal;font-size:12px;line-height:1.3;display:block}
-  .sub{font-size:12px}
+@media(max-width:680px){
+  .wrap{--h:clamp(260px,40vh,420px);padding:14px}
+  .stats{background:none;grid-template-columns:1fr 1fr;border-block:1px solid var(--grid);border-radius:0;gap:14px 0;margin:12px 0;padding:12px 0}
+  .stat{padding:0}
+  .stat:first-child{grid-column:1/-1}
+  .stat:nth-child(2){border:none;padding-right:8px}
+  .stat:last-child{padding-left:10px}
+  .stat b{font-size:18px}
+  .stat small,.stat span,.sub{font-size:12px}
+  #direct{font-size:12px;padding:5px}
+  .leg{gap:4px 10px}
+  .rng{margin-left:0}
 }
 #tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--grid);border-radius:6px;padding:4px 8px;font-size:13px;white-space:nowrap;display:none;box-shadow:0 2px 8px #0002;z-index:3}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>Provincetown Harbor water level (ft MLLW)</h1>
-  <div class="sub">NWPS gauge PVHM3 · observed and forecast water level, then tide predictions out to 10 days · all times Eastern</div>
+  <header>
+    <div>
+      <h1><img src="water-level.svg" alt="">Water Level</h1>
+      <div class="sub"><span id="place">Provincetown Harbor · </span>NOAA PVHM3 · ft MLLW · Eastern time</div>
+    </div>
+    <a id="direct" href="./" target="_blank" rel="noopener" hidden>Open standalone</a>
+  </header>
+  <div role="status" id="warning"></div>
   <div class="stats" id="stats"></div>
+  <div class="bar"><h2>Harbor levels</h2><span id="zb" role="group" aria-label="Zoom"></span></div>
+  <div class="leg"><span><i style="border-color:var(--obs)"></i>Observed</span><span><i style="border-color:var(--fc);border-top-style:dashed"></i>Forecast</span><span><i style="border-color:var(--pr);border-top-style:dotted"></i>Predicted tide</span></div>
   <div class="fig" id="fig"><svg id="s" role="img" aria-label="Water level chart"></svg><div id="tip"></div></div>
   <div class="nav" id="nav" role="group" aria-label="Choose the time window to show. Drag the box to move it, drag its edges to resize it."><svg id="nv"></svg></div>
-  <div class="bar"><span class="zl">Zoom</span><span id="zb"></span><span class="rng" id="rng"></span></div>
-  <div class="leg"><span><i style="border-color:var(--obs)"></i>Observed</span><span><i style="border-color:var(--fc);border-top-style:dashed"></i>NWPS forecast (with surge)</span><span><i style="border-color:var(--pr);border-top-style:dotted"></i>Astronomical tide prediction (no surge)</span><span id="legcats"></span></div>
+  <div class="bar"><span id="legcats"></span><span class="rng" id="rng"></span></div>
   <div class="foot" id="foot">Loading NOAA data…</div>
 </div>
 <div class="more" id="more" aria-hidden="true"><span>Scroll for more ▾</span></div>
@@ -75,6 +97,15 @@ import {
   parseNwpsStageflow,
 } from './catalog.mjs';
 
+import { summarize } from './summary.mjs';
+
+if (window.parent !== window && new URLSearchParams(location.search).get('embed') === 'woodblock') {
+  document.documentElement.classList.add('wb');
+  document.querySelector('h1').textContent = 'Provincetown Harbor';
+  document.getElementById('place').hidden = true;
+  document.getElementById('direct').hidden = false;
+}
+const warning = document.getElementById('warning');
 const { pin } = await loadCatalogPin();
 const TZ = pin.time.display_timezone;
 const fmt=o=>new Intl.DateTimeFormat('en-US',Object.assign({timeZone:TZ},o));
@@ -126,7 +157,7 @@ async function load(){
       preds=parseCoopsPredictions(pj,now,tEnd);
     }catch(e){predErr=String(e)}
     setup({obs:obsA,fc:fcA,preds,predErr,fcIssued,built:Date.now(),cats,obsStale,fcStale});
-  }catch(e){document.getElementById('foot').textContent='Could not reach NOAA just now ('+e+'). Retrying in 10 minutes.'}
+  }catch(e){warning.textContent=(M?'Showing previous readings. ':'')+'Could not reach NOAA just now ('+e+'). Retrying in 10 minutes.'}
 }
 
 function setup(D){
@@ -135,17 +166,24 @@ function setup(D){
   const fcFuture=fc.filter(p=>p[0]>lastObs[0]);
   const fcEnd=fc.length?fc[fc.length-1][0]:lastObs[0];
   const preds=predsAll.filter(p=>p[0]>fcEnd);
-  const crest=fcFuture.reduce((a,p)=>p[1]>a[1]?p:a,fcFuture[0]||lastObs);
+  const {peak, trend, surge} = summarize(D);
   const catOf=v=>{let c='Below action';for(const k of ['action','minor','moderate','major'])if(cats[k]!=null&&v>=cats[k])c=CAT[k][0]+(k==='action'?'':' flood');return c};
-  document.getElementById('stats').innerHTML=
-    `<div class="stat"><b>${esc(lastObs[1].toFixed(2))} ft</b><span>Latest, ${esc(fFull.format(lastObs[0]))}</span></div>`+
-    `<div class="stat"><b>${esc(crest[1].toFixed(1))} ft</b><span>Highest forecast, ${esc(fFull.format(crest[0]))} · ${esc(catOf(crest[1]))}</span></div>`+
-    (preds.length?(()=>{const pk=preds.reduce((a,p)=>p[1]>a[1]?p:a,preds[0]);return `<div class="stat"><b>${esc(pk[1].toFixed(1))} ft</b><span>Highest predicted tide after that, ${esc(fFull.format(pk[0]))}</span></div>`})():'');
+  const stat = (label, value, detail) =>
+    `<div class="stat"><span>${label}</span><b>${value}</b><small>${esc(detail)}</small></div>`;
+  document.getElementById('stats').innerHTML =
+    stat('Observed', lastObs[1].toFixed(2)+' ft <em>'+trend+'</em>', fFull.format(lastObs[0])) +
+    stat('Highest forecast', peak ? peak[1].toFixed(1)+' ft' : 'Unavailable',
+      peak ? fFull.format(peak[0])+' · '+catOf(peak[1]) : '') +
+    stat('Surge at peak', surge == null ? 'Unavailable' : (surge > 0 ? '+' : '')+surge.toFixed(1)+' ft',
+      surge == null ? 'Requires matching guidance' : 'Forecast minus predicted tide');
   document.getElementById('legcats').innerHTML=Object.keys(CAT).filter(k=>cats[k]!=null).map(k=>`<span style="margin-right:12px"><i style="border-color:${CAT[k][1]}"></i>${CAT[k][0]} ${esc(cats[k])} ft</span>`).join('');
   const staleNotes=[];
   if(D.obsStale)staleNotes.push('Observed feed may be stale (>'+Math.round(pin.services.observed_max_age_seconds/60)+' min)');
   if(D.fcStale)staleNotes.push('Forecast guidance may be stale (>'+Math.round(pin.services.forecast_max_age_seconds/3600)+'h)');
-  document.getElementById('foot').innerHTML=`Forecast issued ${esc(isFinite(D.fcIssued)?fFull.format(D.fcIssued):'unavailable')}. Data loaded ${esc(fFull.format(D.built))}, refreshes every 10 minutes. Source: <a href="${esc(pin.services.nwps_web_url)}" target="_blank" rel="noopener">${esc(pin.attribution)}</a> (catalog ${esc(pin.release_version)} · ${esc(pin.canonical_edition)}). The dotted teal line is NOAA's astronomical tide prediction for ${esc(pin.station.station_name)} (station ${esc(pin.station.coops_station_id)}), shown from now on. Where the two lines are apart, that gap is the forecast surge. Past the forecast, only the astronomical prediction continues, and it does not include wind or storm surge, so real levels can differ.${staleNotes.length?' <b>'+esc(staleNotes.join('; '))+'.</b>':''}${D.predErr?' <b>Tide predictions could not be loaded ('+esc(D.predErr)+').</b>':''}`;
+  warning.textContent = staleNotes.join('. ') + (D.predErr ? ' Tide predictions unavailable.' : '');
+  const highest = preds.reduce((best,p) => !best || p[1]>best[1] ? p : best, null);
+  const outlook = highest ? `Highest predicted tide after the forecast: ${highest[1].toFixed(1)} ft, ${esc(fFull.format(highest[0]))}. ` : '';
+  document.getElementById('foot').innerHTML=outlook+`Forecast issued ${esc(isFinite(D.fcIssued)?fFull.format(D.fcIssued):'unavailable')}. Data loaded ${esc(fFull.format(D.built))}, refreshes every 10 minutes. Source: <a href="${esc(pin.services.nwps_web_url)}" target="_blank" rel="noopener">${esc(pin.attribution)}</a> (catalog ${esc(pin.release_version)} · ${esc(pin.canonical_edition)}). The dotted line is NOAA's astronomical tide prediction for ${esc(pin.station.station_name)} (station ${esc(pin.station.coops_station_id)}), shown from now on. Where the two lines are apart, that gap is the forecast surge. Past the forecast, only the astronomical prediction continues, and it does not include wind or storm surge, so real levels can differ.${staleNotes.length?' <b>'+esc(staleNotes.join('; '))+'.</b>':''}${D.predErr?' <b>Tide predictions could not be loaded ('+esc(D.predErr)+').</b>':''}`;
   const d0=obs[0][0],d1=Math.max(fcEnd,lastObs[0],predsAll.length?predsAll[predsAll.length-1][0]:0);
   const vals=obs.concat(fc,predsAll).map(p=>p[1]);
   const yLo=Math.floor(Math.min(...vals))-2,yHi=Math.ceil(Math.max(Math.max(...vals),...Object.values(cats)))+1;
@@ -175,7 +213,7 @@ function setup(D){
   ext.sort((a,b)=>a.t-b.t);
   const navLine=(a,step)=>a.filter((_,i)=>i%step===0||i===a.length-1);
   M={obs,fc,preds,predsAll,cats,lastObs,fcEnd,d0,d1,yLo,yHi,ext,navObs:navLine(obs,Math.max(1,Math.round(obs.length/1200))),fcPred:preds};
-  if(!win)preset(7);
+  if(!win)preset(3);
   else{win.a=Math.max(d0,win.a);win.b=Math.min(d1,win.b)}
   draw();drawNav();
 }
@@ -191,7 +229,7 @@ function draw(){
   geo={X,Y,m,W,H,w0,w1};
   const pxDay=plotW/((w1-w0)/DAY);
   document.getElementById('rng').textContent=fRange.format(w0)+' → '+fRange.format(w1);
-  document.querySelectorAll('#zb button').forEach(b=>b.classList.toggle('on',active!=null&&+b.dataset.z===active));
+  document.querySelectorAll('#zb button').forEach(b=>{const on=active!=null&&+b.dataset.z===active;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))});
   let g=`<defs><clipPath id="cp"><rect x="${m.l}" y="${m.t}" width="${plotW}" height="${H-m.t-m.b}"/></clipPath></defs>`;
   const keys=Object.keys(CAT).filter(k=>cats[k]!=null);
   keys.forEach((k,i)=>{const lo=cats[k],hi=i<keys.length-1?cats[keys[i+1]]:yHi;
@@ -305,7 +343,7 @@ fig.onpointermove=e=>{
     (o?`<circle cx="${geo.X(o[0])}" cy="${geo.Y(o[1])}" r="4" fill="var(--obs)"/>`:'')+
     (fOk?`<circle cx="${geo.X(f[0])}" cy="${geo.Y(f[1])}" r="4" fill="var(--fc)"/>`:'')+
     (qOk?`<circle cx="${geo.X(q[0])}" cy="${geo.Y(q[1])}" r="4" fill="var(--pr)"/>`:'');
-  tip.innerHTML=`<b>${esc(fFull.format(p[0]))}</b><br>`+(o?`Observed ${esc(o[1].toFixed(2))} ft<br>`:'')+(fOk?`Surge forecast ${esc(f[1].toFixed(1))} ft<br>`:'')+(qOk?`Astronomical tide ${esc(q[1].toFixed(1))} ft`:'')+(fOk&&qOk&&Math.abs(f[0]-q[0])<1800e3?`<br><b>Surge ${(f[1]-q[1]>=0?'+':'')+(f[1]-q[1]).toFixed(1)} ft</b>`:'');
+  tip.innerHTML=`<b>${esc(fFull.format(p[0]))}</b><br>`+(o?`Observed ${esc(o[1].toFixed(2))} ft<br>`:'')+(fOk?`Water level forecast ${esc(f[1].toFixed(1))} ft<br>`:'')+(qOk?`Astronomical tide ${esc(q[1].toFixed(1))} ft`:'')+(fOk&&qOk&&Math.abs(f[0]-q[0])<1800e3?`<br><b>Surge ${(f[1]-q[1]>=0?'+':'')+(f[1]-q[1]).toFixed(1)} ft</b>`:'');
   tip.style.display='block';
   tip.style.left=clamp(x+12,0,Math.max(0,r.width-tip.offsetWidth-4))+'px';tip.style.top='6px';
 };
