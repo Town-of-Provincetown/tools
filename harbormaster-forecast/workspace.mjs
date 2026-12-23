@@ -11,6 +11,8 @@ export function mountWorkspace(slider, redraw) {
     toggle.setAttribute('aria-expanded', String(open));
     readings.hidden = !open;
   }
+  // Let feature inspection reopen the sheet before the map hands off focus.
+  doc.getElementById('inspect-center')?.addEventListener('click', () => disclose(true));
   toggle.addEventListener('click', () => disclose(readings.hidden));
   readings.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !event.defaultPrevented &&
