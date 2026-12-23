@@ -232,7 +232,22 @@ function loadScriptWithFallback(urls, globalName, timeoutMs = 3500) {
 }
 
 const { pin } = await loadCatalogPin();
-const simulation = new URLSearchParams(location.search).get('mode') === 'simulation';
+// The kit routes views by hash, including WoodBlock’s Open directly links.
+// Standalone shared URLs retain their explicit mode and map state.
+const simulationView = () => location.hash.split('/')[0] === '#simulation';
+const mode = new URLSearchParams(location.search).get('mode');
+const simulation = window.woodblockKit?.embedded || !mode ? simulationView() : mode === 'simulation';
+// Each mode owns a different clock, feed lifecycle and map. Restart the child
+// when the kit replaces its hash, leaving browser history to the shell.
+if (window.woodblockKit?.embedded) {
+  window.addEventListener('hashchange', () => {
+    // Let the kit send tool.location before unloading the frame.
+    setTimeout(() => {
+      if (simulationView() !== simulation) location.reload();
+    }, 0);
+  });
+}
+el('switch-mode').dataset.section = simulation ? 'home' : 'simulation';
 appRoot.dataset.mode = simulation ? 'simulation' : 'live';
 el('switch-mode').href = simulation ? '?mode=live' : '?mode=simulation';
 el('switch-mode').textContent = simulation ? 'Return to live forecast' : 'Open simulator';
