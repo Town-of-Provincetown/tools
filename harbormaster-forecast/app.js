@@ -1,4 +1,5 @@
 import { loadLive, createLiveProvider } from './live.mjs';
+import { mountOverlays, inspectionFields } from './overlays.mjs';
 import { loadCatalogPin } from './catalog.mjs';
 import {
   BENCHMARK_STATION,
@@ -298,9 +299,11 @@ async function fetchBinaryGridWithFallback(liveUrl, localUrl, spec) {
 }
 
 let pinnedManifestUrls = {};
+let catalogAssets = [];
 try {
   const localMan = await fetchJsonSafe('./maps/manifest.json', 2500);
-  for (const asset of localMan?.assets || []) {
+  catalogAssets = Array.isArray(localMan?.assets) ? localMan.assets : [];
+  for (const asset of catalogAssets) {
     if (asset?.id && asset?.url) pinnedManifestUrls[asset.id] = asset.url;
   }
 } catch {
@@ -396,6 +399,7 @@ landShapes.forEach((l) => l.path.closePath());
 // Read-only URL state decoding on boot (NEVER mutates window.location during boot!)
 const initialLoc = safeReadSearchAndHash();
 const initialParams = new URLSearchParams(initialLoc.search);
+const overlayPanel = mountOverlays(initialParams, catalogAssets);
 const hasHashCamera =
   /^#-?\d+(?:\.\d+)?\/-?\d+(?:\.\d+)?\/-?\d+(?:\.\d+)?(?:\/-?\d+(?:\.\d+)?){0,2}$/.test(
     initialLoc.hash,
@@ -730,11 +734,11 @@ function buildBuildingInspectorFeature(b) {
     kind: 'building',
     id: b.id,
     layer: 'buildings',
-    edition: pin.map_client?.edition || pin.canonical_edition,
-    published_at: pin.simulation.start_utc,
+    edition: catalogAssets.find((a) => a.id === 'local.buildings')?.edition,
     coverage: 'Provincetown',
     properties: {
       struct_id: b.id,
+      loc_id: b.loc_id,
       addr: b.addr || null,
       epsg2249: statePlane,
     },
@@ -1244,6 +1248,7 @@ el('share-view').onclick = () => {
     const ll = pointToLonLat(point, pointIsLocal);
     merged.set('sample', [ll.lat.toFixed(7), ll.lon.toFixed(7)].join(','));
   }
+  overlayPanel.share(merged);
   const finalQuery = `?${merged.toString()}`;
   const finalHash = loc.hash === '#map' ? '#map' : '';
   const statusEl = el('share-status');
@@ -1484,7 +1489,7 @@ function drawMap() {
 
   if (usingMapLibre) {
     // Highlight the selected building footprint aligned directly via MapLibre screen projection
-    if (localVisible && selected && scale > 0.055) {
+    if (localVisible && selected && overlayPanel.visible('buildings') && scale > 0.055) {
       ctx.save();
       ctx.beginPath();
       selected.ring.forEach(([rx, rz], idx) => {
@@ -2119,6 +2124,15 @@ el('address').onchange = (e) => {
   }
 };
 
+el('inspect-center').onclick = () => {
+  const x = W / 2;
+  const y = H / 2;
+  const hits = usingMapLibre && activeMap.getStyle() ? activeMap.queryRenderedFeatures([x, y]) : [];
+  handleMapClickAtScreen(x, y, hits);
+  const target = el('inspector-panel').hidden ? el('reading') : el('inspector-panel');
+  target.focus();
+};
+
 function handleMapClickAtScreen(sx, sy, renderedHits = null) {
   let p = world(sx, sy);
   let isLocalClick = false;
@@ -2136,7 +2150,7 @@ function handleMapClickAtScreen(sx, sy, renderedHits = null) {
       p = localCandidate;
       isLocalClick = true;
     }
-    if (Math.abs(localCandidate.x) <= 22000 && Math.abs(localCandidate.z) <= 16000) {
+    if ((!usingMapLibre || overlayPanel.visible('buildings')) && Math.abs(localCandidate.x) <= 22000 && Math.abs(localCandidate.z) <= 16000) {
       b =
         homes.find(
           (h) =>
@@ -2151,7 +2165,7 @@ function handleMapClickAtScreen(sx, sy, renderedHits = null) {
   }
 
   let inspected = null;
-  if (Array.isArray(renderedHits) && renderedHits.length > 0) {
+  if (!b && Array.isArray(renderedHits) && renderedHits.length > 0) {
     const primary = selectFeatureAtPoint(renderedHits);
     if (primary) {
       const props = primary.properties || {};
@@ -2161,10 +2175,9 @@ function handleMapClickAtScreen(sx, sy, renderedHits = null) {
         layer: primary.layer?.id || primary.sourceLayer || 'feature',
         source: primary.source,
         sourceLayer: primary.sourceLayer,
-        edition: pin.map_client?.edition || pin.canonical_edition,
-        published_at: loadedCatalogResolver?.manifest?.published_at || pin.simulation.start_utc,
-        coverage: 'Provincetown',
-        properties: props,
+        edition: catalogAssets.find((a) => a.id === primary.source)?.edition,
+        published_at: loadedCatalogResolver?.manifest?.published_at,
+        properties: inspectionFields(props),
       };
     }
   }
@@ -2400,6 +2413,7 @@ function restoreFallbackController(prevController = null) {
     // Ignore teardown errors.
   }
   usingMapLibre = false;
+  overlayPanel.render(null);
   activeMap = createFallbackGeographicMap(mapGlHost);
   const fallbackCenter = worldToLatLon(cx, cz);
   catalogApp = exposeWindowController(
@@ -2555,7 +2569,9 @@ async function upgradeToMapLibre() {
       drawMap();
     });
     glMap.on('moveend', () => { if (!syncingToMap) update(); });
+    glMap.on('zoomend', overlayPanel.updateScale);
     glMap.on('style.load', () => {
+      overlayPanel.render(glController, activeStyleId, drawMap);
       syncCameraFromMap();
       drawMap();
       renderMapStatusBar();
