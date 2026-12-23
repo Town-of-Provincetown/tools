@@ -3585,6 +3585,9 @@ function renderLiveDetails() {
 
 let refreshPending = false;
 let expiryTimer;
+let refreshTimer;
+const refreshInterval = 300000;
+let retryDelay = 5000;
 let lastVerified;
 function setEdition(state, message) {
   operationalWeatherState = state;
@@ -3599,39 +3602,47 @@ function setEdition(state, message) {
 function expireEdition() {
   if (operationalWeatherState && Date.now() >= operationalWeatherState.expiresAt) {
     setEdition(null, 'Guidance expired. Waiting for a verified update.');
+    retryDelay = 5000;
+    void refreshOperational();
   }
 }
 
 async function refreshOperational() {
   if (simulation || refreshPending) return operationalWeatherState;
+  clearTimeout(refreshTimer);
   refreshPending = true;
   el('refresh-grid').disabled = true;
   let next;
   try {
     try {
-      next = await loadLive({previous:lastVerified});
+      // Keep a stalled initial request from consuming both attempts' time budget.
+      next = await loadLive({previous:lastVerified, signal:AbortSignal.timeout(10000)});
     } catch (error) {
       if (isOfflineNow()) throw error;
       await new Promise(resolve => setTimeout(resolve, 1500));
       next = await loadLive({previous:lastVerified});
     }
   } catch {
-    // A transient publication mismatch cannot replace a verified, unexpired edition.
-    expireEdition();
+    // Keep only an unexpired verified edition. Retry below even after both attempts fail.
   } finally {
     refreshPending = false;
     el('refresh-grid').disabled = false;
   }
-  if (next && next.expiresAt > Date.now()) {
+  const fresh = next && next.expiresAt > Date.now();
+  // Poll promptly through a delayed release, backing off during a prolonged outage.
+  const delay = fresh || isOfflineNow() ? refreshInterval : retryDelay;
+  refreshTimer = setTimeout(refreshOperational, delay);
+  retryDelay = fresh ? 5000 : Math.min(refreshInterval, retryDelay * 2);
+  if (fresh) {
     lastVerified = next;
     clearTimeout(expiryTimer);
     expiryTimer = setTimeout(expireEdition, Math.max(0, next.expiresAt - Date.now() + 25));
     setEdition(next, 'Verified ' + stampFmt.format(Date.now()) + ' · Checks every 5 min');
-  } else if (operationalWeatherState) {
+  } else if (operationalWeatherState?.expiresAt > Date.now()) {
     setEdition(operationalWeatherState, 'Refresh failed. Showing the last verified grids until expiry.');
     el('sim-badge').textContent = 'Saved forecast';
   } else {
-    setEdition(null, 'Could not verify current guidance. Check your connection or retry.');
+    setEdition(null, 'Could not verify current guidance. Retrying automatically.');
   }
   return operationalWeatherState;
 }
@@ -3651,7 +3662,6 @@ if (!simulation) {
       void refreshOperational();
     }
   });
-  setInterval(refreshOperational, 300000);
   setInterval(() => {
     expireEdition();
     if (followNow) originMs = anchor();

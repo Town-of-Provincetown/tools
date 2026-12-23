@@ -13,15 +13,24 @@ const url = new URL('harbormaster-forecast/', process.argv[2]).href;
       p.on('pageerror',e=>errors.push(e.message));
       p.setDefaultTimeout(15000);
       let bundle = release();
+      let failedPointers = 2;
       const read = id => p.textContent('#'+id);
       const ready = () => p.waitForSelector('#app-root[data-edition] #refresh-grid:enabled');
       await p.route('https://town-of-provincetown.github.io/data-catalog/data/forecasts/**', r => {
         if (!bundle) return r.abort();
         const name = new URL(r.request().url()).pathname.split('/').pop();
+        if (name === 'latest.json' && failedPointers > 0) {
+          failedPointers--;
+          return r.fulfill({status:503,headers:{'Access-Control-Allow-Origin':'*'}});
+        }
         return r.fulfill({body:bundle.files.get(name),headers:{'Access-Control-Allow-Origin':'*'}});
       });
       await p.clock.install({time:new Date(at+hour)});
       await p.goto(url);
+      await ready();
+      assert.equal(failedPointers,0);
+      assert.equal(await read('sim-badge'),'Forecast unavailable');
+      await p.clock.fastForward(5001);
       await p.waitForFunction(()=>document.querySelector('#app-root').dataset.edition);
       if (mobile) assert.equal(await p.getAttribute('#app-root','data-wind-mode'),'static');
       assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
@@ -55,6 +64,13 @@ const url = new URL('harbormaster-forecast/', process.argv[2]).href;
       await p.waitForFunction(()=>document.querySelector('#sim-badge').textContent==='Forecast unavailable');
       assert.equal(await read('press-val'),'Unavailable');
       assert.doesNotMatch(await p.locator('body').innerText(),/NaN|Infinity/);
+      // A production rollover may arrive just after expiry. Recover without a click.
+      await ready();
+      bundle = release(14);
+      await p.clock.fastForward(20001);
+      await p.waitForFunction(()=>document.querySelector('#app-root').dataset.edition);
+      assert.equal(await read('sim-badge'),'Live forecast');
+      bundle = null;
       await p.goto(url+'?time=2026-11-01T05:45:00Z');
       await ready();
       assert.equal(await read('zone'),'EDT');
