@@ -4,6 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23103950'/%3E%3Cpath d='M5 21c3-3 6-3 9 0s6 3 9 0 3-2 4-1v5H5z' fill='%2322d3ee'/%3E%3C/svg%3E">
 <title>Harbormaster Forecast · Provincetown Harbor &amp; Regional Forecast</title>
+<link rel="stylesheet" href="/design-system/kit/v1/kit.css">
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#edf3f6;color:#15384d;font:14px/1.42 system-ui,sans-serif;font-variant-numeric:tabular-nums}
@@ -158,11 +159,12 @@ html[data-embed] :is(button,input,select){font-family:inherit}
 #overlay-list input[type=range]{width:calc(100% - 48px);margin:0 8px 0 0}
 #overlay-list span{font-variant-numeric:tabular-nums}
 </style>
+<link rel="stylesheet" href="./workspace.css">
 <script src="./standalone.js"></script>
 <script src="/design-system/system.js"></script>
 <script src="/design-system/kit/v1/tool.js" data-tool="harbormaster-forecast" data-views="simulation"></script>
-<main id="app-root" data-wind-mode="animated" data-reduced-motion="no-preference">
-  <header>
+<main id="app-root" class="wb" data-wind-mode="animated" data-reduced-motion="no-preference">
+  <header class="wb-heading" data-standalone>
     <div class="group brand" data-standalone>
       <h1>Harbormaster Forecast</h1>
       <small>Provincetown Harbor &amp; Regional Forecast</small>
@@ -171,10 +173,12 @@ html[data-embed] :is(button,input,select){font-family:inherit}
 
   </header>
 
-  <div id="forecast-strip">
-    <span class="badge" id="sim-badge">Loading forecast…</span>
+  <div id="forecast-strip" class="wb-row">
+    <span class="badge" id="sim-badge" role="status">Loading forecast…</span>
     <span id="forecast-status" role="status"></span>
-    <button type="button" id="refresh-grid" class="live-only">Refresh</button>
+    <button type="button" id="refresh-grid" class="live-only wb-button">Refresh</button>
+    <button type="button" id="share-view" class="wb-button" data-kind="primary">Share view</button>
+    <span id="share-status" class="muted" aria-live="polite"></span>
     <a id="switch-mode" href="?mode=simulation">Open simulator</a>
   </div>
   <section class="controls-bar" aria-label="Map layers, styles, and regional views">
@@ -201,8 +205,7 @@ html[data-embed] :is(button,input,select){font-family:inherit}
         <span class="bar-label">Depth</span>
         <button type="button" data-unit="ft" aria-pressed="true" aria-label="Depth in feet">ft</button>
         <button type="button" data-unit="m" aria-pressed="false" aria-label="Depth in meters">m</button>
-        <button type="button" id="share-view">Share view</button>
-        <span id="share-status" class="muted" aria-live="polite"></span>
+
       </div>
     </div>
     <div class="row">
@@ -245,19 +248,9 @@ html[data-embed] :is(button,input,select){font-family:inherit}
       <div class="caption" id="caption">Loading MacMillan geography…</div>
     </div>
 
-    <aside>
-      <div class="row">
-        <div>
-          <div id="date"></div>
-          <span id="clock"></span> <span id="zone">ET</span>
-        </div>
-        <div class="group">
-          <button type="button" class="live-only" id="now">Now</button>
-          <button type="button" id="prev" aria-label="Back 15 minutes">‹</button>
-          <button type="button" id="next" aria-label="Forward 15 minutes">›</button>
-        </div>
-      </div>
-
+    <aside id="inspector" aria-label="Location and readings">
+      <button id="toggle-readings" type="button" aria-expanded="true" aria-controls="readings">Location and readings</button>
+      <div id="readings">
       <div class="section">
         <input id="address" list="addresses" placeholder="Find an address or tap the map" aria-label="Find building by address">
         <datalist id="addresses"></datalist>
@@ -357,7 +350,21 @@ html[data-embed] :is(button,input,select){font-family:inherit}
         <span id="intervals"></span>
         <small style="width:100%">Uniform what-if feet added to tide + surge only (unvalidated simulation-only scenario). Potential exposure — not observed damage · DEM vertical uncertainty (0.33 ft RMSE).</small>
       </div>
+      </div>
     </aside>
+  </div>
+
+  <div id="time-bar" class="wb-row" role="group" aria-label="Forecast time">
+        <div>
+          <div id="date"></div>
+          <span id="clock"></span> <span id="zone">ET</span>
+        </div>
+        <input type="range" id="time-cursor" aria-label="Forecast time in 15-minute steps">
+        <div class="group">
+          <button type="button" class="live-only" id="now">Now</button>
+          <button type="button" id="prev" aria-label="Back 15 minutes">‹</button>
+          <button type="button" id="next" aria-label="Forward 15 minutes">›</button>
+        </div>
   </div>
 
   <div id="map-status-bar" class="map-status-bar" aria-label="Base map attribution and notices">
@@ -370,6 +377,8 @@ html[data-embed] :is(button,input,select){font-family:inherit}
 
   <div class="legend" id="legend-bar"></div>
 
+  <details id="comparison" open>
+    <summary>Compare models</summary>
   <div class="row">
     <div class="legend">
       <b>Timeline (ET)</b>
@@ -396,6 +405,8 @@ html[data-embed] :is(button,input,select){font-family:inherit}
     <svg id="chart" aria-hidden="true"></svg>
     <input id="scrub" type="range" min="0" max="96" value="43" aria-label="Time in 15-minute steps">
   </div>
+
+  </details>
 
   <details>
     <summary>Sources, scenario assumptions &amp; limitations</summary>

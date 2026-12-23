@@ -1,3 +1,4 @@
+import { mountWorkspace } from './workspace.mjs';
 import { loadLive, createLiveProvider } from './live.mjs';
 import { mountOverlays, inspectionFields } from './overlays.mjs';
 import { loadCatalogPin } from './catalog.mjs';
@@ -94,6 +95,7 @@ const WORLD_WIDTH_FT = 2 * Math.PI * R_FT * COS0;
 const el = (id) => document.getElementById(id);
 const appRoot = el('app-root');
 const slider = el('scrub');
+const syncWorkspace = mountWorkspace(slider, draw);
 const chart = el('chart');
 const mapHost = el('map');
 const mapGlHost = el('map-gl');
@@ -2969,6 +2971,7 @@ function update() {
       wv.available ? `${wv.heightFt.toFixed(1)} ft waves` : 'waves unavailable',
     ].join(', '),
   );
+  syncWorkspace();
   el('prev').disabled = time === 0;
   el('next').disabled = time === 48;
 

@@ -1,0 +1,66 @@
+/* WoodBlock owns the frame and navigation. The map needs a flexible canvas
+   with its inspector on the right, opposite the kit's navigation rail. */
+#app-root {
+  max-width: 1600px;
+  font-variant-numeric: tabular-nums;
+  --stroke: var(--wb-line, #dfe4ec);
+  --action: var(--wb-action, #1d3fb8);
+}
+#app-root :is(button, select, input) {font-family:inherit}
+#app-root :focus-visible {outline: 3px solid var(--action); outline-offset: 2px}
+#app-root button[aria-pressed=true], #share-view {
+  background:var(--action); color:white; border-color:var(--action)
+}
+#app-root :is(.controls-bar, aside, .map-status-bar) {background:var(--wb-soft,#f5f7fb)}
+#app-root :is(.controls-bar,.top, .map-status-bar) {border-color:var(--stroke); border-radius:var(--wb-round,8px)}
+#forecast-strip {gap:6px 12px}
+#forecast-strip :is(button,a) {min-height:36px;padding:6px 10px}
+#forecast-strip a {display:flex;align-items:center;color:var(--action)}
+#forecast-status, #reading, #readings, #map-attribution {overflow-wrap:anywhere;min-width:0}
+#share-status:empty {display:none}
+#sim-badge {display:inline-flex;align-items:center;gap:6px}
+#sim-badge::before {content:"";width:9px;height:9px;background:currentColor;transform:rotate(45deg)}
+[data-mode=live][data-edition]:not([data-edition=""]) #sim-badge::before {border-radius:50%}
+#app-root[data-mode=live][data-edition=""] #sim-badge {background:var(--wb-stop-soft,#fdecea);color:var(--wb-stop,#a3271c)}
+#app-root .top {grid-template-columns:minmax(0,1fr) clamp(316px,30%,410px)}
+#inspector {min-width:0;overflow:auto;max-height:clamp(420px,57dvh,730px);scrollbar-gutter:stable}
+#map {min-height:clamp(420px,57dvh,730px)}
+#toggle-readings, #comparison summary {
+  text-align:left;font-size:14px;font-weight:650;cursor:pointer;
+  padding:8px 0;color:var(--wb-ink,#14181f)
+}
+#toggle-readings {display:flex;align-items:center;justify-content:space-between;width:100%;background:none;border:0}
+#toggle-readings::after {content:"−";font-size:18px}
+#toggle-readings[aria-expanded=false]::after {content:"+"}
+#readings .section:first-child {border:0;margin-top:0;padding-top:0}
+#time-bar {
+  display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;position:sticky;
+  bottom:0;top:0;z-index:5;background:white;padding:8px 4px;
+  border-block:1px solid var(--stroke);justify-content:space-between;
+}
+#time-bar #clock {font-size:17px}
+#time-bar button {min-width:40px;min-height:40px}
+#time-cursor {flex:1;min-width:100px;margin:0;accent-color:var(--action);cursor:ew-resize;padding:0}
+#comparison {color:inherit;font-size:inherit;margin-top:4px;border-block:1px solid var(--stroke)}
+#app-root :focus {scroll-margin-block:104px}
+@media(max-width:880px) {
+  #app-root {display:flex;flex-direction:column}
+  #app-root>* {min-width:0}
+  #app-root .top {display:contents}
+  #app-root #map {min-height:225px;height:39dvh;max-height:400px}
+  #inspector {order:2;display:block;border-radius:14px 14px 0 0;padding:5px 12px;max-height:43dvh}
+  #legend-bar, #comparison, #app-root>details {order:3}
+  #app-root .controls-bar>.row {overflow:auto;flex-wrap:nowrap;padding:5px;scroll-padding-inline:6px}
+  .controls-bar .bar-group {flex-shrink:0;flex-wrap:nowrap}
+  #app-root .controls-bar {padding:0 3px;gap:0}
+  .controls-bar button {white-space:nowrap}
+  #forecast-strip {gap:4px 6px}
+  #forecast-strip :is(button,a) {padding-inline:7px;font-size:12px}
+  #time-bar {gap:0 6px}
+  #time-bar .group {gap:5px}
+  #time-cursor {order:3;flex-basis:100%}
+}
+@media(max-width:380px) {
+  #time-bar #clock {font-size:14px}
+  #time-bar button {min-width:34px;padding:5px}
+}
