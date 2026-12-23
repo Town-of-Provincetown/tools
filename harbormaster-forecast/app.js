@@ -2,8 +2,8 @@ import { mountWorkspace } from './workspace.mjs';
 import { loadLive, createLiveProvider } from './live.mjs';
 import { mountOverlays, inspectionFields } from './overlays.mjs';
 import { loadCatalogPin } from './catalog.mjs';
-import {
 import { connectViews } from './public-views.mjs';
+import {
   BENCHMARK_STATION,
   DEM_UNCERTAINTY_NOTICE,
   EXPOSURE_NOTICE,

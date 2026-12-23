@@ -26,9 +26,20 @@ export function connectViews({select, embedded, render, readTime, status}) {
   let child;
   let applied;
   let pending;
+  let hydrated = false;
   for (const [id, recipe] of Object.entries(recipes)) select.add(new Option(recipe.label,id));
 
-  function apply(fields) {
+  function apply(fields, fromShell = false) {
+    if (fromShell) {
+      hydrated = true;
+      if (pending) {
+        const {view, time, mode} = pending;
+        pending = undefined;
+        // Let the kit finish acknowledging the preceding request first.
+        queueMicrotask(() => child.change({view,time},mode));
+        return;
+      }
+    }
     const {view='harbor', time='now'} = fields;
     const query = new URLSearchParams({time, view}).toString();
     // Acknowledging an edit must not reset the camera or other working controls.
@@ -40,11 +51,6 @@ export function connectViews({select, embedded, render, readTime, status}) {
         ? 'Terrain and weather context only. This view does not predict flooding.'
         : 'The address shares this preset and time. Use Share for custom map settings.';
     }
-    if (pending) {
-      const edit = pending;
-      pending = undefined;
-      setTimeout(() => write(...edit), 0);
-    }
   }
 
   function write(view, time, mode) {
@@ -53,7 +59,10 @@ export function connectViews({select, embedded, render, readTime, status}) {
     if (mode === 'push') apply({view,time});
     applied = query;
     if (embedded) {
-      if (child && !child.change({view,time},mode)) pending = [view,time,mode];
+      if (!hydrated || !child.change({view,time},mode)) {
+        pending = {view,time,mode};
+        if (!hydrated) status.textContent = 'Use Share view to copy a standalone link.';
+      }
     } else {
       history[mode + 'State'](history.state,'','?' + query);
     }
@@ -64,12 +73,12 @@ export function connectViews({select, embedded, render, readTime, status}) {
   };
   if (embedded) {
     import('/design-system/kit/state/v1.js').then(({publicState,childState}) => {
-      child = childState({tool:'harbormaster-forecast',path:'home',codec:publicState(schema),render:apply});
+      child = childState({tool:'harbormaster-forecast',path:'home',codec:publicState(schema),render:fields => apply(fields,true)});
     }).catch(() => { status.textContent = 'Shared views unavailable. Use the standalone map.'; });
   } else {
     function restore() {
       const params = new URLSearchParams(location.search);
-      if (!params.has('view') && !applied) return;
+      if (!params.has('view') && !applied && !(params.size === 1 && params.has('time'))) return;
       const state = decode(location.search.slice(1));
       apply(state || {});
       if (!state) status.textContent = 'Invalid view. Showing Harbor overview.';
