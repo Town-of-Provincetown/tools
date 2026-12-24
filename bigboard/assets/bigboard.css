@@ -1,5 +1,4 @@
-/* Town Design Explorer, design-system ccc6c73. See explorer/style.css and studies.js. */
-/* Bigboard Pages publishes one stylesheet. Tokens and fonts from design-system ccc6c73. */
+/* Local fallbacks for standalone use. Shared motion.css loads the current family colors. */
 :root {
   --ppc-water-action: #1647CB;
   --ppc-water-core: #1955FF;
@@ -2168,3 +2167,9 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 */
+
+/* Keep family colors on controls, separate from repository health. */
+#pipeline-title #repo-count {color:var(--ppc-water-action);background:#eef5ff}
+#views button[aria-pressed=true] {background:var(--ppc-land-action);color:white;box-shadow:none}
+#refresh:enabled {background:var(--ppc-services-action)}
+#refresh:enabled:hover {background:color-mix(in srgb,var(--ppc-services-action) 85%,black)}

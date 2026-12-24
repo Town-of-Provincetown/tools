@@ -869,6 +869,7 @@ function renderLayerOptions() {
     lbl.className = 'chip-check';
     const cb = document.createElement('input');
     cb.type = 'checkbox';
+    cb.setAttribute('data-wb-check', '');
     cb.checked = windIsobars;
     cb.onchange = () => {
       windIsobars = cb.checked;
@@ -890,6 +891,7 @@ function renderLayerOptions() {
     shLbl.className = 'chip-check';
     const shCb = document.createElement('input');
     shCb.type = 'checkbox';
+    shCb.setAttribute('data-wb-check', '');
     shCb.checked = pressureOpts.shading;
     shCb.onchange = () => {
       pressureOpts.shading = shCb.checked;
@@ -901,6 +903,7 @@ function renderLayerOptions() {
     trLbl.className = 'chip-check';
     const trCb = document.createElement('input');
     trCb.type = 'checkbox';
+    trCb.setAttribute('data-wb-check', '');
     trCb.checked = pressureOpts.track;
     trCb.onchange = () => {
       pressureOpts.track = trCb.checked;
@@ -930,6 +933,7 @@ function renderLayerOptions() {
       lbl.className = 'chip-check';
       const cb = document.createElement('input');
       cb.type = 'checkbox';
+      cb.setAttribute('data-wb-check', '');
       cb.checked = combinedOverlays[key];
       cb.onchange = () => {
         combinedOverlays[key] = cb.checked;
@@ -2731,6 +2735,7 @@ function modelList() {
     row.className = 'model-row' + (m === wTop ? ' is-mapped' : '');
     const box = document.createElement('input');
     box.type = 'checkbox';
+    box.setAttribute('data-wb-check', '');
     box.checked = enabledWind.has(m);
     box.disabled = box.checked && enabledWind.size === 1;
     box.style.accentColor = provider.windModels[m][3];
@@ -2795,6 +2800,7 @@ function modelList() {
     row.className = 'model-row' + (m === vTop ? ' is-mapped' : '');
     const box = document.createElement('input');
     box.type = 'checkbox';
+    box.setAttribute('data-wb-check', '');
     box.checked = enabledWave.has(m);
     box.disabled = box.checked && enabledWave.size === 1;
     box.style.accentColor = meta.color;

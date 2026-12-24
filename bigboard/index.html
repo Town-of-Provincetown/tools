@@ -10,6 +10,8 @@
     />
     <title>Bigboard · Town of Provincetown</title>
     <link rel="stylesheet" href="./assets/bigboard.css" />
+    <link rel="stylesheet" href="/design-system/kit/v1/motion.css" />
+    <script defer src="/design-system/kit/v1/motion.js"></script>
     <script src="/design-system/kit/v1/tool.js" data-tool="bigboard"></script>
   </head>
   <body>
@@ -151,8 +153,8 @@
     <main class="outer">
       <section class="box" aria-labelledby="pipeline-title">
         <div class="between boxhead">
-          <h2 id="pipeline-title">Repository pipelines <span class="count" id="repo-count"></span></h2>
-          <div class="group row" role="group" aria-label="Show repositories" id="views" hidden>
+          <h2 id="pipeline-title">Repository pipelines <span class="count" id="repo-count" data-wb-reading></span></h2>
+          <div class="group row" role="group" aria-label="Show repositories" id="views" data-wb-slide hidden>
             <button aria-pressed="true" data-view="all">All work</button>
             <button aria-pressed="false" data-view="attention">Needs attention</button>
           </div>
