@@ -121,7 +121,7 @@ export function validTimes(state,rows) {
 }
 
 // A pinned, separate index. Never treat later retrieval as an original capture.
-export const agencyIndex = '23cdfef0a8b9be3272bbffb4746d70c525976f6a41acc3f0afb6eafa1bb1da76';
+export const agencyIndex = 'a57b69162111d4ecb972c4f55e14c63aa14237fb269d2eacc884932635901189';
 
 function checkAgency(doc) {
   requireValid(doc.version===1 && doc.source==='agency-backfill' &&

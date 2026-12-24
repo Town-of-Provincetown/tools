@@ -6,7 +6,7 @@ Use **Open simulator** for the separate fictional storm and flood scenario. Shar
 
 ## Forecast history
 
-[History and pinned links](HISTORY.md) replay verified editions from December 23, 2026 UTC onward, with gaps where model or station coverage is missing. Use **Agency records** for December 21–23, 2026 UTC readings retrieved later. These reconstructed records stay separate from the forecasts as issued.
+[History and pinned links](HISTORY.md) replay verified editions from December 23, 2026 UTC onward, with gaps where model or station coverage is missing. Use **Agency records** for December 14–23, 2026 UTC readings retrieved later. These reconstructed records stay separate from the forecasts as issued.
 
 ## Current stations (#47)
 
@@ -88,3 +88,19 @@ Forecast uses the kit v1 heading, action and row components. The shell owns sect
 The sticky time control mirrors the comparison chart cursor. Only the original slider updates Forecast time, so UTC, Eastern time, simulation and shared links use the same conversion. Collapsing the chart keeps the map, selection and timeline mounted. Closing a reading with Escape returns focus to the disclosure, except inside editable controls. The timeline, map legends and scale stay local to Forecast.
 
 For the workspace smoke test, serve the Tools production tree under `/tools/`, the Design System under `/design-system/` and the WoodBlock site under `/woodblock/` on one loopback origin. Run `node tests/workspace.cjs http://127.0.0.1:8736/ /tmp` with Playwright Core and Chrome available. The optional second argument is an existing screenshot directory. These screenshots use deterministic weather fixtures and are unsuitable for operational guidance.
+
+## Verify a public spatial update
+
+Read the [spatial pointer](https://town-of-provincetown.github.io/data-catalog/data/forecasts/spatial/latest.json)
+and record its SHA-256, previous digest and the successful Catalog Pages run.
+From this folder, with Chrome and Playwright Core installed, run
+`node tests/production-pier.cjs "$SHA256" "$UTC"`. Choose an exact UTC
+quarter hour in the next 48 hours, such as `2026-12-24T12:00:00Z` for
+the December 24 verification. The check opens clean Forecast, WoodBlock
+and Forecast Data pages and compares MacMillan Pier wind, pressure and waves
+at the same valid instant. It checks the displayed precision of each map value.
+A failure at a quarter-hour boundary warrants a fresh read of all three pages.
+
+Repeat at the same UTC instant after the next automatic advance. The second
+pointer must identify the first digest as its predecessor. Confirm the scheduled
+publisher requested each run. A redeploy of the same grids does not count.
