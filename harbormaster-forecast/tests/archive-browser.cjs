@@ -42,6 +42,12 @@ const assert=require('node:assert/strict');
       await get('archive-next').click();
       assert.match(await get('wind-value').textContent(),/16.00 kt/);
       assert.doesNotMatch(await get('archive-stations').innerText(),/8.1 ft/);
+      await get('archive-filter').selectOption('observed');
+      assert.equal(await get('archive-valid').inputValue(),entry.captured_at);
+      assert.equal(await get('archive-valid option').count(),1);
+      assert(await get('archive-next').isDisabled());
+      await get('archive-filter').selectOption('wind');
+      assert.match(await get('wind-value').textContent(),/16.00 kt/);
       const href=await get('archive-link').getAttribute('href');
       assert(href.includes(entry.sha256));
       if(!embedded){

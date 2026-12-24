@@ -6,6 +6,7 @@ export function mountArchive({el,clear,show,windOrder,waveOrder}) {
   const day=el('archive-day'), edition=el('archive-edition'), valid=el('archive-valid');
   const wind=el('archive-wind'), wave=el('archive-wave'), link=el('archive-link');
   const panel=el('archive-stations'), sources=el('archive-credits');
+  const filter=el('archive-filter');
   const prev=el('archive-prev'),next=el('archive-next');
   function step(n) {
     const i=valid.selectedIndex+n;
@@ -21,7 +22,8 @@ export function mountArchive({el,clear,show,windOrder,waveOrder}) {
   function reset(message) {
     frame=null;
     valid.replaceChildren();
-    valid.disabled=prev.disabled=next.disabled=true;
+    filter.disabled=valid.disabled=prev.disabled=next.disabled=true;
+    filter.value='all';
     sources.hidden=true;
     sources.replaceChildren();
     panel.textContent='Historical stations · unavailable';
@@ -34,22 +36,36 @@ export function mountArchive({el,clear,show,windOrder,waveOrder}) {
     reset('Checking archived forecasts…');
     return AbortSignal.any([controller.signal,AbortSignal.timeout(30000)]);
   }
-  function listTimes(pinTime) {
-    const times=validTimes(frame.state,rows);
+  function listTimes(pinTime, strict=false) {
+    const retained=validTimes(frame.state,rows);
     const coverage=(asset,model)=>{
       const m=frame.state.packs[asset].models[model];
       return new Set(m.valid_times.filter(t=>Date.parse(t)>=Date.parse(m.issued_at)).map(Date.parse));
     };
     const atmosphere=coverage('weather.wind-10m',labels.wind[wind.value]);
     const waves=coverage('weather.waves',labels.waves[wave.value]);
+    const observations=rows.filter(row=>row.kind==='observation');
+    const matches={
+      all:()=>true,
+      wind:t=>atmosphere.has(Date.parse(t)),
+      waves:t=>waves.has(Date.parse(t)),
+      observed:t=>observations.some(row=>row.points.get(t)),
+    };
+    for (const option of filter.options) option.disabled=!retained.some(matches[option.value]);
+    if (filter.selectedOptions[0]?.disabled) filter.value='all';
+    filter.disabled=false;
+    const times=retained.filter(matches[filter.value]);
     const options=times.map(at=>{
       const sources=[];
       if (atmosphere.has(Date.parse(at))) sources.push('wind');
       if (waves.has(Date.parse(at))) sources.push('waves');
-      if (rows.some(row=>row.points.get(at))) sources.push('stations');
+      if (matches.observed(at)) sources.push('observations');
+      else if (rows.some(row=>row.points.get(at))) sources.push('station guidance');
       return new Option(easternHistory(at)+' · '+(sources.join(', ') || 'other models'),at);
     });
     valid.replaceChildren(...options);
+    if (!strict && pinTime && !times.includes(pinTime))
+      pinTime=times.find(t=>t>=pinTime) ?? times.at(-1);
     const future=times.filter(t=>t>=frame.doc.captured_at);
     valid.value=pinTime ?? future.find(t=>atmosphere.has(Date.parse(t))) ?? future[0] ?? times.at(-1);
     if (!valid.value) return reset(pinTime?'The requested time was not retained.':'No valid times in this edition.');
@@ -114,12 +130,12 @@ export function mountArchive({el,clear,show,windOrder,waveOrder}) {
         sources.append(node);
       }
       sources.hidden=false;
-      listTimes(pinTime);
+      listTimes(pinTime,true);
     } catch {
       if (signal.reason?.name!=='AbortError') reset('Could not verify this archived edition.');
     }
   }
-  async function chooseDay(restore=false) {
+  async function chooseDay(restore=false, initial=false) {
     const signal=start();
     edition.replaceChildren();
     edition.disabled=true;
@@ -127,6 +143,12 @@ export function mountArchive({el,clear,show,windOrder,waveOrder}) {
     try {
       const result=await dayEditions(day.value,signal);
       signal.throwIfAborted();
+      // Before the first UTC publication of the day, open yesterday's list.
+      // Explicit dates and pins must always show their own coverage or gap.
+      if (initial && !result.length) {
+        day.value=new Date(Date.parse(day.value+'T00:00:00Z')-86400000).toISOString().slice(0,10);
+        return chooseDay();
+      }
       entries=result;
       if (!entries.length) return reset('No retained editions for this UTC day.');
       for (const e of entries) edition.add(new Option(easternHistory(e.captured_at),e.sha256));
@@ -149,7 +171,7 @@ export function mountArchive({el,clear,show,windOrder,waveOrder}) {
   }
   day.onchange=()=>{unpin();return chooseDay()};
   edition.onchange=()=>{unpin();return chooseEdition()};
-  wind.onchange=wave.onchange=()=>{if(frame)listTimes(valid.value)};
+  filter.onchange=wind.onchange=wave.onchange=()=>{if(frame)listTimes(valid.value)};
   valid.onchange=render;
-  return chooseDay(pinned);
+  return chooseDay(pinned,!pinned && !pin.has('day'));
 }

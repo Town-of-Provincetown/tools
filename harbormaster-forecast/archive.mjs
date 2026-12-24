@@ -96,7 +96,7 @@ export function stationRows({doc,stations}) {
     if (!s || s.synthetic || s.station!==station || s.kind!==kind || s.units!==units
       || s.datum!==datum || (epoch && s.epoch!==epoch) || !Array.isArray(s.points)
       || !['fresh','stale'].includes(s.status) || (kind==='forecast' && (!instant(issue) || issue>retrieved)))
-      return {name,points};
+      return {name,kind,points};
     for (const p of s.points) {
       if (!instant(p.valid_at) || (kind==='observation' && p.valid_at>retrieved)
         || (issue && p.valid_at<issue)) continue;
@@ -108,7 +108,7 @@ export function stationRows({doc,stations}) {
       points.set(p.valid_at,[p.value,units,datum,epoch,quality || 'quality unreported',
         p.quality?.qualifier, s.status==='stale'?'stale at capture':''].filter(v=>v!==undefined && v!==null && v!=='').join(' '));
     }
-    return {name,points,issue,retrieved,attribution:s.attribution};
+    return {name,kind,points,issue,retrieved,attribution:s.attribution};
   });
 }
 

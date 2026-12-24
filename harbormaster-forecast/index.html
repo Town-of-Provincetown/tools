@@ -192,6 +192,14 @@ html[data-embed] :is(button,input,select){font-family:inherit}
     <div class="row">
       <label>Capture date (UTC) <input id="archive-day" type="date" required></label>
       <label>Captured (Eastern) <select id="archive-edition" disabled></select></label>
+      <label>Show times with
+        <select id="archive-filter" disabled>
+          <option value="all">All samples</option>
+          <option value="wind">Wind</option>
+          <option value="waves">Waves</option>
+          <option value="observed">Observations</option>
+        </select>
+      </label>
       <div class="archive-steps">
         <button id="archive-prev" type="button" aria-label="Previous retained time" disabled>‹</button>
         <label>Valid time (Eastern) <select id="archive-valid" disabled></select></label>

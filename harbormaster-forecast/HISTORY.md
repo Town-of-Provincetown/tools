@@ -3,6 +3,10 @@
 The History destination uses a separate clock, no live refresh and no simulated data.
 Select a UTC capture day, a published edition (Eastern time), a retained valid time
 and the atmospheric and wave models. Capture time is the release completion time.
+Before the first publication of a UTC day the initial view checks the previous day.
+Explicit date selections and pinned links never fall back. Use Show times with
+to step through the selected wind or wave model or actual observation times.
+The filter narrows the time picker only. The pin retains the chosen time.
 Check issuance for each model in the inspector, since one publication may contain
 several cycles. An available edition can have no station samples. A prediction
 is separate from an observed measurement. Historical coverage does not establish

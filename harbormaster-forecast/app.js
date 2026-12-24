@@ -278,7 +278,7 @@ const cursorIso = t => new Date(utcMs(t)).toISOString().replace(/\.000Z$/, 'Z');
 const eastern = options => new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', ...options });
 const dateFmt = eastern({ weekday: 'short', month: 'short', day: 'numeric' });
 const timeFmt = eastern({ hour: 'numeric', minute: '2-digit' });
-const stampFmt = eastern({ month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
+const stampFmt = eastern({ ...(historical ? {year:'numeric'} : {}), month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
 const day = t => dateFmt.format(utcMs(t));
 const clock = t => timeFmt.format(utcMs(t));
 const pier = latLonToWorld(42.0497, -70.1822);
@@ -3596,7 +3596,7 @@ function renderLiveDetails() {
     const age = Math.max(0, Math.floor((Date.now() - Date.parse(m.issued_at))/60000));
     const view = m.views[region()];
     line.textContent = model + ' ' + layer + ' · ' + stampFmt.format(Date.parse(m.issued_at))
-      + ' · ' + Math.floor(age/60) + 'h ' + age%60 + 'm ago';
+      + (historical ? '' : ' · ' + Math.floor(age/60) + 'h ' + age%60 + 'm ago');
     line.title = 'Run ' + m.run_id + ' · ' + view.coverage.status + ' coverage · valid through '
       + stampFmt.format(Date.parse(m.valid_times.at(-1)));
     details.append(line);
