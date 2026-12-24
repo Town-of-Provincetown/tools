@@ -1,24 +1,30 @@
 // The real-time station clock never follows a simulated storm or extra-water slider.
 import {startWaterChart} from './station-chart.mjs';
-import {stationUrls, stationReadings} from './stations.mjs';
+import {watchStations} from './station-poll.mjs';
+import {stationReadings} from './stations.mjs';
 import {convertWaterLevel, EXPOSURE_NOTICE, DEM_UNCERTAINTY_NOTICE} from './maps/flood.mjs';
 
 const stamp = new Intl.DateTimeFormat('en-US', {timeZone:'America/New_York',
   month:'short', day:'numeric', hour:'numeric', minute:'2-digit', timeZoneName:'short'});
 const clock = iso => stamp.format(Date.parse(iso));
 const rows = [
-  ['obs-usgs','water.observed-usgs-macmillan','USGS MacMillan'],
-  ['obs-pvhm3','water.observed','NOAA PVHM3'],
-  ['obs-kpvc','wind.observed','NWS KPVC'],
-  ['obs-tide','water.astronomical','NOAA 8446121 predicted tide'],
-  ['obs-forecast','water.forecast','PVHM3 forecast'],
+  ['obs-usgs','water.observed-usgs-macmillan','USGS MacMillan','usgs'],
+  ['obs-pvhm3','water.observed','NOAA PVHM3','pvhm3'],
+  ['obs-kpvc','wind.observed','NWS KPVC','kpvc'],
+  ['obs-tide','water.astronomical','NOAA 8446121 predicted tide','coops'],
+  ['obs-forecast','water.forecast','PVHM3 forecast','pvhm3'],
 ];
 
-export function stationPanel(feeds, now, threshold, location) {
+export function stationPanel(feeds, now, threshold, location, rateLimits = {}) {
   const lines = {};
   let count = 0;
-  for (const [id, key, source] of rows) {
+  for (const [id, key, source, provider] of rows) {
     const series = feeds[key];
+    if (rateLimits[provider] > now) {
+      lines[id] = source + ' · Unavailable · provider rate limit · retry after ' +
+        stamp.format(rateLimits[provider]);
+      continue;
+    }
     const basis = series.datum ? ' ' + series.datum + ' (' + series.epoch + ')' : '';
     const reference = series.reference_at ? ' · ' +
       ({forecast:'issued ', astronomical:'retrieved ', observation:''}[series.kind]) + clock(series.reference_at) : '';
@@ -82,11 +88,11 @@ export function stationPanel(feeds, now, threshold, location) {
 
 export function startStationPanel(el) {
   const draw = startWaterChart(el);
-  const data = {};
+  const data = {}, rateLimits = {};
   let feeds, threshold, location;
   function render() {
     if (!feeds) return;
-    const lines = stationPanel(feeds, Date.now(), threshold, location);
+    const lines = stationPanel(feeds, Date.now(), threshold, location, rateLimits);
     for (const [id, line] of Object.entries(lines)) {
       const node = el(id);
       if (node.textContent !== line) node.textContent = line;
@@ -97,26 +103,13 @@ export function startStationPanel(el) {
     draw(feeds);
   }
   let tideFetched;
-  async function poll(key, delay) {
-    const start = Date.now();
-    let next = delay;
-    try {
-      const response = await fetch(stationUrls(start)[key], {
-        credentials:'omit', cache:'no-store', signal:AbortSignal.timeout(12000),
-      });
-      if (response.status === 429) next = Math.max(2 * delay, Number(response.headers.get('Retry-After')) * 1000 || 0);
-      data[key] = response.ok ? await response.json() : null;
-      if (key === 'coops') tideFetched = start;
-    } catch {
-      data[key] = null;
-    }
+  watchStations((key,result) => {
+    data[key] = result.data;
+    rateLimits[key] = result.limits ? result.next : 0;
+    if (key === 'coops') tideFetched = result.start;
     feeds = stationReadings(data, tideFetched);
     refresh();
-    setTimeout(() => poll(key, delay), next);
-  }
-  for (const [key, minutes] of Object.entries({usgs:10, pvhm3:10, coops:60, kpvc:5})) {
-    void poll(key, minutes * 60000);
-  }
+  });
   setInterval(refresh, 15000);
   document.addEventListener('visibilitychange', refresh);
   return (value, point) => {

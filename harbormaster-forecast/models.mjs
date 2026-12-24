@@ -1,5 +1,6 @@
 import {models, refresh, reading} from './feeds.mjs';
-import {alignWaterAtCursor} from './forecast-client.mjs';
+import {watchStations} from './station-poll.mjs';
+import {alignWaterAtCursor, parsePvhm3Stageflow, parseCoopsPredictions} from './forecast-client.mjs';
 
 const el = id=>document.getElementById(id);
 const quarter = 900000;
@@ -7,6 +8,7 @@ const anchor = ()=>Math.floor(Date.now()/quarter)*quarter;
 const eastern = new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',
   hour:'numeric',minute:'2-digit',timeZoneName:'short'});
 const stamp = t=>eastern.format(new Date(t));
+let gauge, tides, tideFetched;
 let snapshot, start = anchor(), loading = false;
 
 function row(group, label, value, note) {
@@ -33,7 +35,7 @@ function render() {
   el('time').textContent=stamp(time);
   el('cursor').setAttribute('aria-valuetext',stamp(time));
   if(!snapshot) return;
-  const {feeds,gauge,tides,checked}=snapshot;
+  const {feeds,checked}=snapshot;
   let count=0;
   for(const [layer,group] of Object.entries(models)) {
     el(layer).replaceChildren();
@@ -55,13 +57,14 @@ function render() {
   el('water').replaceChildren();
   const w=alignWaterAtCursor(gauge,tides,iso);
   const obs=w.observed_latest;
-  const fresh=(date,age)=>Date.parse(date)>=Date.now()-age && Date.parse(date)<=Date.now()+300000;
+  const fresh=(date,age)=>Date.parse(date)>Date.now()-age && Date.parse(date)<=Date.now()+300000;
   const ft=v=>Number.isFinite(v)?v.toFixed(2)+' ft':null;
   row('water','Latest gauge',fresh(obs?.valid_time,1200000)?ft(obs.stage_ft_mllw):null,
-    obs?'Last observation '+stamp(obs.valid_time):'PVHM3 offline');
+    gauge===undefined?'Checking PVHM3…':obs?'Last observation '+stamp(obs.valid_time):'PVHM3 offline');
   row('water','Tide + surge',fresh(w.forecast_issued_at,21600000)?ft(w.forecast_stage_ft_mllw):null,
-    w.forecast_issued_at?'PVHM3 issued '+stamp(w.forecast_issued_at):'Missing NOAA issuance time');
-  row('water','Predicted tide',Date.now()-checked<86400000?ft(w.astro_tide_ft_mllw):null,'NOAA 8446121 · astronomical');
+    gauge===undefined?'Checking PVHM3…':w.forecast_issued_at?'PVHM3 issued '+stamp(w.forecast_issued_at):'Missing NOAA issuance time');
+  row('water','Predicted tide',Date.now()-tideFetched<86400000?ft(w.astro_tide_ft_mllw):null,
+    tides===undefined?'Checking NOAA 8446121…':'NOAA 8446121 · astronomical');
   el('status').textContent=(loading?'Checking…':'Checked '+stamp(checked))+' · '+count+'/11 model readings';
 }
 
@@ -82,7 +85,22 @@ el('cursor').oninput=render;
 el('refresh').onclick=reload;
 el('now').onclick=()=>{start=anchor();el('cursor').value=0;render();};
 setInterval(render,30000);
-setInterval(reload,300000);
+// The model table never waits for a slow station. Both Forecast views
+// share the same station cadence and keep the original tide request clock.
+watchStations((key,{data,start:requestedAt})=>{
+  let parsed=null;
+  if (data && !data.synthetic) {
+    try { parsed=key==='pvhm3'?parsePvhm3Stageflow(data):parseCoopsPredictions(data); }
+    catch { /* Invalid agency data stays unavailable. */ }
+  }
+  if (key==='pvhm3') gauge=parsed;
+  else {
+    tides=parsed;
+    tideFetched=requestedAt;
+  }
+  render();
+},['pvhm3','coops']);
+setInterval(()=>{if(!document.hidden) reload()},300000);
 document.addEventListener('visibilitychange',()=>{
   if(!document.hidden && (!snapshot || Date.now()-snapshot.checked>=300000)) reload();
 });

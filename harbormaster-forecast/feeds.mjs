@@ -1,5 +1,5 @@
 // forecast-client.mjs is the Town catalog reference client, pinned at e7a9193.
-import {PVHM3_STAGEFLOW_URL, buildCoopsUrl, parsePvhm3Stageflow, parseCoopsPredictions,
+import {PVHM3_STAGEFLOW_URL,
   evaluateLayerAtCursor} from './forecast-client.mjs';
 import {
   SPATIAL_WEATHER_ASSET_IDS,
@@ -49,8 +49,6 @@ async function loadModel(index, dataset, previous) {
 
 export async function refresh(previous={}) {
   const index = read(root+'index.json').catch(()=>null);
-  const gauge = read(PVHM3_STAGEFLOW_URL).then(data=>parsePvhm3Stageflow(data)).catch(()=>null);
-  const tides = read(buildCoopsUrl()).then(parseCoopsPredictions).catch(()=>null);
   const feeds = {};
   const catalog = await index;
   await Promise.all(Object.entries(models).flatMap(([layer,group])=>Object.keys(group).map(async id=>{
@@ -58,7 +56,7 @@ export async function refresh(previous={}) {
     try { feeds[key] = await loadModel(catalog,key,previous.feeds?.[key]); }
     catch (error) { feeds[key] = {error:error.message}; }
   })));
-  return {feeds, gauge:await gauge, tides:await tides, checked:Date.now()};
+  return {feeds, checked:Date.now()};
 }
 
 export function reading(feed, cursorUtcIso) {

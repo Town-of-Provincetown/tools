@@ -236,7 +236,6 @@ function loadScriptWithFallback(urls, globalName, timeoutMs = 3500) {
   });
 }
 
-const { pin } = await loadCatalogPin();
 // The kit routes views by hash, including WoodBlock’s Open directly links.
 // Standalone shared URLs retain their explicit mode and map state.
 const simulationView = () => location.hash.split('/')[0] === '#simulation';
@@ -244,6 +243,15 @@ const historyView = () => location.hash === '#history';
 const historical = historyView();
 const mode = new URLSearchParams(location.search).get('mode');
 const simulation = !historical && (window.woodblockKit?.embedded || !mode ? simulationView() : mode === 'simulation');
+// Begin verification before optional map downloads. Attach the rejection handler
+// immediately because the UI can still be initializing when the request fails.
+let firstWeather = simulation || historical ? null
+  : loadLive({signal: AbortSignal.timeout(10000)}).catch(() => null);
+const buildings = fetchJsonSafe('./maps/buildings-index.json', 4000)
+  .then(buildLocalMap).catch(() => null);
+const pin = simulation
+  ? (await loadCatalogPin(url => fetch(url, {signal: AbortSignal.timeout(2500)}))).pin
+  : null;
 // Each mode owns a different clock, feed lifecycle and map. Restart the child
 // when the kit replaces its hash, leaving browser history to the shell.
 if (window.woodblockKit?.embedded) {
@@ -327,23 +335,27 @@ try {
   // Ignore manifest prefetch failure; offline paths remain ready
 }
 
-const data = await fetchJsonSafe('./maps/buildings-index.json', 4000);
-const [reachCoreRes, reachTownRes, demCoreRes, demTownRes] = await Promise.all([
+const flood = Promise.all([
   fetchBinaryGridWithFallback(pinnedManifestUrls['flood.reach-core'], './maps/flood/reach_core.bin', FLOOD_GRID_SPECS.core),
   fetchBinaryGridWithFallback(pinnedManifestUrls['flood.reach-town'], './maps/flood/reach_town.bin', FLOOD_GRID_SPECS.town),
   fetchBinaryGridWithFallback(pinnedManifestUrls['flood.dem-core'], './maps/flood/dem_core.bin', FLOOD_GRID_SPECS.core),
   fetchBinaryGridWithFallback(pinnedManifestUrls['flood.dem-town'], './maps/flood/dem_town.bin', FLOOD_GRID_SPECS.town),
-]);
+].map(request => request.catch(() => null)));
 
-let coreReachGrid = reachCoreRes.grid;
-let townReachGrid = reachTownRes.grid;
-let coreDemGrid = demCoreRes.grid;
-let townDemGrid = demTownRes.grid;
-const gridSourceMode = reachCoreRes.source;
+let coreReachGrid, townReachGrid, coreDemGrid, townDemGrid;
+let gridSourceMode = 'pending';
+function installFlood([core, town, demCore, demTown]) {
+  coreReachGrid = core?.grid;
+  townReachGrid = town?.grid;
+  coreDemGrid = demCore?.grid;
+  townDemGrid = demTown?.grid;
+  gridSourceMode = core?.source || 'unavailable';
+}
 
 function reach(x, z) {
   const fine = Math.abs(x) < 7984 && Math.abs(z) < 5984;
   const g = fine ? coreReachGrid : townReachGrid;
+  if (!g) return NaN;
   const valNavd88 = sampleGridBilinear(g, x, z);
   if (!Number.isFinite(valNavd88)) return NaN;
   return convertWaterLevel(valNavd88, 'NAVD88', 'MLLW', { epoch: '1988' }).value_ft;
@@ -367,39 +379,50 @@ function shape(points) {
   return path;
 }
 
-const homes = (data.homes || []).map((entry) => {
-  const isArr = Array.isArray(entry);
-  const id = isArr ? entry[0] : (entry.id || entry.struct_id);
-  const addr = isArr ? entry[1] : entry.addr;
-  const x = isArr ? entry[2] : entry.x;
-  const z = isArr ? entry[3] : entry.z;
-  const ring = isArr ? entry[4] : entry.ring;
-  const path = shape(ring);
-  path.closePath();
-  return {
-    id,
-    struct_id: id,
-    loc_id: isArr ? null : (entry.loc_id ?? null),
-    addr,
-    neighborhood: isArr ? null : (entry.neighborhood ?? null),
-    use_desc: isArr ? null : (entry.use_desc ?? null),
-    bldg_val: isArr ? null : (entry.bldg_val ?? null),
-    total_val: isArr ? null : (entry.total_val ?? null),
-    ground_ft: isArr ? null : (entry.ground_ft ?? null),
-    x,
-    z,
-    ring,
-    path,
-    r: Math.max(...ring.map(([a, b]) => Math.hypot(a - x, b - z))),
-  };
-});
+function buildLocalMap(data) {
+  const homes = (data.homes || []).map((entry) => {
+    const isArr = Array.isArray(entry);
+    const id = isArr ? entry[0] : (entry.id || entry.struct_id);
+    const addr = isArr ? entry[1] : entry.addr;
+    const x = isArr ? entry[2] : entry.x;
+    const z = isArr ? entry[3] : entry.z;
+    const ring = isArr ? entry[4] : entry.ring;
+    const path = shape(ring);
+    path.closePath();
+    return {
+      id,
+      struct_id: id,
+      loc_id: isArr ? null : (entry.loc_id ?? null),
+      addr,
+      neighborhood: isArr ? null : (entry.neighborhood ?? null),
+      use_desc: isArr ? null : (entry.use_desc ?? null),
+      bldg_val: isArr ? null : (entry.bldg_val ?? null),
+      total_val: isArr ? null : (entry.total_val ?? null),
+      ground_ft: isArr ? null : (entry.ground_ft ?? null),
+      x,
+      z,
+      ring,
+      path,
+      r: Math.max(...ring.map(([a, b]) => Math.hypot(a - x, b - z))),
+    };
+  });
 
-const roads = data.roads.map(([name, width, pts]) => ({
-  name,
-  width,
-  path: shape(pts),
-  pts,
-}));
+  const roads = data.roads.map(([name, width, pts]) => ({
+    name,
+    width,
+    path: shape(pts),
+    pts,
+  }));
+
+  return {homes, roads};
+}
+
+// Only simulations and links to specific properties require the building
+// lookup before initial selection. Live and archived pier readings do not.
+const needsProperty = simulation || /[?&]feature(Id)?=/.test(location.search);
+const localMap = needsProperty ? await buildings : null;
+let {homes, roads} = localMap || {homes:[], roads:[]};
+if (simulation) installFlood(await flood);
 
 // Precompute catalog-derived regional land Path2Ds in world coordinates (from maps/land-mask.mjs)
 const landShapes = LAND_POLYGONS.map((poly) => ({
@@ -445,16 +468,12 @@ let start = 0;
 let time = simulation ? 10.75 : 0;
 let followNow = !simulation && !historical && !decodedInitialView?.time;
 let liveStatus = 'Checking the published grids…';
-let selected =
-  homes.find((b) => b.addr === pin.simulation.default_address) || homes[0];
+let selected = simulation
+  ? homes.find(b => b.addr === pin.simulation.default_address) || homes[0] || null
+  : null;
 let lastProperty = selected;
-let point = { x: selected.x, z: selected.z };
-let pointIsLocal = true;
-if (!simulation) {
-  selected = lastProperty = null;
-  point = pier;
-  pointIsLocal = false;
-}
+let point = selected ? { x: selected.x, z: selected.z } : pier;
+let pointIsLocal = Boolean(selected);
 
 const VALID_LAYERS = new Set(['wind', 'water', 'pressure', 'waves', 'combined']);
 let activeLayer = 'wind'; // 'wind' | 'water' | 'pressure' | 'waves' | 'combined'
@@ -2136,15 +2155,19 @@ function pick(b, p, extraFeature = null, isLocal = Boolean(b)) {
 }
 
 const addresses = new Map();
-for (const b of homes
-  .filter((b) => b.addr)
-  .sort((a, b) => a.addr.localeCompare(b.addr, 'en', { numeric: true }))) {
-  const name = b.addr + ' · ' + b.id;
-  addresses.set(name, b);
-  const option = document.createElement('option');
-  option.value = name;
-  el('addresses').append(option);
+function indexAddresses() {
+  for (const b of homes
+    .filter((b) => b.addr)
+    .sort((a, b) => a.addr.localeCompare(b.addr, 'en', { numeric: true }))) {
+    const name = b.addr + ' · ' + b.id;
+    addresses.set(name, b);
+    const option = document.createElement('option');
+    option.value = name;
+    el('addresses').append(option);
+  }
+  el('address').disabled = !homes.length;
 }
+indexAddresses();
 el('address').onfocus = (e) => e.target.select();
 el('address').onchange = (e) => {
   const val = e.target.value.trim();
@@ -3660,11 +3683,15 @@ async function refreshOperational() {
   try {
     try {
       // Keep a stalled initial request from consuming both attempts' time budget.
-      next = await loadLive({previous:lastVerified, signal:AbortSignal.timeout(10000)});
+      const startup = firstWeather;
+      firstWeather = null;
+      next = await (startup || loadLive({previous:lastVerified, signal:AbortSignal.timeout(10000)}));
+      if (!next) throw new Error('Initial forecast request failed');
     } catch (error) {
       if (isOfflineNow()) throw error;
       await new Promise(resolve => setTimeout(resolve, 1500));
-      next = await loadLive({previous:lastVerified});
+      next = await loadLive({previous:lastVerified, signal:AbortSignal.timeout(12000),
+        retry: true});
     }
   } catch {
     // Keep only an unexpired verified edition. Retry below even after both attempts fail.
@@ -3817,8 +3844,31 @@ if (typeof window !== 'undefined') {
     evaluateBuildingExposure,
     evaluateConnectedWater,
     evaluateWaterGaugeIntegrity,
-    gridSourceMode,
+    get gridSourceMode() { return gridSourceMode; },
     getGrids: () => ({ coreReachGrid, townReachGrid, coreDemGrid, townDemGrid }),
     getHomes: () => homes,
   };
 }
+
+// Load the property and terrain layers independently. A missing layer must never
+// supply an invented elevation or discard an already verified forecast.
+function reportMapGaps() {
+  const missing = [];
+  if (!homes.length) missing.push('Property search');
+  if (!coreReachGrid || !townReachGrid || !coreDemGrid || !townDemGrid) missing.push('Local terrain');
+  el('map-data-status').hidden = !missing.length;
+  el('map-data-status').textContent = missing.length ? missing.join(' and ') + ' unavailable in some areas.' : '';
+}
+if (!needsProperty) buildings.then(result => {
+  if (result) {
+    ({homes, roads} = result);
+    indexAddresses();
+    drawMap();
+  }
+});
+if (!simulation) flood.then(result => {
+  installFlood(result);
+  terrain = null;
+  update();
+});
+Promise.all([buildings, flood]).then(reportMapGaps);

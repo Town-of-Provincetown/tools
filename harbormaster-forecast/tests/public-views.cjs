@@ -18,7 +18,7 @@ const assert = require('node:assert/strict');
       await page.route('https://**',r=>r.abort());
       await page.route('https://town-of-provincetown.github.io/data-catalog/data/forecasts/**', r =>
         r.fulfill({body:data.files.get(new URL(r.request().url()).pathname.split('/').pop()),headers:{'Access-Control-Allow-Origin':'*'}}));
-      const app = embedded ? page.frameLocator('main iframe') : page;
+      const app = embedded ? page.frameLocator('main iframe[src*="harbormaster-forecast"]:not([hidden]):visible') : page;
       const view = app.locator('#public-view');
       const check = async (id,layer = recipes[id].layer)=>{
         await app.locator('#public-view option[value="'+id+'"]:checked').waitFor({state:'attached'});
