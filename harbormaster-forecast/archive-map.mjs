@@ -78,6 +78,13 @@ export function mountArchive({el,clear,show,windOrder,waveOrder}) {
     show({state:frame.state,valid:at,wind:wind.value,wave:wave.value,
       message:'Valid '+easternHistory(at)+' · Exact samples only. Blank areas indicate gaps.'});
   }
+  // A failed or empty manual selection cannot leave a previous edition
+  // in the address bar. Preserve an incoming pinned URL for retry on reload.
+  function unpin() {
+    if (window.woodblockKit?.embedded) return;
+    const query=day.value?'?day='+day.value:'';
+    history.replaceState(history.state,'',location.pathname+query+'#history');
+  }
   async function chooseEdition(pinTime) {
     const signal=start();
     const entry=entries.find(e=>e.sha256===edition.value);
@@ -135,13 +142,13 @@ export function mountArchive({el,clear,show,windOrder,waveOrder}) {
   for (const id of windOrder) wind.add(new Option(id,id));
   for (const id of waveOrder) wave.add(new Option(id,id));
   day.max=new Date().toISOString().slice(0,10);
-  day.value=pinned ? pin.get('day') : day.max;
+  day.value=pin.has('day') || pinned ? pin.get('day') : day.max;
   if (pinned) {
     wind.value=pin.get('wind');
     wave.value=pin.get('wave');
   }
-  day.onchange=()=>chooseDay();
-  edition.onchange=()=>chooseEdition();
+  day.onchange=()=>{unpin();return chooseDay()};
+  edition.onchange=()=>{unpin();return chooseEdition()};
   wind.onchange=wave.onchange=()=>{if(frame)listTimes(valid.value)};
   valid.onchange=render;
   return chooseDay(pinned);

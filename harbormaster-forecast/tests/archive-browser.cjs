@@ -53,6 +53,12 @@ const assert=require('node:assert/strict');
       await get('forecast-status').filter({hasText:/No retained/}).waitFor();
       assert.equal(await get('wind-value').textContent(),'Unavailable');
       assert.equal(live,0);
+      if (!embedded) {
+        assert.equal(new URL(page.url()).search,'?day=2026-10-31');
+        await page.reload();
+        await get('forecast-status').filter({hasText:/No retained/}).waitFor();
+        assert.equal(await get('archive-link').getAttribute('href'),null);
+      }
       await app.locator('#history-controls [data-section=home]').click();
       await app.locator('#app-root:not([data-archive])[data-edition]:not([data-edition=""])').waitFor();
       assert(live>0);
