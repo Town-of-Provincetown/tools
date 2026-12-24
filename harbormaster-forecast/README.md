@@ -11,7 +11,7 @@ Use **Open simulator** for the separate fictional storm and flood scenario. Shar
 
 ## Forecast history
 
-[History and pinned links](HISTORY.md) replay verified editions from December 23, 2026 UTC onward, with gaps where model or station coverage is missing. Use **Agency records** for December 7–23, 2026 UTC readings retrieved later. These reconstructed records stay separate from the forecasts as issued.
+[History and pinned links](HISTORY.md) replay verified editions from December 23, 2026 UTC onward, with gaps where model or station coverage is missing. Use **Agency records** for observations and tide predictions retrieved later, from March 1, 2025 through December 23, 2026 UTC. These reconstructed records stay separate from the forecasts as issued.
 
 ## Current stations (#47)
 

@@ -4,7 +4,14 @@ import {easternHistory} from './history.mjs';
 export function mountAgency(el,archiveDay) {
   const modal=el('agency'), day=el('agency-day'), series=el('agency-series'), time=el('agency-time');
   const status=el('agency-status'), panel=el('agency-readings');
+  const month=el('agency-month');
   let days, rows, controller;
+
+  function showMonth(preferred) {
+    const dates=Object.keys(days).filter(d=>d.startsWith(month.value+'-')).sort().reverse();
+    day.replaceChildren(...dates.map(d=>new Option(d,d)));
+    if (dates.includes(preferred)) day.value=preferred;
+  }
 
   function clear() {
     rows=[];
@@ -51,15 +58,20 @@ export function mountAgency(el,archiveDay) {
     status.textContent='Checking agency records…';
     try {
       if (initial) {
-        day.disabled=true;
+        month.disabled=day.disabled=true;
+        month.replaceChildren();
         day.replaceChildren();
         const index=await agencyDays(signal);
         signal.throwIfAborted();
         days=index;
         const dates=Object.keys(days).sort().reverse();
-        day.replaceChildren(...dates.map(d=>new Option(d,d)));
-        if (dates.includes(archiveDay.value)) day.value=archiveDay.value;
-        day.disabled=false;
+        const months=[...new Set(dates.map(d=>d.slice(0,7)))];
+        const label=new Intl.DateTimeFormat('en-US',{month:'long',year:'numeric',timeZone:'UTC'});
+        month.replaceChildren(...months.map(m=>new Option(label.format(new Date(m+'-01T00:00:00Z')),m)));
+        const preferred=dates.includes(archiveDay.value)?archiveDay.value:dates[0];
+        month.value=preferred.slice(0,7);
+        showMonth(preferred);
+        month.disabled=day.disabled=false;
       }
       const loaded=await agencyRows(days,day.value,signal);
       signal.throwIfAborted();
@@ -79,6 +91,10 @@ export function mountAgency(el,archiveDay) {
     }
   }
 
+  month.onchange=()=>{
+    showMonth(month.value+day.value.slice(7));
+    load(false);
+  };
   day.onchange=()=>load(false);
   series.onchange=times;
   time.onchange=render;

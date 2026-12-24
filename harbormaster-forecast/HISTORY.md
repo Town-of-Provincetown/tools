@@ -52,22 +52,25 @@ panel and six fixture objects are never loaded into the historical map.
 
 ## Agency records
 
-Open **Agency records** in History for the December 7–23, 2026 UTC reconstruction.
+Open **Agency records** in History for March 1, 2025 through December 23, 2026 UTC.
+Choose a month and then a record day. The selected date is UTC. An early
+UTC sample may display on the previous evening in Eastern time.
 The separate date selector includes days without any published forecast edition.
 Pick a series to filter the list of times, then read exact samples for all stations
-at the selected Eastern instant. Six-minute gauge reports can fall between airport
-observations. A missing sample remains a gap. Use the datum printed with each
+at the selected Eastern instant. The USGS pier gauge switched from 15-minute to six-minute
+reports in October 2026. Use the series selector to see its exact timestamps. The pier gauge has no samples on March 15–16, 2025 or January 26–28, 2026. A missing sample remains a gap. Use the datum printed with each
 reading. Tide predictions and forecast steps are separate from observations.
 
-KPVC wind starts on December 17 at 02:56 UTC. A series with no usable
-readings that day is disabled. PVHM3 observations have gaps on December 17.
-The agency response provided no PVHM3 forecast steps for December 7–20.
+In this archive KPVC wind starts on December 17, 2026 at 02:56 UTC. A series with no usable
+readings that day is disabled. PVHM3 observations start November 24, 2026
+at 03:42 UTC and have gaps on December 17.
+The agency response provided no PVHM3 forecast steps before December 21, 2026.
 
 Sources were retrieved later and may include agency revisions. This record cannot
 show what was published or known at an earlier time. The dialog does not change
 the historical map, edition, valid time or pinned link. Close it to resume playback.
 
-The [Catalog backfill](https://github.com/Town-of-Provincetown/data-catalog/pull/266)
+The [Catalog backfill](https://github.com/Town-of-Provincetown/data-catalog/pull/267)
 has a distinct SHA-256 index pinned in archive.mjs. Only verified daily bytes from
 that index are used. New dates require a reviewed pin update. Test via
 `node tests/agency-browser.cjs http://127.0.0.1:18949/ /path/to/approved-objects`,

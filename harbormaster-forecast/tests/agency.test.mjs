@@ -44,3 +44,21 @@ test('reject original editions, wrong-day or simulated samples and absent retrie
     await assert.rejects(agencyRows(days,day,null,request));
   }
 });
+
+test('a two-season archive can cross 366 days while oversized indexes stay bounded', async()=>{
+  async function check(n) {
+    const days={};
+    for(let i=0;i<n;i++) {
+      const label=new Date(Date.UTC(2025,2,1+i)).toISOString().slice(0,10);
+      days[label]={sha256:'a'.repeat(64),bytes:40000};
+    }
+    const raw=JSON.stringify({version:1,source:'agency-backfill',publication_verified:false,days});
+    const digest=createHash('sha256').update(raw).digest('hex');
+    return agencyDays(null,async()=>new Response(raw),digest);
+  }
+  const days=await check(663);
+  assert.equal(Object.keys(days).length,663);
+  assert(days['2025-03-01'] && days['2026-12-23']);
+  await assert.rejects(check(733));
+  await assert.rejects(check(1600));
+});
