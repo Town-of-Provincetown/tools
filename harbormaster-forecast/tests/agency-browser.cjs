@@ -32,7 +32,9 @@ const fs=require('node:fs');
       await get('open-agency').press('Enter');
       await get('agency-time:enabled').waitFor();
       assert.equal(await get('agency-day').inputValue(),'2026-12-21');
-      for(const date of ['2026-12-21','2026-12-22','2026-12-23']){
+      const dates=Array.from({length:10},(_,i)=>'2026-12-'+(23-i));
+      assert.deepEqual(await get('agency-day').locator('option').allTextContents(),dates);
+      for(const date of dates){
         await get('agency-day').selectOption(date);
         await get('agency-time:enabled').waitFor();
         const value=await get('agency-time').inputValue();
@@ -44,6 +46,11 @@ const fs=require('node:fs');
         assert.match(readings,/stale at retrieval/);
         assert.match(readings,/No sample/);
         assert(await get('agency').evaluate(d=>d.matches(':modal')&&d.scrollWidth<=d.clientWidth));
+        const wind=get('agency-series').locator('option').filter({hasText:'KPVC observation'});
+        if(date<'2026-12-17'){
+          assert(await wind.evaluate(option=>option.disabled),date);
+          continue;
+        }
         await get('agency-series').selectOption({label:'KPVC observation'});
         assert.match(await get('agency-readings').innerText(),/km\/h verified speed/);
       }

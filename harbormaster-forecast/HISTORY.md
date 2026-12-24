@@ -52,12 +52,16 @@ panel and six fixture objects are never loaded into the historical map.
 
 ## Agency records
 
-Open **Agency records** in History for the December 21–23, 2026 UTC reconstruction.
+Open **Agency records** in History for the December 14–23, 2026 UTC reconstruction.
 The separate date selector includes days without any published forecast edition.
 Pick a series to filter the list of times, then read exact samples for all stations
 at the selected Eastern instant. Six-minute gauge reports can fall between airport
 observations. A missing sample remains a gap. Use the datum printed with each
 reading. Tide predictions and forecast steps are separate from observations.
+
+KPVC wind starts on December 17 at 02:56 UTC. A series with no usable
+readings that day is disabled. PVHM3 observations have gaps on December 17.
+The agency response provided no PVHM3 forecast steps for December 14–20.
 
 Sources were retrieved later and may include agency revisions. This record cannot
 show what was published or known at an earlier time. The dialog does not change
