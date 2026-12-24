@@ -7,7 +7,7 @@ import { isInLocalDemCoverage } from './geo.js';
 const ROOT = 'https://town-of-provincetown.github.io/data-catalog/data/forecasts/';
 const assets = {wind:'weather.wind-10m', pressure:'weather.mslp', waves:'weather.waves'};
 const atmosphere = {GFS:'gfs', ECMWF:'ecmwf-ifs', HRRR:'hrrr', ICON:'dwd-icon'};
-const labels = {wind:atmosphere, pressure:atmosphere, waves:{WW3:'gfswave', WAM:'ecmwf-wam', GWAM:'dwd-gwam'}};
+export const labels = {wind:atmosphere, pressure:atmosphere, waves:{WW3:'gfswave', WAM:'ecmwf-wam', GWAM:'dwd-gwam'}};
 const units = {
   wind:{u10_ms:'m/s', v10_ms:'m/s', wind_speed_kt:'kn', wind_gust_kt:'kn', wind_from_deg:'deg_true'},
   pressure:{mslp_hpa:'hPa', delta_3h_hpa:'hPa/3h'},
@@ -97,20 +97,31 @@ const missingWave = Object.freeze({available:false, reason:'No wave guidance for
 const guide = Object.fromEntries(Object.entries(WAVE_MODEL_GUIDES).map(([id,g]) =>
   [id,{...g, source:g.source.replace(' (simulated scenario)','')}]));
 export function createLiveProvider(state, getUtcMs, getRegion) {
+  return gridProvider(state,getUtcMs,getRegion,false);
+}
+
+// Historical frames are checked at publication. Never serve a pre-issue
+// step or interpolate through a gap in an archived series.
+export function createHistoryProvider(state,getUtcMs,getRegion) {
+  return gridProvider(state,getUtcMs,getRegion,true);
+}
+function gridProvider(state,getUtcMs,getRegion,historical) {
   const metadata = (layer,model) => state?.packs[assets[layer]]?.models[labels[layer][model]] ?? null;
   // The raster and particles sample thousands of points at one cursor. Parse
   // the time series once per model and cursor, never once per pixel.
   const cache = new Map();
   function sample(layer, model, t, lat, lon) {
     const m = metadata(layer,model);
-    if (!m || Date.now() >= state.expiresAt || isOutsideModelCoverage(m.model_id,lon,lat)) return null;
+    if (!m || (!historical && Date.now() >= state.expiresAt) || isOutsideModelCoverage(m.model_id,lon,lat)) return null;
     const at = getUtcMs(t);
     if (!Number.isFinite(at)) return null;
     let frame = cache.get(m);
     if (frame?.at !== at) {
       const iso = new Date(at).toISOString();
       const bracket = evaluateModelTimeBracket(m.valid_times, iso, m.native_step_seconds);
-      frame = {at, iso, bracket};
+      if (historical && (Date.parse(m.issued_at) > at || !m.valid_times.some(v => Date.parse(v) === at))) {
+        frame = {at, iso, bracket:{available:false}};
+      } else frame = {at, iso, bracket};
       cache.set(m,frame);
     }
     const {i0,i1,alpha,available} = frame.bracket;
