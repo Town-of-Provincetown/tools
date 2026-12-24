@@ -13,7 +13,7 @@ const variantClasses: Record<Variant, string> = {
   primary:
     'bg-[var(--primary)] border-[var(--primary)] text-[var(--primary-ink)] hover:bg-[var(--primary-hover)] hover:border-[var(--primary-hover)]',
   secondary:
-    'bg-[var(--surface)] border-[var(--border-strong)] text-[var(--ink)] hover:bg-[var(--surface-subtle)] hover:border-[#aeb8c9]',
+    'bg-[var(--surface)] border-[var(--border-strong)] text-[var(--ink)] hover:bg-[var(--surface-subtle)] hover:border-[var(--primary)]',
   ghost:
     'bg-transparent border-transparent text-[var(--mute)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]',
   'danger-ghost':
@@ -36,7 +36,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-[6px] border font-semibold leading-tight whitespace-nowrap cursor-pointer transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] disabled:opacity-50 disabled:cursor-not-allowed ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 rounded-[var(--wb-round)] border font-semibold leading-tight whitespace-nowrap cursor-pointer transition-colors duration-[var(--ppc-change)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] disabled:opacity-50 disabled:cursor-not-allowed ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}
       {...rest}
     >
       {children}

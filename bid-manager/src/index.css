@@ -1,27 +1,28 @@
 @import "tailwindcss";
+@import "./styles/town.css";
 @import "./styles/motion.css";
 
 :root,
 #root {
   --bg: #f6f7f9;
-  --surface: #ffffff;
-  --surface-subtle: #f1f3f7;
-  --ink: #14181f;
-  --mute: #5b6472;
-  --border: #dfe4ec;
-  --border-strong: #c6cedb;
-  --primary: #1d3fb8;
-  --primary-hover: #163296;
+  --surface: var(--wb-surface);
+  --surface-subtle: var(--wb-soft);
+  --ink: var(--wb-ink);
+  --mute: var(--wb-muted);
+  --border: var(--wb-line);
+  --border-strong: var(--wb-edge);
+  --primary: var(--wb-action);
+  --primary-hover: color-mix(in srgb,var(--primary) 88%,var(--ink));
   --primary-ink: #ffffff;
-  --primary-tint: #eef2fc;
-  --open-bg: #e7f6ee;
-  --open-ink: #0f683f;
-  --pending-bg: #fef5e2;
-  --pending-ink: #8a5300;
+  --primary-tint: var(--wb-tint);
+  --open-bg: var(--wb-ok-soft);
+  --open-ink: var(--wb-ok);
+  --pending-bg: var(--wb-warn-soft);
+  --pending-ink: var(--wb-warn);
   --closed-bg: #eef0f4;
   --closed-ink: #47505e;
-  --danger-bg: #fdecec;
-  --danger-ink: #a61d24;
+  --danger-bg: var(--wb-stop-soft);
+  --danger-ink: var(--wb-stop);
   --danger-border: #f3c2c4;
 }
 
@@ -51,17 +52,18 @@ body {
   width: 100%;
   padding: 8px 11px;
   border: 1px solid var(--border-strong);
-  border-radius: 6px;
+  border-radius: var(--wb-round);
   background: var(--surface);
   color: var(--ink);
   font-size: 14px;
-  transition: border-color 140ms ease;
+  transition: border-color var(--ppc-change) ease;
 }
 
 .bm-input:focus,
 .bm-select:focus,
 .bm-textarea:focus {
-  outline: none;
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
   border-color: var(--primary);
 }
 

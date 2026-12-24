@@ -5,45 +5,45 @@
 
 :root {
   /* 04 · Text states swap */
-  --text-swap-dur: 150ms;
+  --text-swap-dur: var(--ppc-change);
   --text-swap-translate-y: 4px;
   --text-swap-blur: 2px;
   --text-swap-ease: ease-in-out;
 
   /* 06 · Modal open / close */
-  --modal-open-dur: 250ms;
-  --modal-close-dur: 150ms;
+  --modal-open-dur: var(--ppc-slide);
+  --modal-close-dur: var(--ppc-change);
   --modal-scale: 0.96;
   --modal-scale-close: 0.96;
-  --modal-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --modal-ease: var(--ppc-ease);
 
   /* 07 · Panel reveal */
-  --panel-open-dur: 320ms;
-  --panel-close-dur: 220ms;
+  --panel-open-dur: var(--ppc-slide);
+  --panel-close-dur: var(--ppc-change);
   --panel-translate-y: 16px;
   --panel-blur: 2px;
-  --panel-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --panel-ease: var(--ppc-ease);
 
   /* 08 · Page side-by-side */
-  --page-slide-dur: 250ms;
-  --page-fade-dur: 250ms;
+  --page-slide-dur: var(--ppc-slide);
+  --page-fade-dur: var(--ppc-change);
   --page-slide-distance: 10px;
   --page-blur: 3px;
   --page-exit-enabled: 1;
-  --page-slide-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --page-fade-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --page-slide-ease: var(--ppc-ease);
+  --page-fade-ease: var(--ppc-ease);
 
   /* 10 · Success check */
-  --check-opacity-dur: 420ms;
-  --check-rotate-dur: 420ms;
+  --check-opacity-dur: var(--ppc-check);
+  --check-rotate-dur: var(--ppc-check);
   --check-rotate-from: 70deg;
-  --check-bob-dur: 420ms;
+  --check-bob-dur: var(--ppc-check);
   --check-y-amount: 8px;
-  --check-blur-dur: 420ms;
+  --check-blur-dur: var(--ppc-check);
   --check-blur-from: 6px;
-  --check-path-dur: 420ms;
+  --check-path-dur: var(--ppc-check);
   --check-path-delay: 80ms;
-  --check-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --check-ease-out: var(--ppc-ease);
   --check-ease-bob: cubic-bezier(0.34, 1.35, 0.64, 1);
 
   /* 12 · Error state shake */
@@ -51,13 +51,13 @@
   --shake-overshoot: 4px;
   --shake-dur-a: 80ms;
   --shake-dur-b: 60ms;
-  --shake-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --shake-ease: var(--ppc-ease);
   --revert-hold: 3000ms;
   --revert-dur: 280ms;
 
   /* 16 · Tabs sliding */
-  --tabs-dur: 250ms;
-  --tabs-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --tabs-dur: var(--ppc-slide);
+  --tabs-ease: var(--ppc-ease);
 
   /* 22 · Toast open / close */
   --toast-open: 350ms;
@@ -65,7 +65,7 @@
   --toast-distance: 16px;
   --toast-blur: 2px;
   --toast-scale: 0.97;
-  --toast-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --toast-ease: var(--ppc-ease);
 }
 
 /* 06 · Modal Backdrop & Dialog */
@@ -119,7 +119,7 @@
   align-items: center;
   gap: 2px;
   padding: 3px;
-  border-radius: 8px;
+  border-radius: var(--wb-round);
   background: var(--surface-subtle);
   border: 1px solid var(--border);
   max-width: 100%;
@@ -132,7 +132,7 @@
   top: 3px;
   bottom: 3px;
   left: 0;
-  border-radius: 6px;
+  border-radius: var(--wb-inner);
   background: var(--surface);
   box-shadow: 0 1px 2px rgba(20, 24, 31, 0.08);
   border: 1px solid rgba(20, 24, 31, 0.06);
@@ -150,7 +150,7 @@
   align-items: center;
   gap: 6px;
   padding: 6px 12px;
-  border-radius: 6px;
+  border-radius: var(--wb-inner);
   border: none;
   background: transparent;
   color: var(--mute);
