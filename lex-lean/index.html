@@ -4,16 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Provincetown Shellfish Pilot (Lex Lean)</title>
+<link rel="stylesheet" href="./town.css">
 <style>
   body { font-family: system-ui, -apple-system, sans-serif; max-width: 960px; margin: 2rem auto; padding: 0 1rem; color: #15384d; background: #f8fbfc; line-height: 1.5; }
   h1 { font-size: 1.5rem; margin-bottom: 0.25rem; }
   .meta { color: #506a7a; font-size: 0.9rem; margin-bottom: 1.5rem; }
   .badge { display: inline-block; background: #e1f2f7; color: #103950; padding: 0.2rem 0.5rem; border-radius: 4px; font-weight: 600; font-size: 0.85rem; }
-  table { width: 100%; border-collapse: collapse; margin: 1rem 0 1.5rem; background: #fff; font-size: 0.875rem; }
+  table { table-layout: fixed; overflow-wrap: anywhere; width: 100%; border-collapse: collapse; margin: 1rem 0 1.5rem; background: #fff; font-size: 0.875rem; }
   th, td { text-align: left; padding: 0.5rem 0.75rem; border: 1px solid #d5e2e7; vertical-align: top; }
   th { background: #edf3f6; }
   code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82rem; word-break: break-all; }
-  a { color: #006d83; }
+  a { color: var(--wb-action); }
 </style>
 </head>
 <body>
@@ -29,7 +30,7 @@
     <a href="./catalog-pin.json">catalog-pin.json</a>
   </p>
   <h2>Pinned Source Archive Checksums</h2>
-  <table>
+  <table class="wb-table">
     <thead>
       <tr><th>Key</th><th>Archived File</th><th>SHA-256</th><th>Official Source</th></tr>
     </thead>
@@ -61,6 +62,8 @@
     for (const s of pin.sources || []) {
       const tr = document.createElement('tr');
       tr.innerHTML = `<td><code>${s.file_key}</code></td><td><a href="./${s.path}">${s.path}</a></td><td><code>${s.sha256}</code></td><td><a href="${s.source_url}" target="_blank" rel="noopener">Source</a></td>`;
+      const headers = document.querySelectorAll('thead th');
+      Array.from(tr.cells).forEach((cell, i) => cell.dataset.label = headers[i].textContent);
       tbody.append(tr);
     }
   </script>

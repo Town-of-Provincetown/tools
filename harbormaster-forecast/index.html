@@ -16,8 +16,8 @@ header,.row{justify-content:space-between}
 header{margin-bottom:10px}
 h1{font-size:24px;letter-spacing:-.8px;margin:0}
 small,.muted,details,.legend{font-size:12px;color:#506a7a}
-.badge{background:#fff0d5;color:#86480a;padding:5px 10px;border-radius:6px;font-size:12px;font-weight:650}
-button,input,select{font:600 13px system-ui;color:inherit;background:white;border:1px solid #cadae1;border-radius:6px;padding:5px 10px;min-height:32px;max-width:100%}
+.badge{background:#fff0d5;color:#86480a;padding:5px 10px;border-radius:var(--wb-round,6px);font-size:12px;font-weight:650}
+button,input,select{font:600 13px system-ui;color:inherit;background:white;border:1px solid #cadae1;border-radius:var(--wb-round,6px);padding:5px 10px;min-height:32px;max-width:100%}
 button,select,summary{cursor:pointer}
 button:hover{background:#e1f2f7}
 button[aria-pressed=true]{background:#103950;color:white;border-color:#103950}
@@ -25,7 +25,7 @@ button:disabled{opacity:.45;cursor:default}
 .controls-bar{display:flex;flex-direction:column;gap:6px;margin-bottom:10px;padding:8px 10px;background:#f4f8fa;border:1px solid #d5e2e7;border-radius:10px}
 .bar-group{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .bar-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#526d7c;margin-right:2px}
-.chip-check{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;background:white;border:1px solid #cadae1;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;min-height:30px}
+.chip-check{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;background:white;border:1px solid #cadae1;border-radius:var(--wb-round,6px);font-size:12px;font-weight:600;cursor:pointer;min-height:30px}
 .top{display:grid;grid-template-columns:1fr 345px;border:1px solid #d5e2e7;border-radius:13px;overflow:hidden}
 #map{position:relative;min-height:435px;overflow:hidden;background:#133a4f}
 .map-gl-host{position:absolute;inset:0;width:100%;height:100%;z-index:0;touch-action:none;cursor:crosshair}
@@ -143,7 +143,6 @@ dialog::backdrop{background:#0a253660}
 .model-row .guide{border:0;background:none;font:inherit;font-weight:bold;text-align:left;text-decoration:underline}
 /* Inside WoodBlock the shell supplies the title, page box and accent color. */
 html[data-embed] main{max-width:none;padding:0;box-shadow:none}
-html[data-embed] button[aria-pressed=true]{background:var(--wb-accent,#1d3fb8);border-color:var(--wb-accent,#1d3fb8)}
 html[data-embed] a{color:var(--wb-accent,#1d3fb8)}
 html[data-embed] :is(button,input,select){font-family:inherit}
 
@@ -163,7 +162,7 @@ html[data-embed] :is(button,input,select){font-family:inherit}
 #overlay-list label{display:flex;gap:7px;align-items:center;cursor:pointer;min-height:34px;font-size:13px;font-weight:700;color:#15384d}
 #overlay-list label small{color:#86480a;margin-left:auto}
 #overlay-list small{display:block}
-#overlay-list input{accent-color:#106072;vertical-align:middle;padding:0}
+#overlay-list input{accent-color:var(--wb-action,#106072);vertical-align:middle;padding:0}
 #overlay-list input[type=range]{width:calc(100% - 48px);margin:0 8px 0 0}
 #overlay-list span{font-variant-numeric:tabular-nums}
 /* Keep forecast and hazard data colors independent of navigation. */
@@ -172,7 +171,6 @@ html[data-embed] :is(button,input,select){font-family:inherit}
 #time-bar {border-top:3px solid transparent;border-image:linear-gradient(90deg,var(--ppc-water-action),var(--ppc-water-core),var(--ppc-water-light)) 1}
 #forecast-strip #share-view {background:var(--ppc-water-action,#1647cb);border-color:transparent;color:white}
 #forecast-strip #share-view:hover {background:#103950}
-#app-root .controls-bar [data-wb-slide] > button[aria-pressed=true] {background:var(--ppc-land-action,#007351);border-color:transparent;color:white}
 </style>
 <link rel="stylesheet" href="./workspace.css">
 <script src="./standalone.js"></script>
@@ -192,8 +190,8 @@ html[data-embed] :is(button,input,select){font-family:inherit}
     <span class="badge" id="sim-badge" role="status">Loading forecast…</span>
     <span id="forecast-status" role="status"></span>
     <span id="map-data-status" role="status" hidden></span>
-    <button type="button" id="refresh-grid" class="live-only wb-button">Refresh</button>
-    <button type="button" id="share-view" class="wb-button" data-kind="primary">Share view</button>
+    <button type="button" id="refresh-grid" class="live-only wb-button" data-size="compact">Refresh</button>
+    <button type="button" id="share-view" class="wb-button" data-size="compact" data-kind="primary">Share view</button>
     <span id="share-status" class="muted" aria-live="polite"></span>
     <a class="live-only" href="#stations" data-section="stations">Stations</a>
     <a class="live-only" href="./#history" data-section="history">History</a>
@@ -223,13 +221,13 @@ html[data-embed] :is(button,input,select){font-family:inherit}
       <a href="./" data-section="home">Return to Live Map</a>
     </div>
   </section>
-  <section class="controls-bar" aria-label="Map layers, styles, and regional views">
+  <section class="controls-bar wb-compact" aria-label="Map layers, styles, and regional views">
     <div class="row">
       <label class="bar-group live-only"><span class="bar-label">Preset</span>
         <select id="public-view"><option value="" disabled selected>Choose view</option></select>
       </label>
       <button class="live-only" type="button" id="open-views" aria-haspopup="dialog">My views</button>
-      <div class="bar-group" role="group" aria-label="Map layer" data-wb-slide>
+      <div class="bar-group wb-choices" data-family="land" role="group" aria-label="Map layer" data-wb-slide>
         <span class="bar-label">Layer</span>
         <button type="button" data-layer="wind" aria-pressed="true">Wind</button>
         <button type="button" class="simulation-only" data-layer="water" aria-pressed="false">Water</button>

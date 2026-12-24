@@ -3,15 +3,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MacMillan Pier forecast data · Harbormaster Forecast</title>
+<link rel="stylesheet" href="/design-system/kit/v1/controls.css">
 <style>
 *{box-sizing:border-box}
 body{margin:0 auto;max-width:1050px;padding:20px 4%;background:#f2f6f8;color:#142f42;font:16px/1.45 system-ui}
 a{color:#04666a} h1{margin:16px 0 0;font-size:clamp(24px,4vw,36px)} h2{font-size:18px;margin:0}
 p{margin:6px 0 14px} small,footer{display:block;color:#506776;font-size:13px}
-section,article{background:white;border:1px solid #cedee4;border-radius:12px;padding:16px;margin-bottom:14px}
+section,article{background:white;border:1px solid #cedee4;border-radius:var(--wb-round,12px);padding:16px;margin-bottom:14px}
 section{position:sticky;top:0;box-shadow:0 4px 10px #14334b0a}
-input{width:100%;accent-color:#006c70;margin:14px 0}
-button{border:1px solid #aac6cf;color:#075459;background:white;padding:8px 12px;font:inherit;border-radius:7px;cursor:pointer}
+input{width:100%;accent-color:var(--wb-action,#006c70);margin:14px 0}
+button{border:1px solid #aac6cf;color:var(--wb-action,#075459);background:white;padding:8px 12px;font:inherit;border-radius:var(--wb-round,7px);cursor:pointer}
 .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center}
 output{font-size:18px;font-weight:650;color:#00656b}
 .record{display:grid;grid-template-columns:27% 1fr;gap:3px 10px;border-top:1px solid #dfebef;margin-top:12px;padding-top:10px;font-variant-numeric:tabular-nums}
@@ -27,7 +28,7 @@ html[data-embed] h1{margin-top:0}
 <script src="./standalone.js"></script>
 <script src="/design-system/system.js"></script>
 <script src="/design-system/kit/v1/tool.js" data-tool="harbormaster-forecast" data-section="data"></script>
-<main>
+<main class="wb-compact">
 <a href="./" data-section="home">← Live Map</a>
 <h1>MacMillan Pier forecast data</h1>
 <p>Provincetown Harbor · Model guidance and NOAA station data</p>

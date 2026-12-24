@@ -276,28 +276,7 @@ code {
 #views {
   margin-left: auto;
 }
-.group {
-  background: var(--paper);
-  border-radius: 10px;
-  padding: 4px;
-  gap: 3px;
-}
-.group button {
-  color: var(--muted);
-  min-height: 42px;
-  font-weight: 550;
-  padding: 7px 16px;
-  border-radius: 9px;
-}
-.group button:hover {
-  color: var(--ink);
-}
-.group [aria-pressed='true'] {
-  font-weight: 650;
-  background: white;
-  color: var(--ink);
-  box-shadow: inset 0 -3px var(--ink);
-}
+.group button {min-height:42px}
 .repo[hidden] + #tool-projects {
   display: none;
 }
@@ -496,7 +475,7 @@ main.outer {
 .mark {
   background: var(--paper);
   color: var(--ink);
-  border-radius: 10px;
+  border-radius: var(--wb-round, 8px);
   display: grid;
   place-items: center;
   flex: none;
@@ -733,7 +712,7 @@ input,
 select {
   background: white;
   border: 1px solid var(--rule);
-  border-radius: 9px;
+  border-radius: var(--wb-round, 8px);
   min-height: 42px;
   padding: 10px 13px;
   line-height: 1.35;
@@ -878,7 +857,7 @@ select {
   background: white;
   font-size: 13px;
   font-weight: 550;
-  border-radius: 8px;
+  border-radius: var(--wb-round, 8px);
   padding: 8px 12px;
   color: var(--ink);
   min-height: 36px;
@@ -971,7 +950,7 @@ dialog::backdrop {
 #inside .note {
   padding: 12px 14px;
   background: var(--soft);
-  border-radius: 8px;
+  border-radius: var(--wb-round, 8px);
   line-height: 1.55;
   color: var(--muted);
   font-size: 13px;
@@ -1373,7 +1352,7 @@ dialog::backdrop {
     display: grid;
     width: 30px;
     height: 30px;
-    border-radius: 8px;
+    border-radius: var(--wb-round, 8px);
   }
   .rname .mark .ico {
     width: 18px;
@@ -1663,7 +1642,7 @@ dialog::backdrop {
   min-height: 44px;
   padding: 12px 22px;
   font-size: 14px;
-  border-radius: 9px;
+  border-radius: var(--wb-round, 8px);
 }
 #refresh:hover {
   background: var(--ppc-action-hover);
@@ -1922,10 +1901,9 @@ dialog::backdrop {
 
 /* Inside WoodBlock the shell supplies the title, page margins and accent. */
 html[data-embed] {
-  --wb-accent: #1d3fb8;
-  --ppc-action: var(--wb-accent);
-  --ppc-focus: var(--wb-accent);
-  --action: var(--wb-accent);
+  --ppc-action: var(--wb-navigation, #1d3fb8);
+  --ppc-focus: var(--wb-navigation, #1d3fb8);
+  --action: var(--wb-navigation, #1d3fb8);
   --paper: #f3f6fb;
   --card: #fff;
 }
@@ -1950,7 +1928,7 @@ html[data-embed] main.outer {
   margin-top: 0;
 }
 html[data-embed] .box {
-  border-radius: 8px;
+  border-radius: var(--wb-round, 8px);
 }
 
 /*! design-system-LICENSE.txt
@@ -2170,6 +2148,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 /* Keep family colors on controls, separate from repository health. */
 #pipeline-title #repo-count {color:var(--ppc-water-action);background:#eef5ff}
-#views button[aria-pressed=true] {background:var(--ppc-land-action);color:white;box-shadow:none}
+
 #refresh:enabled {background:var(--ppc-services-action)}
 #refresh:enabled:hover {background:color-mix(in srgb,var(--ppc-services-action) 85%,black)}

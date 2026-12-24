@@ -8,13 +8,13 @@
 }
 #app-root :is(button, select, input) {font-family:inherit}
 #app-root :focus-visible {outline: 3px solid var(--action); outline-offset: 2px}
-#app-root button[aria-pressed=true], #share-view {
+#app-root button[aria-pressed=true]:not(.wb-choices > *,.wb-compact button) {
   background:var(--action); color:white; border-color:var(--action)
 }
 #app-root :is(.controls-bar, aside, .map-status-bar) {background:var(--wb-soft,#f5f7fb)}
 #app-root :is(.controls-bar,.top, .map-status-bar) {border-color:var(--stroke); border-radius:var(--wb-round,8px)}
 #forecast-strip {gap:6px 12px}
-#forecast-strip :is(button,a) {min-height:36px;padding:6px 10px}
+#forecast-strip a {min-height:36px;padding:6px 10px}
 #forecast-strip a {display:flex;align-items:center;color:var(--action)}
 #forecast-status, #reading, #readings, #map-attribution {overflow-wrap:anywhere;min-width:0}
 #share-status:empty {display:none}
@@ -55,7 +55,7 @@
   #app-root .controls-bar {padding:0 3px;gap:0}
   .controls-bar button {white-space:nowrap}
   #forecast-strip {gap:4px 6px}
-  #forecast-strip :is(button,a) {padding-inline:7px;font-size:12px}
+  #forecast-strip a {padding-inline:7px;font-size:12px}
   #time-bar {gap:0 6px}
   #time-bar .group {gap:5px}
   #time-cursor {order:3;flex-basis:100%}
