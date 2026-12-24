@@ -190,7 +190,11 @@ function draw(){
   geo={X,Y,m,W,H,w0,w1};
   const pxDay=plotW/((w1-w0)/DAY);
   document.getElementById('rng').textContent=fRange.format(w0)+' → '+fRange.format(w1);
-  document.querySelectorAll('#zb button').forEach(b=>b.setAttribute('aria-pressed', String(active!=null && +b.dataset.z===active)));
+  document.querySelectorAll('#zb button').forEach(b=>{
+    const selected=active!=null && +b.dataset.z===active;
+    b.setAttribute('aria-pressed', String(selected));
+    b.classList.toggle('on',selected); // Also expose the selection to existing release probes.
+  });
   let g=`<defs><clipPath id="cp"><rect x="${m.l}" y="${m.t}" width="${plotW}" height="${H-m.t-m.b}"/></clipPath></defs>`;
   const keys=Object.keys(CAT).filter(k=>cats[k]!=null);
   keys.forEach((k,i)=>{const lo=cats[k],hi=i<keys.length-1?cats[keys[i+1]]:yHi;

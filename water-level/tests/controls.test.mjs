@@ -7,6 +7,7 @@ test('time ranges use the shared choice treatment and expose selection', () => {
   assert.match(html, /href="(?:\.\/)?town\.css"/);
   assert.match(html, /id="zb" class="wb-choices" data-kind="range" role="group"/);
   assert.match(html, /aria-pressed="false" data-z=/);
-  assert.match(html, /setAttribute\('aria-pressed', String\(active!=null && \+b.dataset.z===active\)\)/);
+  assert.match(html, /setAttribute\('aria-pressed', String\(selected\)\)/);
+  assert.match(html, /classList.toggle\('on',selected\)/);
   assert.doesNotMatch(html.split('</style>')[0], /#zb\s+button[^{}]*\{/);
 });
