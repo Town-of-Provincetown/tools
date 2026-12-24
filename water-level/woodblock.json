@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "id": "water-level",
+  "name": "Water Level",
+  "entry": "./",
+  "description": "Check Provincetown Harbor tides, water levels and surge.",
+  "sections": []
+}
