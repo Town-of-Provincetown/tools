@@ -121,7 +121,7 @@ export function validTimes(state,rows) {
 }
 
 // A pinned, separate index. Never treat later retrieval as an original capture.
-export const agencyIndex = 'a323d734362fdd5a68b5060b7da03ac3aa8e0973bc83e4c248750766f3c5276e';
+export const agencyIndex = '33b15b104330fc55150c8b33ea225f5c2db70b6a971f6f991afc103ba7f9dbbf';
 
 function checkAgency(doc) {
   requireValid(doc.version===1 && doc.source==='agency-backfill' &&
@@ -130,10 +130,10 @@ function checkAgency(doc) {
 
 export async function agencyDays(signal,request=fetch,indexHash=agencyIndex) {
   requireValid(hash(indexHash));
-  const doc=await (await read(request,'objects/'+indexHash,signal,65536,indexHash)).json();
+  const doc=await (await read(request,'objects/'+indexHash,signal,131072,indexHash)).json();
   checkAgency(doc);
   const days=Object.keys(doc.days);
-  requireValid(days.length>0 && days.length<=366);
+  requireValid(days.length>0 && days.length<=732);
   for (const day of days) {
     const f=doc.days[day];
     requireValid(date(day) && hash(f.sha256) && Number.isSafeInteger(f.bytes)
