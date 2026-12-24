@@ -207,6 +207,7 @@ html[data-embed] :is(button,input,select){font-family:inherit}
       </div>
       <label>Wind and pressure <select id="archive-wind"></select></label>
       <label>Waves <select id="archive-wave"></select></label>
+      <button id="open-agency" disabled type="button" aria-haspopup="dialog">Agency records</button>
       <a id="archive-link" target="_blank" rel="noopener">Pinned link</a>
       <a href="./" data-section="home">Return to Live Map</a>
     </div>
@@ -237,8 +238,8 @@ html[data-embed] :is(button,input,select){font-family:inherit}
       </div>
       <div class="bar-group" role="group" aria-label="Depth display units">
         <span class="bar-label">Depth</span>
-        <button type="button" data-unit="ft" aria-pressed="true" aria-label="Depth in feet">ft</button>
-        <button type="button" data-unit="m" aria-pressed="false" aria-label="Depth in meters">m</button>
+        <button type="button" data-unit="ft" aria-pressed="true" aria-label="ft · Depth in feet">ft</button>
+        <button type="button" data-unit="m" aria-pressed="false" aria-label="m · Depth in meters">m</button>
 
       </div>
     </div>
@@ -451,6 +452,21 @@ html[data-embed] :is(button,input,select){font-family:inherit}
     <p>Live guidance uses the Town’s verified wind, pressure and wave grids. Blank cells indicate unavailable guidance. Regional waves cannot resolve shelter behind the breakwater. See <a href="./models.html" data-section="data">forecast data</a> for pier readings and water levels. The simulator uses a separate fictional storm, tide and surge scenario.</p>
   </details>
 </main>
+
+<dialog id="agency" aria-labelledby="agency-title" aria-describedby="agency-note">
+  <div class="row">
+    <h2 id="agency-title">Agency records</h2>
+    <form method="dialog"><button autofocus>Close</button></form>
+  </div>
+  <p id="agency-note">Reconstructed from later agency reports. These samples can include revisions and cannot establish what Forecast showed at the time.</p>
+  <div class="group">
+    <label>Record day (UTC)<select id="agency-day" disabled></select></label>
+    <label>Series<select id="agency-series" disabled></select></label>
+    <label>Sample time (Eastern)<select id="agency-time" disabled></select></label>
+  </div>
+  <p id="agency-status" role="status"></p>
+  <div id="agency-readings" aria-live="polite"></div>
+</dialog>
 
 <dialog id="my-views" aria-labelledby="my-views-title">
   <div class="row"><h2 id="my-views-title">My views</h2>

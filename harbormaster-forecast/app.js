@@ -2801,7 +2801,7 @@ function modelList() {
     name.className = 'guide';
     name.setAttribute('aria-haspopup', 'dialog');
     name.onclick = () => openWaveGuide(m);
-    name.setAttribute('aria-label', 'Open guide for ' + meta.name);
+    name.setAttribute('aria-label', m + ' · Open guide for ' + meta.name);
     name.textContent = m;
     name.style.color = meta.color;
     const value = document.createElement('span');

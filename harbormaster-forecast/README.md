@@ -4,6 +4,10 @@ The map opens on live guidance at MacMillan Pier. A 15-minute UTC cursor drives 
 
 Use **Open simulator** for the separate fictional storm and flood scenario. Shared views retain the selected mode, cursor, models and inspection point. Legacy `wind-and-tide/` links preserve query and hash.
 
+## Forecast history
+
+[History and pinned links](HISTORY.md) replay verified editions from December 23, 2026 UTC onward, with gaps where model or station coverage is missing. Use **Agency records** for December 21–23, 2026 UTC readings retrieved later. These reconstructed records stay separate from the forecasts as issued.
+
 ## Current stations (#47)
 
 The live map and simulator use the [Data Catalog station contract](https://github.com/Town-of-Provincetown/data-catalog/blob/b6eb296e7297da4d489174c1a8ac5d7eeb762023/browser/forecast/stations.mjs)

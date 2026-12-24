@@ -86,7 +86,7 @@ const stationTypes = {
   'wind.observed':['KPVC','observation','km/h',null],
 };
 
-export function stationRows({doc,stations}) {
+export function stationRows({doc,stations}, agency=false) {
   return Object.entries(stationTypes).map(([key,[station,kind,units,datum,epoch]])=>{
     const s = stations[key];
     const points = new Map();
@@ -104,9 +104,9 @@ export function stationRows({doc,stations}) {
         points.set(p.valid_at,null);
         continue;
       }
-      const quality = typeof p.quality==='string' ? p.quality : p.quality?.approval;
+      const quality = typeof p.quality==='string' ? p.quality : p.quality?.approval ?? (p.quality?.speed==='V'?'verified speed':null);
       points.set(p.valid_at,[p.value,units,datum,epoch,quality || 'quality unreported',
-        p.quality?.qualifier, s.status==='stale'?'stale at capture':''].filter(v=>v!==undefined && v!==null && v!=='').join(' '));
+        p.quality?.qualifier, s.status==='stale'?(agency?'stale at retrieval':'stale at capture'):''].filter(v=>v!==undefined && v!==null && v!=='').join(' '));
     }
     return {name,kind,points,issue,retrieved,attribution:s.attribution};
   });
@@ -118,4 +118,41 @@ export function validTimes(state,rows) {
     for (const t of m.valid_times) if (Date.parse(t)>=Date.parse(m.issued_at)) times.add(iso(Date.parse(t)));
   for (const {points} of rows) for (const [time,value] of points) if (value) times.add(time);
   return [...times].sort();
+}
+
+// A pinned, separate index. Never treat later retrieval as an original capture.
+export const agencyIndex = '23cdfef0a8b9be3272bbffb4746d70c525976f6a41acc3f0afb6eafa1bb1da76';
+
+function checkAgency(doc) {
+  requireValid(doc.version===1 && doc.source==='agency-backfill' &&
+    doc.publication_verified===false && !doc.synthetic);
+}
+
+export async function agencyDays(signal,request=fetch,indexHash=agencyIndex) {
+  requireValid(hash(indexHash));
+  const doc=await (await read(request,'objects/'+indexHash,signal,65536,indexHash)).json();
+  checkAgency(doc);
+  const days=Object.keys(doc.days);
+  requireValid(days.length>0 && days.length<=366);
+  for (const day of days) {
+    const f=doc.days[day];
+    requireValid(date(day) && hash(f.sha256) && Number.isSafeInteger(f.bytes)
+      && f.bytes>0 && f.bytes<=2097152);
+  }
+  return doc.days;
+}
+
+export async function agencyRows(days,day,signal,request=fetch) {
+  requireValid(date(day) && Object.hasOwn(days,day));
+  const f=days[day];
+  const response=await read(request,'objects/'+f.sha256,signal,f.bytes,f.sha256);
+  requireValid(Number(response.headers.get('Content-Length'))===f.bytes);
+  const doc=await response.json();
+  checkAgency(doc);
+  requireValid(doc.day===day && doc.days===1);
+  for (const [key,s] of Object.entries(doc.series)) {
+    requireValid(Object.hasOwn(stationTypes,key) && !s.synthetic && instant(s.retrieved_at)
+      && Array.isArray(s.points) && s.points.every(p=>instant(p.valid_at) && p.valid_at.startsWith(day+'T')));
+  }
+  return stationRows({doc,stations:doc.series},true);
 }

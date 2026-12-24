@@ -1,9 +1,11 @@
+import {mountAgency} from './agency.mjs';
 import {dayEditions,readEdition,stationRows,validTimes} from './archive.mjs';
 import {labels} from './live.mjs';
 import {easternHistory} from './history.mjs';
 
 export function mountArchive({el,clear,show,windOrder,waveOrder}) {
   const day=el('archive-day'), edition=el('archive-edition'), valid=el('archive-valid');
+  mountAgency(el,day);
   const wind=el('archive-wind'), wave=el('archive-wave'), link=el('archive-link');
   const panel=el('archive-stations'), sources=el('archive-credits');
   const filter=el('archive-filter');

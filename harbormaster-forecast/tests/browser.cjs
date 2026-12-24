@@ -120,7 +120,7 @@ async function exercise(browser, mobile) {
   assert.notEqual(await read('wave-val'),windWaveVal);
   await click('#layer-options button:has-text("Total")');
   await click('#layer-options button:has-text("Swell")');
-  await click('[aria-label="Open guide for ECMWF WAM"]');
+  await click('[aria-label="WAM · Open guide for ECMWF WAM"]');
   await click('#close-wave-guide');
   await click('#open-wave-guide');
   await click('#close-wave-guide');
