@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Provincetown Harbor Water Level</title>
+<link rel="stylesheet" href="./town.css">
 <style>
+#zb{--wb-range-fg:var(--ink);--wb-range-bg:var(--bg);--wb-range-line:var(--grid);--wb-range-focus:var(--obs)}
 /*
 VOICE: an operations graph, plain and exact, like the agency hydrograph it replaces.
 IDEA: the NWPS hydrograph, re-timed to Eastern Time, with its range navigator.
@@ -29,9 +31,6 @@ svg text{font:12px Inter,system-ui,sans-serif;fill:var(--mute)}
 .nav>svg{position:absolute;inset:0;width:100%;height:100%}
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 6px;margin-top:6px;font-size:13px;color:var(--mute)}
 .bar .zl{margin-right:4px}
-.bar button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--grid);border-radius:6px;padding:4px 10px;min-height:32px;min-width:44px;cursor:pointer}
-.bar button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.bar button:focus-visible{outline:2px solid var(--obs);outline-offset:2px}
 .rng{margin-left:auto;color:var(--obs);font-weight:550;white-space:nowrap}
 .leg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mute);margin-top:8px}
 .leg i{display:inline-block;width:18px;height:0;border-top:2.5px solid;vertical-align:middle;margin-right:6px}
@@ -60,7 +59,7 @@ html{scrollbar-color:var(--mute) var(--grid)}
   <div class="stats" id="stats"></div>
   <div class="fig" id="fig"><svg id="s" role="img" aria-label="Water level chart"></svg><div id="tip"></div></div>
   <div class="nav" id="nav" role="group" aria-label="Choose the time window to show. Drag the box to move it, drag its edges to resize it."><svg id="nv"></svg></div>
-  <div class="bar"><span class="zl">Zoom</span><span id="zb"></span><span class="rng" id="rng"></span></div>
+  <div class="bar"><span class="zl">Zoom</span><span id="zb" class="wb-choices" data-kind="range" role="group" aria-label="Time range"></span><span class="rng" id="rng"></span></div>
   <div class="leg"><span><i style="border-color:var(--obs)"></i>Observed</span><span><i style="border-color:var(--fc);border-top-style:dashed"></i>NWPS forecast (with surge)</span><span><i style="border-color:var(--pr);border-top-style:dotted"></i>Astronomical tide prediction (no surge)</span><span id="legcats"></span></div>
   <div class="foot" id="foot">Loading NOAA data…</div>
 </div>
@@ -92,7 +91,7 @@ const DAY=DAY_MS,MINSPAN=6*3600e3;
 const s=document.getElementById('s'),fig=document.getElementById('fig'),tip=document.getElementById('tip'),nav=document.getElementById('nav'),nv=document.getElementById('nv');
 let M=null,win=null,active=null,raf=0;
 const ZOOMS=[['1d',1],['3d',3],['7d',7],['14d',14],['All',0]];
-document.getElementById('zb').innerHTML=ZOOMS.map(z=>`<button type="button" data-z="${z[1]}">${z[0]}</button>`).join('');
+document.getElementById('zb').innerHTML=ZOOMS.map(z=>`<button type="button" aria-pressed="false" data-z="${z[1]}">${z[0]}</button>`).join('');
 const clamp=(v,a,b)=>Math.min(Math.max(v,a),b);
 function setWin(a,b,act){
   if(!M)return;const len=Math.max(MINSPAN,b-a);
@@ -191,7 +190,7 @@ function draw(){
   geo={X,Y,m,W,H,w0,w1};
   const pxDay=plotW/((w1-w0)/DAY);
   document.getElementById('rng').textContent=fRange.format(w0)+' → '+fRange.format(w1);
-  document.querySelectorAll('#zb button').forEach(b=>b.classList.toggle('on',active!=null&&+b.dataset.z===active));
+  document.querySelectorAll('#zb button').forEach(b=>b.setAttribute('aria-pressed', String(active!=null && +b.dataset.z===active)));
   let g=`<defs><clipPath id="cp"><rect x="${m.l}" y="${m.t}" width="${plotW}" height="${H-m.t-m.b}"/></clipPath></defs>`;
   const keys=Object.keys(CAT).filter(k=>cats[k]!=null);
   keys.forEach((k,i)=>{const lo=cats[k],hi=i<keys.length-1?cats[keys[i+1]]:yHi;
