@@ -799,6 +799,16 @@ function waveColor(ft) {
   );
 }
 
+// Choose the higher-contrast foreground on the actual interpolated RGB ramp.
+function chartInk(fill) {
+  const [r, g, b] = fill.match(/\d+/g).map((value) => {
+    const c = Number(value) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return (luminance + 0.05) / 0.05 >= 1.05 / (luminance + 0.05) ? 'black' : 'white';
+}
+
 function pressureColor(mb) {
   const t = clamp((mb - 984) / 44, 0, 1);
   if (t < 0.5) {
@@ -2739,7 +2749,8 @@ function modelList() {
     name.setAttribute('aria-haspopup', 'dialog');
     name.onclick = () => showGuide(m);
     name.textContent = m;
-    name.style.color = provider.windModels[m][3];
+    // Keep model names legible on the pale selected-row background.
+    name.style.color = ({ ECMWF: '#007577', GFS: '#b43a31' })[m] ?? provider.windModels[m][3];
     const value = document.createElement('span');
     value.className = 'val';
     value.id = 'w-' + m;
@@ -2763,7 +2774,7 @@ function modelList() {
   }
 
   const pressHdr = document.createElement('div');
-  pressHdr.className = 'model-band-hdr';
+  pressHdr.className = 'model-band-hdr pressure-heading';
   pressHdr.style.height = '84px';
   pressHdr.style.alignItems = 'flex-start';
   pressHdr.style.paddingTop = '10px';
@@ -3129,6 +3140,7 @@ function draw() {
       const a = x(mid);
       const { speed, deg } = provider.getWind(mid, m, ptLL.lat, ptLL.lon, point);
       if (!Number.isFinite(speed)) continue;
+      const fill = windColor(speed);
       frag.append(
         svgEl('rect', {
           x: a - stepW / 2,
@@ -3136,10 +3148,10 @@ function draw() {
           width: stepW - 1,
           height: 26,
           rx: 3,
-          fill: windColor(speed),
+          fill,
         }),
       );
-      const ink = speed < 13 || speed >= 39 ? 'white' : '#102b40';
+      const ink = chartInk(fill);
       const g = svgEl('g', { transform: `translate(${a} ${y + 13})`, fill: ink });
       g.append(
         svgEl(
@@ -3250,6 +3262,7 @@ function draw() {
       const a = x(mid);
       const r = provider.getWave(mid, m, ptLL.lat, ptLL.lon, waveComponent, false);
       if (!r.available) continue;
+      const fill = waveColor(r.heightFt);
       frag.append(
         svgEl('rect', {
           x: a - stepW / 2,
@@ -3257,10 +3270,10 @@ function draw() {
           width: stepW - 1,
           height: 26,
           rx: 3,
-          fill: waveColor(r.heightFt),
+          fill,
         }),
       );
-      const ink = r.heightFt < 6.5 || r.heightFt >= 12 ? 'white' : '#102b40';
+      const ink = chartInk(fill);
       const g = svgEl('g', { transform: `translate(${a} ${y + 13})`, fill: ink });
       g.append(
         svgEl(

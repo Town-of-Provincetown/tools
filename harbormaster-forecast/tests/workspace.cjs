@@ -46,6 +46,25 @@ const shots = process.argv[3];
       for (const name of ['Layer options', 'Base map attribution and notices']) {
         assert.equal(await app.getByRole('group',{name,exact:true}).count(),1);
       }
+      const ratios = await find('plot').evaluate(plot => {
+        function luminance(rgb) {
+          const [r,g,b] = rgb.match(/\d+/g).map(v => v/255).map(
+            c => c <= 0.04045 ? c/12.92 : ((c+0.055)/1.055)**2.4);
+          return 0.2126*r + 0.7152*g + 0.0722*b;
+        }
+        function ratio(text,background) {
+          const a = luminance(text), b = luminance(background);
+          return (Math.max(a,b)+0.05)/(Math.min(a,b)+0.05);
+        }
+        return [
+          ...Array.from(plot.querySelectorAll('.model-row .guide'), guide =>
+            ratio(getComputedStyle(guide).color,'rgb(238,249,250)')),
+          ...Array.from(plot.querySelectorAll('#chart rect + g > text'), text =>
+            ratio(getComputedStyle(text).fill,getComputedStyle(text.parentNode.previousElementSibling).fill)),
+        ];
+      });
+      // Narrow layouts can skip every sample of the short fixture.
+      assert(ratios.length >= (width === 1280 ? 8 : 7) && Math.min(...ratios) >= 4.5, 'Model names and chart cells meet AA text contrast');
       const range = find('time-cursor');
       const previous = await find('scrub').getAttribute('data-utc');
       await range.press('ArrowRight');
