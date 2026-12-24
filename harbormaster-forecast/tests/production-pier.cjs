@@ -30,7 +30,7 @@ for(const url of [direct,shell]){
  const p=await b.newPage({viewport:{width:1360,height:960},reducedMotion:'reduce'});
  p.on('pageerror',e=>errors.push(e.message));
  await p.goto(url+'?time='+encodeURIComponent(target)+'&view=harbor',{waitUntil:'domcontentloaded'});
- const a=url===shell?p.frameLocator('iframe:visible'):p;
+ const a=url===shell?p.frameLocator('main iframe[src*="harbormaster-forecast"]:not([hidden]):visible'):p;
  const q=s=>a.locator(s);
  await q('#app-root[data-edition="'+expected+'"]').waitFor({timeout:45000});
  await q('#scrub[data-utc="'+target+'"]').waitFor({state:'attached'});
