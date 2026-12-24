@@ -12,15 +12,26 @@ function retryDelay(header, now) {
   return Number.isFinite(delay) && delay>0 && now+delay<=8640000000000000 ? delay : 0;
 }
 
+// Wait for the write to become visible to the next lock holder. Synchronous
+// localStorage writes can still be propagating to another renderer on unlock.
+async function stationStorage() {
+  const cache = await caches.open('harbormaster-forecast-stations-v1');
+  const url = key => new URL('./station-cache/'+encodeURIComponent(key),import.meta.url);
+  return {
+    getItem: async key => (await cache.match(url(key)))?.text(),
+    setItem: (key,value) => cache.put(url(key),new Response(value)),
+  };
+}
+
 export function stationPoller({request = fetch, now = Date.now,
-  storage = () => globalThis.localStorage, locks = globalThis.navigator?.locks} = {}) {
+  storage = stationStorage, locks = globalThis.navigator?.locks} = {}) {
   const local = new Map();
   async function read(key, name) {
     const start = now();
     const interval = intervals[key];
     let prior = local.get(key);
     try {
-      const saved = JSON.parse(storage().getItem(name));
+      const saved = JSON.parse(await (await storage()).getItem(name) || 'null');
       if (saved && Number.isSafeInteger(saved.start) && saved.start <= start &&
           Number.isSafeInteger(saved.next) && saved.next > saved.start && saved.next <= 8640000000000000 &&
           [0,1,2,3].includes(saved.limits) &&
@@ -45,7 +56,7 @@ export function stationPoller({request = fetch, now = Date.now,
     // Cache failures too. A page reload must not bypass the provider's cooldown.
     const result = {start, next:now()+delay, limits, data};
     local.set(key,result);
-    try { storage().setItem(name,JSON.stringify(result)); } catch { /* Storage may be disabled. */ }
+    try { await (await storage()).setItem(name,JSON.stringify(result)); } catch { /* Storage may be disabled. */ }
     return result;
   }
   return key => {

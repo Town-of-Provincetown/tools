@@ -26,7 +26,7 @@ const assert=require('node:assert/strict');
         if(url.hostname.startsWith('api.')) live++;
         return r.abort();
       });
-      const app=embedded?page.frameLocator('iframe:visible'):page;
+      const app=embedded?page.frameLocator('main iframe[src*="harbormaster-forecast"]:not([hidden]):visible'):page;
       const get=id=>app.locator('#'+id);
       const url=new URL(embedded?'woodblock/#/harbormaster-forecast/history':'tools/harbormaster-forecast/#history',process.argv[2]);
       await page.goto(url.href);

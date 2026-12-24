@@ -22,8 +22,12 @@ const assert = require('node:assert/strict');
     pages.forEach(p=>p.on('pageerror',e=>errors.push(e.message)));
     await Promise.all(pages.map(p=>p.goto(url.href)));
     for(const p of pages) await p.waitForFunction(()=>document.querySelector('#obs-mode-pill').textContent.includes('0 of 5'));
-    await pages[0].waitForFunction(()=>localStorage.getItem('harbormaster-forecast:station:v1:usgs'));
-    const saved=await pages[0].evaluate(()=>JSON.parse(localStorage.getItem('harbormaster-forecast:station:v1:usgs')));
+    for(const p of pages) await p.waitForFunction(()=>document.querySelector('#obs-usgs').textContent.includes('provider rate limit'));
+    const saved=await pages[0].evaluate(async()=>{
+      const cache=await caches.open('harbormaster-forecast-stations-v1');
+      const key=(await cache.keys()).find(request=>request.url.endsWith('usgs'));
+      return (await cache.match(key)).json();
+    });
     assert.equal(saved.data,null);
     assert(saved.next-saved.start>=1800000);
     await pages[0].reload();

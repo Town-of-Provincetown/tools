@@ -52,8 +52,12 @@ function verifyModel(m, layer, id, edition, index, previous, now) {
   }
 }
 
-export async function loadLive({signal = AbortSignal.timeout(30000), fetchImpl = fetch, now, previous} = {}) {
+export async function loadLive({signal = AbortSignal.timeout(30000), fetchImpl = fetch, now, previous, retry = false} = {}) {
+  // Pages can serve the mutable index and pointer from different cache
+  // generations during a rollout. Retry both with one fresh request key.
+  const suffix = retry ? '?refresh=' + Date.now() : '';
   async function read(path, digest) {
+    if (path === 'index.json' || path === 'spatial/latest.json') path += suffix;
     const response = await fetchImpl(ROOT+path, {cache:'no-store', credentials:'omit', signal, redirect:'error'});
     requireValid(response.ok, 'Forecast request failed: '+response.status);
     const bytes = await response.arrayBuffer();

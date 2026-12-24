@@ -72,3 +72,21 @@ test('network failure cannot produce a synthetic forecast', async () => {
   assert.ok(Number.isNaN(empty.getWaterLevel(0).total));
   assert.equal(empty.getWave(0,'WW3',42,-70).available,false);
 });
+
+test('a rollover retry refreshes both mutable URLs and still checks the manifest digest', async () => {
+  const {files}=release();
+  const reads=[];
+  const fetchImpl=async url=>{
+    const {pathname,search}=new URL(url);
+    const name=pathname.split('/').pop();
+    if (['latest.json','index.json'].includes(name)) reads.push(search);
+    else assert.equal(search,'');
+    return new Response(files.get(name));
+  };
+  await loadLive({fetchImpl,now:at+hour,retry:true});
+  assert.equal(reads.length,3);
+  assert.match(reads[0],/^\?refresh=\d+$/);
+  assert.equal(new Set(reads).size,1);
+  files.set('index.json',files.get('index.json')+' ');
+  await assert.rejects(loadLive({fetchImpl,now:at+hour,retry:true}),/checksum/);
+});

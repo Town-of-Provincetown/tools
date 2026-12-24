@@ -2,11 +2,16 @@
 
 The map opens on live guidance at MacMillan Pier. A 15-minute UTC cursor drives the map, timeline and point readings. Eastern labels use America/New_York. The public [spatial pointer](https://town-of-provincetown.github.io/data-catalog/data/forecasts/spatial/latest.json) selects three immutable packs. The client checks the index and pack hashes, model identities, units, coverage and run times before switching editions. It refreshes every five minutes. A failed refresh can retain a labeled verified edition only until expiry. Gaps stay unavailable.
 
+Forecast starts verifying weather before requesting the property index and terrain grids.
+The live pier opens even if property search or terrain is unavailable. A link
+to a building waits for the local index. On a failed weather read, the retry
+requests a fresh pointer and index and repeats the integrity checks.
+
 Use **Open simulator** for the separate fictional storm and flood scenario. Shared views retain the selected mode, cursor, models and inspection point. Legacy `wind-and-tide/` links preserve query and hash.
 
 ## Forecast history
 
-[History and pinned links](HISTORY.md) replay verified editions from December 23, 2026 UTC onward, with gaps where model or station coverage is missing. Use **Agency records** for December 14–23, 2026 UTC readings retrieved later. These reconstructed records stay separate from the forecasts as issued.
+[History and pinned links](HISTORY.md) replay verified editions from December 23, 2026 UTC onward, with gaps where model or station coverage is missing. Use **Agency records** for December 7–23, 2026 UTC readings retrieved later. These reconstructed records stay separate from the forecasts as issued.
 
 ## Current stations (#47)
 
@@ -15,7 +20,12 @@ from release `b6eb296` (#235). The vendored `stations.mjs` matches that file
 byte for byte. The shared forecast client differs only by a trailing blank line.
 
 The panel uses wall-clock Eastern time and polls KPVC every five
-minutes, USGS and PVHM3 every ten minutes and tide predictions hourly. Failed
+minutes, USGS and PVHM3 every ten minutes and tide predictions hourly. Visible tabs share responses and retry times through browser
+storage and Web Locks where available. Hidden tabs pause station polling.
+A rate limit doubles the interval up to eight times the normal interval and
+honors a longer readable Retry-After. Reloading keeps the original observation
+and retrieval times. Separate browsers may still encounter provider limits.
+Failed
 sources remain unavailable. The forecast comparison uses the next NOAA
 forecast step and the selected local connected-water threshold. The live and simulator maps share a wall-clock station panel. Expand NOAA water levels
 to inspect exact hourly MLLW samples on a separate timeline from six hours
@@ -43,7 +53,7 @@ Base map rendering uses the zero-build MapLibre GL JS 5.1.0 + PMTiles 4.2.1 clie
 
 Open **View forecast data** (`models.html`) for MacMillan Pier. The view uses the harbor subsets for four wind models, four pressure models, and three wave models, NOAA PVHM3 gauge and forecast, and CO-OPS 8446121 tide predictions. The reference client is copied from `Town-of-Provincetown/data-catalog` at `e7a9193`, `browser/forecast/forecast-client.mjs`. Keep its UTC interpolation and datum tests in sync when updating it.
 
-The operational view rechecks the catalog and NOAA every five minutes and recalculates expiration every 30 seconds. It verifies the catalog run identity and subset checksum before showing values. Expired, missing, and out-of-range readings stay unavailable.
+Forecast Data checks the catalog every five minutes while visible and recalculates expiration every 30 seconds. The model readings load independently of NOAA. PVHM3 and CO-OPS use the same polling schedule as the map. It verifies the catalog run identity and subset checksum before showing values. Expired, missing, and out-of-range readings stay unavailable.
 
 ## Verification & Rollback
 
@@ -51,6 +61,8 @@ Serve the tools repository root over a local HTTP preview URL (`PREVIEW_URL`), t
 
 ```sh
 node --check harbormaster-forecast/catalog.mjs
+node harbormaster-forecast/tests/startup.cjs "$PREVIEW_URL/"
+node harbormaster-forecast/tests/station-rate.browser.cjs "$PREVIEW_URL/"
 node --test harbormaster-forecast/tests/*.test.mjs
 node scripts/check-tool.cjs "$PREVIEW_URL/" harbormaster-forecast
 node harbormaster-forecast/tests/browser.cjs "$PREVIEW_URL/"

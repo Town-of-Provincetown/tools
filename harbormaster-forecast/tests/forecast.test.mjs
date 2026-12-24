@@ -531,7 +531,7 @@ test('B-W2-1 regression: explicit pointIsLocal prevents regional-as-local collar
 
   // Source invariants in app.js ensuring explicit pointIsLocal drives every downstream consumer
   const appText = fs.readFileSync(path.join(rootDir, 'app.js'), 'utf8');
-  assert.match(appText, /let pointIsLocal = true;/);
+  assert.match(appText, /let pointIsLocal = Boolean\(selected\);/);
   assert.match(
     appText,
     /function pointToLonLat\(p, isLocal = false\)\s*\{\s*return isLocal \? localToLonLat\(p\.x, p\.z\) : worldToLatLon\(p\.x, p\.z\);\s*\}/,

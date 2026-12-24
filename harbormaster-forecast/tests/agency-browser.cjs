@@ -22,7 +22,7 @@ const fs=require('node:fs');
         assert.match(hash,/^[0-9a-f]{64}$/);
         return r.fulfill({headers,body:fs.readFileSync(folder+'/'+hash)});
       });
-      const app=embedded?page.frameLocator('iframe:visible'):page;
+      const app=embedded?page.frameLocator('main iframe[src*="harbormaster-forecast"]:not([hidden]):visible'):page;
       const get=id=>app.locator('#'+id);
       const url=new URL(embedded?'woodblock/#/harbormaster-forecast/history':'tools/harbormaster-forecast/?day=2026-12-21#history',base);
       await page.goto(url.href,{waitUntil:'domcontentloaded'});
@@ -32,7 +32,7 @@ const fs=require('node:fs');
       await get('open-agency').press('Enter');
       await get('agency-time:enabled').waitFor();
       assert.equal(await get('agency-day').inputValue(),'2026-12-21');
-      const dates=Array.from({length:10},(_,i)=>'2026-12-'+(23-i));
+      const dates=Array.from({length:17},(_,i)=>'2026-12-'+String(23-i).padStart(2,'0'));
       assert.deepEqual(await get('agency-day').locator('option').allTextContents(),dates);
       for(const date of dates){
         await get('agency-day').selectOption(date);

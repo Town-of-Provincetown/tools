@@ -19,7 +19,7 @@ const shots = process.argv[3];
       });
       await page.clock.install({time:new Date(at+hour)});
       await page.goto(new URL(embed?'woodblock/#/harbormaster-forecast':'tools/harbormaster-forecast/',base).href);
-      const app = embed ? page.frameLocator('iframe:visible') : page;
+      const app = embed ? page.frameLocator('main iframe[src*="harbormaster-forecast"]:not([hidden]):visible') : page;
       const find = id => app.locator('#'+id);
       await app.locator('[data-edition]:not([data-edition=""])').waitFor();
       assert.equal(await app.locator('header').isVisible(), !embed);
