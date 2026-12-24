@@ -3,6 +3,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23103950'/%3E%3Cpath d='M5 21c3-3 6-3 9 0s6 3 9 0 3-2 4-1v5H5z' fill='%2322d3ee'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/design-system/kit/v1/motion.css">
+<script defer src="/design-system/kit/v1/motion.js"></script>
 <title>Harbormaster Forecast · Provincetown Harbor &amp; Regional Forecast</title>
 <link rel="stylesheet" href="/design-system/kit/v1/kit.css">
 <style>
@@ -164,6 +166,13 @@ html[data-embed] :is(button,input,select){font-family:inherit}
 #overlay-list input{accent-color:#106072;vertical-align:middle;padding:0}
 #overlay-list input[type=range]{width:calc(100% - 48px);margin:0 8px 0 0}
 #overlay-list span{font-variant-numeric:tabular-nums}
+/* Keep forecast and hazard data colors independent of navigation. */
+#time-bar {accent-color:var(--ppc-water-action,#1647cb)}
+#time-bar #clock,#forecast-strip a {color:var(--ppc-water-action,#1647cb)}
+#time-bar {border-top:3px solid transparent;border-image:linear-gradient(90deg,var(--ppc-water-action),var(--ppc-water-core),var(--ppc-water-light)) 1}
+#forecast-strip #share-view {background:var(--ppc-water-action,#1647cb);border-color:transparent;color:white}
+#forecast-strip #share-view:hover {background:#103950}
+#app-root .controls-bar [data-wb-slide] > button[aria-pressed=true] {background:var(--ppc-land-action,#007351);border-color:transparent;color:white}
 </style>
 <link rel="stylesheet" href="./workspace.css">
 <script src="./standalone.js"></script>
@@ -219,7 +228,7 @@ html[data-embed] :is(button,input,select){font-family:inherit}
         <select id="public-view"><option value="" disabled selected>Choose view</option></select>
       </label>
       <button class="live-only" type="button" id="open-views" aria-haspopup="dialog">My views</button>
-      <div class="bar-group" role="group" aria-label="Map layer">
+      <div class="bar-group" role="group" aria-label="Map layer" data-wb-slide>
         <span class="bar-label">Layer</span>
         <button type="button" data-layer="wind" aria-pressed="true">Wind</button>
         <button type="button" class="simulation-only" data-layer="water" aria-pressed="false">Water</button>
@@ -395,7 +404,7 @@ html[data-embed] :is(button,input,select){font-family:inherit}
   <div id="time-bar" class="wb-row" role="group" aria-label="Forecast time">
         <div>
           <div id="date"></div>
-          <span id="clock"></span> <span id="zone">ET</span>
+          <span id="clock" data-wb-reading></span> <span id="zone">ET</span>
         </div>
         <input type="range" id="time-cursor" aria-label="Forecast time in 15-minute steps">
         <div class="group">
