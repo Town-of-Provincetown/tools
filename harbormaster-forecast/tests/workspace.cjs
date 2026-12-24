@@ -25,6 +25,10 @@ const shots = process.argv[3];
       assert.equal(await app.locator('header').isVisible(), !embed);
       assert.equal(await find('app-root').getAttribute('data-wind-mode'),'static');
       if (shots) await page.screenshot({path:shots+'/'+(embed?'embed':'standalone')+'-'+width+'.jpg',quality:84});
+      const labels=await app.locator('[data-unit],button.guide[aria-label]').evaluateAll(buttons=>
+        buttons.map(b=>[b.textContent,b.getAttribute('aria-label')]));
+      assert(labels.length>=5);
+      for (const [visible,label] of labels) assert(label.includes(visible));
       const range = find('time-cursor');
       const previous = await find('scrub').getAttribute('data-utc');
       await range.press('ArrowRight');
