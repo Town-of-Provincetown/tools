@@ -6,6 +6,17 @@ export function mountWorkspace(slider, redraw) {
   const toggle = doc.getElementById('toggle-readings');
   const readings = doc.getElementById('readings');
   const comparison = doc.getElementById('comparison');
+  // Browsers can leave a partially visible tab stop clipped on narrow screens.
+  for (const row of doc.querySelectorAll('.controls-bar > .row')) {
+    row.addEventListener('focusin', ({ target }) => {
+      if (row.scrollWidth <= row.clientWidth) return;
+      const bounds = row.getBoundingClientRect();
+      const control = target.getBoundingClientRect();
+      const ring = 5; // 3px outline plus 2px offset
+      if (control.left < bounds.left + ring) row.scrollLeft += control.left - bounds.left - ring;
+      else if (control.right > bounds.right - ring) row.scrollLeft += control.right - bounds.right + ring;
+    });
+  }
   function disclose(open) {
     if (!open && readings.contains(doc.activeElement)) toggle.focus();
     toggle.setAttribute('aria-expanded', String(open));

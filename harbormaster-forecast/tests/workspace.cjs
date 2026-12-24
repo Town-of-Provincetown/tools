@@ -29,6 +29,23 @@ const shots = process.argv[3];
         buttons.map(b=>[b.textContent,b.getAttribute('aria-label')]));
       assert(labels.length>=5);
       for (const [visible,label] of labels) assert(label.includes(visible));
+      const waves = app.locator('[data-layer="waves"]');
+      await app.locator('[data-layer="pressure"]').focus();
+      // Start with the next button half visible, as after scrolling by touch.
+      await waves.evaluate(button => {
+        const row = button.closest('.row');
+        row.scrollLeft += button.getBoundingClientRect().left + button.offsetWidth/2 - row.getBoundingClientRect().right;
+      });
+      await page.keyboard.press('Tab');
+      assert(await waves.evaluate(button => {
+        const row = button.closest('.row').getBoundingClientRect();
+        const bounds = button.getBoundingClientRect();
+        return button.matches(':focus-visible') && Math.round(bounds.left - row.left) >= 5 &&
+          Math.round(row.right - bounds.right) >= 5;
+      }), 'Waves and its focus ring fit inside the scrollable layer row');
+      for (const name of ['Layer options', 'Base map attribution and notices']) {
+        assert.equal(await app.getByRole('group',{name,exact:true}).count(),1);
+      }
       const range = find('time-cursor');
       const previous = await find('scrub').getAttribute('data-utc');
       await range.press('ArrowRight');

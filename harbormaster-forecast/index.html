@@ -226,7 +226,7 @@ html[data-embed] :is(button,input,select){font-family:inherit}
         <button type="button" data-layer="waves" aria-pressed="false">Waves</button>
         <button type="button" data-layer="combined" aria-pressed="false">Combined</button>
       </div>
-      <div class="bar-group" id="layer-options" aria-label="Layer options"></div>
+      <div class="bar-group" id="layer-options" role="group" aria-label="Layer options"></div>
     </div>
     <div class="row">
       <div class="bar-group" role="group" aria-label="Base map style">
@@ -404,7 +404,7 @@ html[data-embed] :is(button,input,select){font-family:inherit}
         </div>
   </div>
 
-  <div id="map-status-bar" class="map-status-bar" aria-label="Base map attribution and notices">
+  <div id="map-status-bar" role="group" class="map-status-bar" aria-label="Base map attribution and notices">
     <div class="map-status-tags">
       <span id="style-warning" class="pill-tag warn" hidden></span>
       <span id="degraded-notice" class="pill-tag warn" role="status" aria-live="polite" hidden></span>
