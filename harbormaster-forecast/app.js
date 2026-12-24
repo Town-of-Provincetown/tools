@@ -1,5 +1,5 @@
 import { mountWorkspace } from './workspace.mjs';
-import { loadLive, createLiveProvider } from './live.mjs';
+import { loadLive, createLiveProvider, createHistoryProvider } from './live.mjs';
 import { mountOverlays, inspectionFields } from './overlays.mjs';
 import { loadCatalogPin } from './catalog.mjs';
 import { connectViews } from './public-views.mjs';
@@ -240,20 +240,33 @@ const { pin } = await loadCatalogPin();
 // The kit routes views by hash, including WoodBlock’s Open directly links.
 // Standalone shared URLs retain their explicit mode and map state.
 const simulationView = () => location.hash.split('/')[0] === '#simulation';
+const historyView = () => location.hash === '#history';
+const historical = historyView();
 const mode = new URLSearchParams(location.search).get('mode');
-const simulation = window.woodblockKit?.embedded || !mode ? simulationView() : mode === 'simulation';
+const simulation = !historical && (window.woodblockKit?.embedded || !mode ? simulationView() : mode === 'simulation');
 // Each mode owns a different clock, feed lifecycle and map. Restart the child
 // when the kit replaces its hash, leaving browser history to the shell.
 if (window.woodblockKit?.embedded) {
   window.addEventListener('hashchange', () => {
     // Let the kit send tool.location before unloading the frame.
     setTimeout(() => {
-      if (simulationView() !== simulation) location.reload();
+      if (simulationView() !== simulation || historyView() !== historical) location.reload();
     }, 0);
   });
 }
+if (!window.woodblockKit?.embedded) {
+  window.addEventListener('hashchange', () => {
+    if (historyView() !== historical) location.reload();
+  });
+}
+if (historical) {
+  appRoot.dataset.archive = '';
+  el('sim-badge').textContent = 'History · forecast as issued';
+  el('history-controls').hidden = false;
+  el('archive-stations').hidden = false;
+}
 el('switch-mode').dataset.section = simulation ? 'home' : 'simulation';
-appRoot.dataset.mode = simulation ? 'simulation' : 'live';
+appRoot.dataset.mode = simulation ? 'simulation' : historical ? 'history' : 'live';
 el('switch-mode').href = simulation ? '?mode=live' : '?mode=simulation';
 el('switch-mode').textContent = simulation ? 'Return to live forecast' : 'Open simulator';
 if (simulation) el('sim-badge').textContent = 'Simulation · fictional weather and water';
@@ -430,7 +443,7 @@ const requestedHours = Number(initialParams.get('hours'));
 let hours = [12, 24, 48].includes(requestedHours) ? requestedHours : 24;
 let start = 0;
 let time = simulation ? 10.75 : 0;
-let followNow = !simulation && !decodedInitialView?.time;
+let followNow = !simulation && !historical && !decodedInitialView?.time;
 let liveStatus = 'Checking the published grids…';
 let selected =
   homes.find((b) => b.addr === pin.simulation.default_address) || homes[0];
@@ -2819,7 +2832,7 @@ function modelList() {
 }
 
 let overlap = [];
-const showStationThreshold = startStationPanel(el);
+const showStationThreshold = historical ? () => {} : startStationPanel(el);
 
 function updateReach() {
   const inLocal = pointIsLocal && isInLocalDemCoverage(point.x, point.z);
@@ -2978,7 +2991,7 @@ function update() {
     [
       day(time),
       clock(time) + ' ' + el('zone').textContent,
-      simulation ? height.toFixed(1) + ' ft astro' : 'Live forecast',
+      simulation ? height.toFixed(1) + ' ft astro' : historical ? 'History' : 'Live forecast',
       simulation ? total.toFixed(1) + ' feet with surge' : 'Water level in feet with surge unavailable',
       Number.isFinite(pRead.mb) ? pRead.mb.toFixed(1) + ' mb' : 'pressure unavailable',
       wv.available ? `${wv.heightFt.toFixed(1)} ft waves` : 'waves unavailable',
@@ -3620,7 +3633,7 @@ function expireEdition() {
 }
 
 async function refreshOperational() {
-  if (simulation || refreshPending) return operationalWeatherState;
+  if (simulation || historical || refreshPending) return operationalWeatherState;
   clearTimeout(refreshTimer);
   refreshPending = true;
   el('refresh-grid').disabled = true;
@@ -3661,6 +3674,29 @@ async function refreshOperational() {
 
 if (!simulation) {
   el('pier').onclick = () => pick(null, pier, null, false);
+}
+if (historical) {
+  liveStatus = 'Checking archive…';
+  const clear = message => {
+    appRoot.dataset.edition = '';
+    provider = createLiveProvider(null, utcMs, region);
+    liveStatus = message;
+    windowAt(0);
+  };
+  clear(liveStatus);
+  import('./archive-map.mjs').then(({mountArchive}) => mountArchive({
+    el, clear, windOrder, waveOrder,
+    show({state,valid,wind,wave,message}) {
+      originMs = Date.parse(valid);
+      enabledWind = new Set([wind]);
+      enabledWave = new Set([wave]);
+      provider = createHistoryProvider(state, utcMs, region);
+      liveStatus = message;
+      appRoot.dataset.edition = state.sha256;
+      windowAt(0);
+    }
+  })).catch(() => clear('History unavailable. Return to Live Map or try again.'));
+} else if (!simulation) {
   el('refresh-grid').onclick = refreshOperational;
   const syncViewTime = connectViews({
     select:el('public-view'), embedded:window.woodblockKit?.embedded,

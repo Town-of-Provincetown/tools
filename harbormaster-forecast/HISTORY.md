@@ -1,18 +1,47 @@
-# Playback prototype for #49
+# Forecast history (#49)
 
-This local timeline targets the offline fixture from [Catalog #255](https://github.com/Town-of-Provincetown/data-catalog/pull/255). Neither Forecast nor WoodBlock loads it. No public archive is available.
+The History destination uses a separate clock, no live refresh and no simulated data.
+Select a UTC capture day, a published edition (Eastern time), a retained valid time
+and the atmospheric and wave models. Capture time is the release completion time.
+Check issuance for each model in the inspector, since one publication may contain
+several cycles. An available edition can have no station samples. A prediction
+is separate from an observed measurement. Historical coverage does not establish
+what a user saw on a given screen.
 
-The UTC date selects a half-open day. The valid-time menu lists retained instants in Eastern time including EDT or EST. Select an original GFS issuance separately. Each frame reads only the selected forecast and exact-time observation and checks their raw bytes against the pinned index. Missing times stay empty. Changing selections and returning to live cancel pending reads. The component emits a live event for its host to resume checked guidance.
+The selected historical edition is read from the public, read-only archive named
+in `archive.mjs`. The approved origin supplies the list of captures. The browser
+checks the chosen edition digest and exact byte count and digest of each fetched
+object before use. The spatial validator runs against the original publication
+clock, preserving the live map's expiration checks. Only exact valid steps at
+or after issuance are displayed. The time picker names retained series, and a
+given model can still have missing cells or no coverage for the selected point.
+Observations are shown for the exact valid instant only, including the retrieval
+time, vertical reference, reported quality and any stale-at-capture flag.
+A station fetched after publication is identified by its retrieval timestamp.
+The map uses today's basemap and overlays and cannot certify past ground conditions.
 
-The fixture reader requires a supplied transport and always marks frames as fixtures. The operational reader also requires an injected transport and rejects synthetic records. An expected index digest must match exactly. Before enabling production, align allowed source IDs, quality rules and metadata with the approved archive. Add immutable revision lookup for saved history links. Never use the scalar wind fixture as a map grid.
+**Pinned link** opens a standalone historical view for the edition digest, valid
+time and model selections, even when launched inside WoodBlock. It requires the
+capture to remain listed and readable. It omits a person's sample location, name
+and saved map settings. WoodBlock's History route opens the UTC day, with links
+to individual frames handled by Forecast. Returning to Live Map restarts the
+verified current forecast and station feeds.
 
-## Local checks
+## Verification
 
-Run from this folder with the sibling Catalog #250 worktree. Browser tests use Chrome with Playwright Core and intercept all requests locally.
+Serve adjacent Tools, WoodBlock and Design System trees under `/tools/`,
+`/woodblock/` and `/design-system/` on a single loopback origin. Use Playwright
+Core with Chrome. The browser check intercepts HTTPS and supplies deterministic
+spatial and station examples. The last command below reads the public archive.
+Choose an actual capture day with GFS coverage.
+
+    node --test tests/*.test.mjs
+    node tests/archive-browser.cjs http://127.0.0.1:18949/
+    node tests/archive-contract.mjs 2026-12-24
+
+The earlier scalar pilot for Catalog #255 stays offline. Its synthetic-only
+panel and six fixture objects are never loaded into the historical map.
 
     archive=../../data-catalog-250/tests/forecast/fixtures/history/v1
-    node --test tests/*.test.mjs
     node tests/history-contract.mjs "$archive"
     node tests/history-browser.cjs "$archive"
-
-Remaining work requires approved retention and actual issued grid data, including extent and coverage. Suspend live polling and hide current readings while in History. Connect the map and station inspector to one frame. Resume the verified live provider on exit. Register History and pinned links in both contexts only after the integrated journey passes.

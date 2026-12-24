@@ -32,6 +32,13 @@
       ]
     },
     {
+      "id": "history",
+      "name": "History",
+      "template": "workspace",
+      "description": "Review archived forecast editions and station coverage",
+      "keywords": ["playback", "historical", "issued", "observations"]
+    },
+    {
       "id": "data",
       "name": "Forecast Data",
       "entry": "./models.html",

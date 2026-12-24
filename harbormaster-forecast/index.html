@@ -167,7 +167,7 @@ html[data-embed] :is(button,input,select){font-family:inherit}
 <link rel="stylesheet" href="./workspace.css">
 <script src="./standalone.js"></script>
 <script src="/design-system/system.js"></script>
-<script src="/design-system/kit/v1/tool.js" data-tool="harbormaster-forecast" data-views="stations simulation"></script>
+<script src="/design-system/kit/v1/tool.js" data-tool="harbormaster-forecast" data-views="stations simulation history"></script>
 <main id="app-root" class="wb" data-wind-mode="animated" data-reduced-motion="no-preference">
   <header class="wb-heading" data-standalone>
     <div class="group brand" data-standalone>
@@ -185,8 +185,24 @@ html[data-embed] :is(button,input,select){font-family:inherit}
     <button type="button" id="share-view" class="wb-button" data-kind="primary">Share view</button>
     <span id="share-status" class="muted" aria-live="polite"></span>
     <a class="live-only" href="#stations" data-section="stations">Stations</a>
+    <a class="live-only" href="./#history" data-section="history">History</a>
     <a id="switch-mode" href="?mode=simulation">Open simulator</a>
   </div>
+  <section id="history-controls" aria-label="Historical playback" hidden>
+    <div class="row">
+      <label>Capture date (UTC) <input id="archive-day" type="date" required></label>
+      <label>Captured (Eastern) <select id="archive-edition" disabled></select></label>
+      <div class="archive-steps">
+        <button id="archive-prev" type="button" aria-label="Previous retained time" disabled>‹</button>
+        <label>Valid time (Eastern) <select id="archive-valid" disabled></select></label>
+        <button id="archive-next" type="button" aria-label="Next retained time" disabled>›</button>
+      </div>
+      <label>Wind and pressure <select id="archive-wind"></select></label>
+      <label>Waves <select id="archive-wave"></select></label>
+      <a id="archive-link" target="_blank" rel="noopener">Pinned link</a>
+      <a href="./" data-section="home">Return to Live Map</a>
+    </div>
+  </section>
   <section class="controls-bar" aria-label="Map layers, styles, and regional views">
     <div class="row">
       <label class="bar-group live-only"><span class="bar-label">Preset</span>
@@ -320,6 +336,7 @@ html[data-embed] :is(button,input,select){font-family:inherit}
         <a href="./models.html" data-section="data">Pier data and NOAA water levels →</a>
         <small>Wave guidance cannot resolve shelter behind the breakwater.</small>
       </div>
+      <section id="archive-stations" class="section" aria-label="Historical stations" aria-live="polite" hidden></section>
       <div class="section reading-card" id="station-observations" aria-label="Current stations" role="region" tabindex="-1">
         <div class="reading-head">
           <small>Current stations</small>
@@ -387,6 +404,7 @@ html[data-embed] :is(button,input,select){font-family:inherit}
   </div>
 
   <div class="legend" id="legend-bar"></div>
+  <div id="archive-credits" hidden></div>
 
   <details id="comparison" open>
     <summary>Compare models</summary>
