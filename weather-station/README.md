@@ -4,6 +4,7 @@ Current conditions and up to 30 days of history from the Harbormaster Office wea
 
 - `index.html` draws the page. `weather.mjs` loads and shapes the readings.
 - Catalog records: `weather.observed-harbor` and `weather.history-harbor`, edition `2026-12-24.1`.
+- Inside WoodBlock the page uses the Tool Kit script and `woodblock.json`. The shell supplies the title and margins. The page also works on its own if the Design System is unavailable.
 - Run the tests with `node --test weather-station/tests/*.test.mjs`.
 
 ## How the readings are used
@@ -15,7 +16,7 @@ Current conditions and up to 30 days of history from the Harbormaster Office wea
 - The station's elevation is set to zero in WeatherLink, so the page shows station pressure and never calls it sea-level pressure.
 - The height and exposure of the sensors have not been verified.
 - Dashed lines are the National Weather Service marine warning speeds: small craft 25 kt, gale 34, storm 48, hurricane 64.
-- The page asks for new readings every 2 minutes, and only while it is visible.
+- The page asks for new readings every 2 minutes, and only while it is visible. It loads two days first, then the rest, and refreshes fetch only what is new.
 
 ## Release
 

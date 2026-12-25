@@ -190,11 +190,18 @@ async function getRows(fetchFn, from, to, kind) {
   return rows;
 }
 
-/** Fetch archive rows in two-day pieces, then the live readings the archive has not reached yet. */
-export async function loadRows(from, now, fetchFn = (...a) => fetch(...a)) {
+const web = (...a) => fetch(...a);
+
+/** Fetch archive rows in two-day pieces, each small enough for one response. */
+export async function loadArchive(from, to, fetchFn = web) {
   const pieces = [];
-  for (let a = from; a < now; a += 2 * DAY) pieces.push(getRows(fetchFn, a, Math.min(a + 2 * DAY, now), 'archive'));
-  const archive = (await Promise.all(pieces)).flat();
+  for (let a = from; a < to; a += 2 * DAY) pieces.push(getRows(fetchFn, a, Math.min(a + 2 * DAY, to), 'archive'));
+  return (await Promise.all(pieces)).flat();
+}
+
+/** Fetch the archive, then the live readings it has not reached yet. */
+export async function loadRows(from, now, fetchFn = web) {
+  const archive = await loadArchive(from, now, fetchFn);
   const newest = sensor => Math.max(from, ...archive.filter(r => r.sensor === sensor).map(r => Date.parse(r.observed_at)));
   // Start a little early so the first live reading has a rain total to compare with.
   const live = await getRows(fetchFn, Math.max(now - 2 * DAY, Math.min(newest('outdoor'), newest('barometer')) - 6 * MIN), now, 'current');
