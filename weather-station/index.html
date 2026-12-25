@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Provincetown Harbor Weather Station</title>
+<style>
+/* A sibling of water-level: same surface, ink, type and controls. The wind leads. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10141c);--ink:light-dark(#14181f,#e6e9ef);--mute:light-dark(#5b6472,#9aa3b2);--grid:light-dark(#e3e7ee,#262d3a);--wind:light-dark(#1d3fb8,#6b93f5);--gust:light-dark(#f47230,#e76624);--temp:light-dark(#c8443a,#e8705f);--dew:light-dark(#0b9a94,#12a89c);--warn:light-dark(#8a4b00,#ffc46b);--warnbg:light-dark(#fff3dc,#33260f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.wrap{padding:14px 14px 18px}
+header{display:flex;flex-wrap:wrap;gap:2px 16px;align-items:baseline;justify-content:space-between}
+h1{font-size:17px;line-height:1.2;margin:0;font-weight:650}
+h2{font-size:14px;line-height:1.3;margin:0;font-weight:650}
+a{color:inherit;text-underline-offset:2px}
+.sub,.note{color:var(--mute);font-size:13px;margin:2px 0 0}
+#alert{background:var(--warnbg);color:var(--warn);font-weight:550;border-radius:6px;padding:8px 12px;margin-top:10px}
+#alert[hidden]{display:none}
+.now{display:flex;flex-wrap:wrap;align-items:center;gap:14px 44px;margin:14px 0 18px}
+.wind{display:flex;align-items:center;gap:18px}
+#dial{width:148px;height:148px;flex:none}
+.big{font-size:60px;line-height:1;font-weight:650;letter-spacing:-.02em;white-space:nowrap}
+.big small{font-size:22px;font-weight:550;letter-spacing:0;margin-left:5px}
+.wind p{margin:6px 0 0;font-size:15px}
+.wind p.note{font-size:13px;margin-top:2px}
+.stats{flex:1 1 440px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px 22px}
+.stat b{display:block;font-size:22px;line-height:1.25;font-weight:650;white-space:nowrap}
+.stat span{display:block;color:var(--mute);font-size:13px}
+.old{opacity:.5}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:12px}
+button{font:inherit;font-size:13px;color:var(--ink);background:var(--bg);border:1px solid var(--grid);border-radius:6px;padding:4px 12px;min-height:34px;min-width:44px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,.plot:focus-visible,a:focus-visible{outline:2px solid var(--wind);outline-offset:2px}
+#csv{margin-left:auto}
+#charts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 22px;transition:opacity .15s}
+#charts.busy{opacity:.45}
+.chart:first-child{grid-column:1/-1}
+.head{display:flex;flex-wrap:wrap;gap:0 14px;align-items:baseline;min-height:21px}
+.key{color:var(--mute);font-size:13px;white-space:nowrap}
+.key i{display:inline-block;width:16px;border-top:2.5px solid;vertical-align:middle;margin-right:5px}
+.plot{position:relative;height:178px;touch-action:pan-y;border-radius:4px}
+.chart:first-child .plot{height:clamp(250px,38vh,380px)}
+.plot svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:12px Inter,system-ui,sans-serif;fill:var(--mute)}
+.tip{position:absolute;top:4px;pointer-events:none;background:var(--bg);border:1px solid var(--grid);border-radius:6px;padding:5px 9px;font-size:13px;color:var(--mute);white-space:nowrap;box-shadow:0 2px 8px #0002;z-index:3}
+.tip[hidden]{display:none}
+.tip b{color:var(--ink);font-weight:650}
+.scroll{overflow-x:auto;margin-top:6px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:6px 10px;border-bottom:1px solid var(--grid);white-space:nowrap}
+th{font-weight:550;color:var(--mute);font-size:13px}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+section{margin-top:24px}
+td em{font-style:normal;color:var(--mute)}
+footer{color:var(--mute);font-size:13px;margin-top:14px;max-width:100ch}
+@media(max-width:860px){#charts{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){
+  .wrap{padding:10px 10px 16px}
+  .wind{gap:14px}#dial{width:112px;height:112px}.big{font-size:48px}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;flex-basis:100%}
+  .stat b{font-size:19px}
+  th,td{padding:6px 7px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><h1>Provincetown Harbor weather station</h1><div class="sub" id="when">Loading the latest reading…</div></div>
+    <a class="sub" href="../water-level/">Water level</a>
+  </header>
+  <div id="alert" role="status" hidden></div>
+  <div class="now">
+    <div class="wind" id="windnow"><svg id="dial" viewBox="0 0 148 148" role="img" aria-label="Wind direction"></svg><div id="windtext"></div></div>
+    <div class="stats" id="stats"></div>
+  </div>
+  <div class="bar" role="group" aria-label="Time shown"><span id="ranges" style="display:contents"></span><button type="button" id="csv" disabled>Download CSV</button></div>
+  <div id="charts" class="busy"></div>
+  <section><h2>Day by day</h2><div class="scroll"><table>
+    <thead><tr><th scope="col">Day</th><th scope="col">Peak gust</th><th scope="col">Top average</th><th scope="col">High / low</th><th scope="col">Rain</th><th scope="col">Lowest pressure</th></tr></thead>
+    <tbody id="days"></tbody></table></div></section>
+  <footer>All times Eastern. The station reports every 5 minutes. Older readings are 15-minute records. Dashed lines on the wind chart mark the speeds the National Weather Service uses for marine warnings. Pressure is as measured at the station, not adjusted to sea level. Source: Town of Provincetown via Davis WeatherLink, through the <a href="https://town-of-provincetown.github.io/data-catalog/" target="_blank" rel="noopener">Data Catalog</a>.</footer>
+</div>
+<script type="module">
+import { STATION, WIND_MARKS, MIN, HOUR, DAY, midnight, addDays, compass, mph, parseLatest, buildSeries, runs, meanDirection, byDay, rainBars, toCsv, loadRows } from './weather.mjs';
+
+const $ = id => document.getElementById(id);
+const fmt = o => new Intl.DateTimeFormat('en-US', { timeZone: STATION.timezone, ...o });
+const fTime = fmt({ hour: 'numeric', minute: '2-digit' });
+const fFull = fmt({ weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const fDay = fmt({ weekday: 'short', month: 'short', day: 'numeric' });
+const fWeekday = fmt({ weekday: 'short' }), fDayNum = fmt({ day: 'numeric' });
+const fDate = fmt({ month: 'numeric', day: 'numeric' });
+const fHour = fmt({ hour: 'numeric' });
+const f0 = v => Math.round(v).toString(), f1 = v => v.toFixed(1), f2 = v => v.toFixed(2);
+const show = (v, f, unit = '') => (v === null || v === undefined ? 'No reading' : f(v) + unit);
+const clamp = (v, a, b) => Math.min(Math.max(v, a), b);
+
+const RANGES = [['24 hours', 1], ['3 days', 3], ['7 days', 7], ['30 days', 30]];
+let days = 1, latest = null, series = null, loadedDays = 0, view = null, hover = null;
+
+/* ---------- Right now ---------- */
+function drawNow() {
+  const now = Date.now(), { outdoor: o, barometer: b } = latest, v = o.v;
+  $('when').textContent = o.t ? `Harbormaster Office · updated ${fFull.format(o.t)}, ${ago(now - o.t)}` : 'Harbormaster Office';
+  const stale = o.stale || b.stale;
+  $('alert').hidden = !stale;
+  if (stale) {
+    const which = o.stale && b.stale ? 'The station' : o.stale ? 'The outdoor sensors' : 'The barometer';
+    const t = o.stale ? o.t : b.t;
+    $('alert').textContent = `${which} stopped reporting${t ? '. The last reading was ' + fFull.format(t) : ''}.`;
+  }
+  $('windnow').classList.toggle('old', o.stale);
+  const wind = v.wind_speed_avg_2m_kt ?? v.wind_speed_kt ?? null, gust = v.wind_gust_kt ?? null, dir = v.wind_from_deg_true ?? null;
+  const calm = wind !== null && wind < 0.5;
+  dial(calm ? null : dir);
+  $('windtext').innerHTML = wind === null ? '<p>No wind reading</p>' :
+    `<div class="big">${f0(wind)}<small>kt</small></div>` +
+    `<p>${calm ? 'Calm' : dir === null ? 'Direction not reported' : `From the ${compass(dir)}, ${f0(dir)}°`}</p>` +
+    (gust === null ? '' : `<p><b>Gusts to ${f0(gust)} kt</b></p>`) +
+    `<p class="note">${f0(mph(wind))} mph${gust === null ? '' : `, gusts ${f0(mph(gust))} mph`}</p>`;
+  const today = series && byDay(series).find(d => d.day === midnight(now));
+  const trend = b.v.bar_trend_inhg_3h ?? null;
+  const stat = (value, label, detail, old) => `<div class="stat${old ? ' old' : ''}"><b>${value}</b><span>${label}</span><span>${detail || ''}</span></div>`;
+  $('stats').innerHTML =
+    stat(today ? show(today.gust, f0, ' kt') : '…', 'Peak gust today', today?.gustAt ? `${compass(today.gustDir) ?? ''} around ${fTime.format(today.gustAt)}` : '') +
+    stat(show(v.temp_f, f0, '°F'), 'Air temperature', today && today.hi !== null ? `Today ${f0(today.lo)}° to ${f0(today.hi)}°` : '', o.stale) +
+    stat(show(v.rh_pct, f0, '%'), 'Humidity', v.dew_point_f == null ? '' : `Dew point ${f0(v.dew_point_f)}°F`, o.stale) +
+    stat(show(b.v.bar_absolute_inhg, f2, ' inHg'), 'Station pressure', trend === null ? '' : Math.abs(trend) < 0.02 ? 'Steady over 3 hours' : `${trend < 0 ? 'Down' : 'Up'} ${f2(Math.abs(trend))} over 3 hours`, b.stale) +
+    stat(show(v.rain_day_cumulative_in, f2, ' in'), 'Rain today', v.rain_rate_in_hr ? `Falling at ${f2(v.rain_rate_in_hr)} in/hour` : v.rain_rate_in_hr === 0 ? 'Not raining now' : '', o.stale);
+}
+const ago = ms => { const m = Math.max(0, Math.round(ms / MIN)); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 2880 ? `${Math.round(m / 60)} hr ago` : `${Math.round(m / 1440)} days ago`; };
+function dial(dir) {
+  let g = '<circle cx="74" cy="74" r="54" fill="none" stroke="var(--grid)" stroke-width="2"/>';
+  for (let a = 0; a < 360; a += 22.5) g += `<line x1="74" y1="20" x2="74" y2="${a % 90 ? 25 : 29}" stroke="var(--mute)" stroke-width="${a % 90 ? 1 : 2}" transform="rotate(${a} 74 74)"/>`;
+  for (const [l, x, y] of [['N', 74, 13], ['E', 139, 78.5], ['S', 74, 144], ['W', 9, 78.5]]) g += `<text x="${x}" y="${y}" text-anchor="middle" style="font-weight:650;fill:var(--ink)">${l}</text>`;
+  // The arrow flies with the wind: its tail sits where the wind comes from.
+  if (dir !== null) g += `<g transform="rotate(${dir} 74 74)"><line x1="74" y1="34" x2="74" y2="98" stroke="var(--wind)" stroke-width="5" stroke-linecap="round"/><path d="M74 116 62 92h24z" fill="var(--wind)" stroke="var(--wind)" stroke-width="3" stroke-linejoin="round"/></g>`;
+  $('dial').innerHTML = g;
+  $('dial').setAttribute('aria-label', dir === null ? 'No wind direction' : `Wind from the ${compass(dir)}, ${f0(dir)} degrees`);
+}
+
+/* ---------- Charts ---------- */
+const CHARTS = [
+  { id: 'wind', title: 'Wind, knots', keys: [['Average', 'wind', '--wind'], ['Gusts', 'gust', '--gust']], floor: 0, span: 30, fmt: v => f0(v) + ' kt', arrows: true },
+  { id: 'temp', title: 'Temperature, °F', keys: [['Air', 'temp', '--temp'], ['Dew point', 'dew', '--dew']], span: 10, fmt: v => f1(v) + '°F' },
+  { id: 'pressure', title: 'Station pressure, inHg', keys: [['Pressure', 'pressure', '--wind']], span: 0.4, fmt: v => f2(v) + ' inHg', source: 'barometer' },
+  { id: 'rain', title: 'Rain, inches', keys: [], floor: 0, span: 0.2, bars: true, fmt: v => f2(v) + ' in' },
+];
+for (const c of CHARTS) {
+  const el = document.createElement('div');
+  el.className = 'chart';
+  el.innerHTML = `<div class="head"><h2>${c.title}</h2>${c.keys.length > 1 ? c.keys.map(k => `<span class="key"><i style="border-color:var(${k[2]})"></i>${k[0]}</span>`).join('') : ''}<span class="key" data-extra></span></div><div class="plot" tabindex="0" role="img"><svg></svg><div class="tip" hidden></div></div>`;
+  $('charts').append(el);
+  Object.assign(c, { plot: el.querySelector('.plot'), svg: el.querySelector('svg'), tip: el.querySelector('.tip'), extra: el.querySelector('[data-extra]') });
+  const at = e => { const r = c.plot.getBoundingClientRect(); if (c.geo) setHover(c.geo.T(e.clientX - r.left), c); };
+  c.plot.addEventListener('pointermove', at);
+  c.plot.addEventListener('pointerdown', at);
+  c.plot.addEventListener('pointerleave', () => setHover(null));
+  c.plot.addEventListener('blur', () => setHover(null));
+  c.plot.addEventListener('keydown', e => {
+    const dir = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (e.key === 'Escape') setHover(null);
+    if (!dir || !view) return;
+    e.preventDefault();
+    setHover(clamp((hover ?? view.to) + dir * (view.to - view.from) / 48, view.from, view.to), c);
+  });
+  new ResizeObserver(() => draw(c)).observe(c.plot);
+}
+
+function niceStep(raw) { const p = 10 ** Math.floor(Math.log10(raw)); return [1, 2, 2.5, 5, 10].find(m => m * p >= raw - 1e-9) * p; }
+function draw(c) {
+  if (!view) return;
+  const W = c.plot.clientWidth, H = c.plot.clientHeight, { from, to } = view;
+  if (!W || !H) return;
+  const pts = view[c.source ?? 'outdoor'], narrow = W < 520;
+  const m = { l: c.id === 'pressure' ? 42 : 34, r: c.arrows ? (narrow ? 66 : 96) : 10, t: 10, b: c.arrows ? 52 : 24 };
+  const vals = c.bars ? view.bars.map(b => b.rain).filter(v => v !== null) : c.keys.flatMap(k => pts.map(p => p[k[1]]).filter(v => v !== null));
+  if (!vals.length) { c.geo = null; c.svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle">No readings in this period</text>`; return; }
+  let lo = c.floor ?? Math.min(...vals), hi = Math.max(...vals);
+  if (hi - lo < c.span) { if (c.floor === undefined) lo -= (c.span - (hi - lo)) / 2; hi = lo + c.span; }
+  const step = niceStep((hi - lo) / Math.max(2, Math.floor((H - m.t - m.b) / 38)));
+  lo = Math.floor(lo / step + 1e-9) * step; hi = Math.ceil(hi / step - 1e-9) * step;
+  const X = t => m.l + (t - from) / (to - from) * (W - m.l - m.r), Y = v => H - m.b - (v - lo) / (hi - lo) * (H - m.t - m.b);
+  c.geo = { X, Y, m, W, H, T: x => clamp(from + (x - m.l) / (W - m.l - m.r) * (to - from), from, to) };
+  const digits = Math.max(0, -Math.floor(Math.log10(step) + 1e-9) + (Math.abs(step / 10 ** Math.floor(Math.log10(step) + 1e-9) - 2.5) < 1e-6 ? 1 : 0));
+  let g = '';
+  for (let i = 0; lo + i * step <= hi + step / 1e3; i++) { const v = lo + i * step; g += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end">${v.toFixed(digits)}</text>`; }
+  g += timeAxis(c.geo, from, to, H - m.b + 16);
+  if (c.arrows) for (const w of WIND_MARKS) if (w.kt < hi) g += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(w.kt)}" y2="${Y(w.kt)}" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${W - m.r + 5}" y="${Y(w.kt) + 4}">${narrow && w.kt === 25 ? 'Sm. craft' : w.name} ${narrow ? '' : w.kt}</text>`;
+  const line = (run, k) => run.map((p, i) => (i ? 'L' : 'M') + X(p.t).toFixed(1) + ' ' + Y(p[k]).toFixed(1)).join('');
+  for (const [, k, color] of [...c.keys].reverse()) for (const run of runs(pts, k))
+    g += run.length > 1 ? `<path d="${line(run, k)}" fill="none" stroke="var(${color})" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` : `<circle cx="${X(run[0].t)}" cy="${Y(run[0][k])}" r="2" fill="var(${color})"/>`;
+  if (c.arrows) {
+    const n = Math.max(6, Math.floor((W - m.l - m.r) / 40)), w = (to - from) / n;
+    for (let i = 0; i < n; i++) {
+      const d = meanDirection(pts.filter(p => p.t > from + i * w && p.t <= from + (i + 1) * w));
+      if (d !== null) g += `<g transform="translate(${X(from + (i + .5) * w)} ${H - 13}) rotate(${d})"><path d="M0-8V5M-4 1 0 7 4 1" fill="none" stroke="var(--wind)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+    }
+  }
+  if (c.bars) {
+    for (const b of view.bars) if (b.rain > 0) {
+      const a = Math.max(X(b.a), m.l), z = Math.min(X(b.b), W - m.r), w = Math.min(24, Math.max(1, z - a - 2)), x = (a + z - w) / 2, y = Y(b.rain), r = Math.min(4, w / 2, Y(0) - y);
+      g += `<path d="M${x} ${Y(0)}V${y + r}q0 ${-r} ${r} ${-r}h${w - 2 * r}q${r} 0 ${r} ${r}V${Y(0)}z" fill="var(--wind)"/>`;
+    }
+    c.extra.textContent = `${view.daily ? 'Each day' : 'Each hour'}, ${f2(vals.reduce((a, b) => a + b, 0))} in total`;
+  }
+  c.svg.innerHTML = g + '<g class="hov"></g>';
+  const last = c.bars ? null : pts.at(-1);
+  c.plot.setAttribute('aria-label', `${c.title}, ${fFull.format(from)} to ${fFull.format(to)}. ` + (last ? 'Latest: ' + c.keys.map(k => `${k[0]} ${show(last[k[1]], c.fmt)}`).join(', ') : c.extra.textContent) + '. Use the left and right arrow keys to read values.');
+}
+function timeAxis({ X, W, m, H }, from, to, y) {
+  const perDay = (X(to) - X(from)) / ((to - from) / DAY), hours = [1, 2, 3, 6, 12].find(h => perDay * h / 24 >= 46) ?? 24;
+  const every = Math.max(1, Math.ceil(52 / perDay));
+  let g = '', n = 0;
+  for (let d = midnight(from); d < to; d = addDays(d, 1), n++) {
+    if (d >= from && n % every === 0) g += tick(d, perDay >= 60 ? `${fWeekday.format(d)} ${fDayNum.format(d)}` : fDate.format(d), true);
+    for (let t = d + hours * HOUR; t < addDays(d, 1); t += hours * HOUR) {
+      if (t >= from && t <= to) g += tick(t, fHour.format(t).replace(' AM', 'a').replace(' PM', 'p'));
+    }
+  }
+  return g;
+  function tick(t, label, strong) {
+    const x = X(t), fits = x > m.l + 8 && x < W - m.r - 2;
+    return `<line x1="${x}" x2="${x}" y1="${m.t}" y2="${H - m.b}" stroke="var(--grid)"${strong ? ' stroke-width="2"' : ''}/>` + (fits ? `<text x="${Math.min(x, W - 18)}" y="${y}" text-anchor="middle"${strong ? ' style="fill:var(--ink);font-weight:600"' : ''}>${label}</text>` : '');
+  }
+}
+const nearest = (pts, t) => pts.reduce((a, p) => (a && Math.abs(a.t - t) <= Math.abs(p.t - t) ? a : p), null);
+function setHover(t, source) {
+  hover = t;
+  for (const c of CHARTS) {
+    const layer = c.svg.querySelector('.hov');
+    if (!layer || !c.geo) continue;
+    layer.innerHTML = '';
+    if (c !== source) c.tip.hidden = true;
+    if (t === null) continue;
+    const { X, Y, m, H, W } = c.geo;
+    let x = X(t), body = '', dots = '';
+    if (c.bars) {
+      const b = view.bars.find(b => t > b.a && t <= b.b) ?? view.bars[0];
+      x = clamp((X(b.a) + X(b.b)) / 2, m.l, W - m.r);
+      body = `${view.daily ? fDay.format(b.a) : fFull.format(b.a) + ' to ' + fTime.format(b.b)}<br><b>${show(b.rain, c.fmt)}</b>`;
+    } else {
+      const p = nearest(view[c.source ?? 'outdoor'], t);
+      if (!p || Math.abs(p.t - t) > Math.max(40 * MIN, (view.to - view.from) / 60)) body = `${fFull.format(t)}<br>No reading`;
+      else {
+        x = X(p.t);
+        for (const k of c.keys) if (p[k[1]] !== null) dots += `<circle cx="${x}" cy="${Y(p[k[1]])}" r="4" fill="var(${k[2]})" stroke="var(--bg)" stroke-width="2"/>`;
+        body = fFull.format(p.t) + c.keys.map(k => `<br><b>${show(p[k[1]], c.fmt)}</b> ${k[0].toLowerCase()}`).join('') + (c.arrows && p.dir !== null ? `<br><b>${compass(p.dir)}</b> ${f0(p.dir)}°` : '');
+      }
+    }
+    layer.innerHTML = `<line x1="${x}" x2="${x}" y1="${m.t}" y2="${H - m.b}" stroke="var(--mute)"/>${dots}`;
+    if (c === source) {
+      c.tip.innerHTML = body;
+      c.tip.hidden = false;
+      const w = c.tip.offsetWidth;
+      c.tip.style.left = clamp(x + 12 + w > W ? x - 12 - w : x + 12, 0, Math.max(0, W - w)) + 'px';
+    }
+  }
+}
+
+function drawHistory() {
+  const to = Date.now(), from = to - days * DAY, inView = a => a.filter(p => p.t >= from && p.t <= to), daily = days > 3;
+  view = { from, to, daily, outdoor: inView(series.outdoor), barometer: inView(series.barometer), bars: rainBars(series.outdoor, from, to, daily) };
+  CHARTS.forEach(draw);
+  const dash = '<em>No reading</em>';
+  $('days').innerHTML = byDay(series).slice(0, Math.max(7, days)).map(d => `<tr><td>${d.day === midnight(to) ? 'Today' : fDay.format(d.day)}</td>` +
+    `<td>${d.gust === null ? dash : `<b>${f0(d.gust)} kt</b> <em>${compass(d.gustDir) ?? ''} ${d.gustAt === addDays(d.day, 1) ? 'by midnight' : fTime.format(d.gustAt)}</em>`}</td><td>${d.wind === null ? dash : f0(d.wind) + ' kt'}</td>` +
+    `<td>${d.hi === null ? dash : `${f0(d.hi)}° / ${f0(d.lo)}°`}</td><td>${d.rain === null ? dash : f2(d.rain) + ' in'}</td><td>${d.low === null ? dash : f2(d.low) + ' inHg'}</td></tr>`).join('');
+  $('csv').disabled = false;
+}
+
+/* ---------- Loading ---------- */
+let request = 0;
+async function refresh() {
+  const mine = ++request, want = Math.max(7, days), now = Date.now();
+  const history = loadRows(addDays(now, -want), now).then(rows => {
+    if (mine !== request) return;
+    series = buildSeries(rows); loadedDays = want;
+    drawHistory();
+  });
+  const current = fetch(`${STATION.api}/latest`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => { latest = parseLatest(j); drawNow(); });
+  const [h, c] = await Promise.allSettled([history, current]);
+  if (mine !== request) return;
+  $('charts').classList.remove('busy');
+  if (latest) drawNow();
+  if (h.status === 'rejected' || c.status === 'rejected') {
+    console.error(h.reason ?? c.reason);
+    $('alert').hidden = false;
+    $('alert').textContent = c.status === 'rejected' ? 'Could not reach the weather station feed. Trying again in 2 minutes.' : 'Could not load the history. Trying again in 2 minutes.';
+    if (!latest) $('when').textContent = 'Harbormaster Office';
+  }
+}
+$('ranges').innerHTML = RANGES.map(([l, d]) => `<button type="button" data-d="${d}" aria-pressed="${d === days}">${l}</button>`).join('');
+$('ranges').onclick = e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  days = +b.dataset.d;
+  for (const x of $('ranges').children) x.setAttribute('aria-pressed', x === b);
+  setHover(null);
+  if (series && loadedDays >= days) drawHistory();
+  else { $('charts').classList.add('busy'); refresh(); }
+};
+$('csv').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([toCsv(series, view.from, view.to)], { type: 'text/csv' }));
+  a.download = `harbor-weather-${new Date(view.to).toISOString().slice(0, 10)}-${days}d.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+// Poll only while someone is looking, and catch up as soon as they come back.
+let due = 0;
+const tickNow = () => { if (!document.hidden && Date.now() >= due) { due = Date.now() + STATION.pollMs; refresh(); } };
+document.addEventListener('visibilitychange', tickNow);
+setInterval(tickNow, 5000);
+tickNow();
+</script>
+</body>
+</html>
