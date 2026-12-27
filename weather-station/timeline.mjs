@@ -143,7 +143,7 @@ export function drawTimeline(els, data, days, at = null) {
       if (!narrow) g += `<text x="${W - R + 6}" y="${above}">${name} ${ft}</text>`;
     });
     for (const rows of [observed, coming]) g += between(rows.map(p => ({ ...p, tide: tideAt(p.t) })), 'level', 'tide', Yl, '--wind', .16);
-    g += line(tide, 'level', Yl, '--mute', false, 1.25) + line(tuned, 'level', Yl, '--tuned', false, 1.5, 4 * HOUR) + line(observed, 'level', Yl, '--wind') + line(coming, 'level', Yl, '--wind', true);
+    g += line(tide, 'level', Yl, '--mute', false, 1.25) + `<g opacity=".5">${line(tuned, 'level', Yl, '--tuned', false, 6, 4 * HOUR)}</g>` + line(observed, 'level', Yl, '--wind') + line(coming, 'level', Yl, '--wind', true);
     // Name as many highs and lows as fit. The highest one ahead is always named.
     const room = X(from + 12.4 * HOUR) - L, best = highest(coming, 'level');
     const mark = (p, side) => {
@@ -228,11 +228,17 @@ export function drawTimeline(els, data, days, at = null) {
   const TALL = 22, APART = TALL + 2;
   const marks = (l, x, items) => {
     const top = l.a + TALL / 2, low = l.b - TALL / 2, found = items.filter(m => m && has(m.y)).sort((a, b) => a.y - b.y).map(m => ({ ...m, y: clamp(m.y, top, low) }));
-    // Where two lines nearly touch, their marks part just enough to stay readable.
-    if (found.length === 2 && found[1].y - found[0].y < APART) {
-      const upper = clamp((found[0].y + found[1].y - APART) / 2, top, low - APART);
-      found[0].y = upper; found[1].y = upper + APART;
+    // Where lines nearly touch, their marks part just enough to stay readable, around the middle of the group.
+    const groups = [];
+    for (const m of found) {
+      let g = { y: m.y, n: 1 };
+      for (let q = groups.at(-1); q && g.y - q.y < (g.n + q.n) / 2 * APART; q = groups.at(-1)) { groups.pop(); g = { y: (g.y * g.n + q.y * q.n) / (g.n + q.n), n: g.n + q.n }; }
+      groups.push(g);
     }
+    const spread = groups.flatMap(g => Array.from({ length: g.n }, (_, i) => g.y + (i - (g.n - 1) / 2) * APART));
+    for (let i = 0; i < spread.length; i++) spread[i] = Math.max(spread[i], i ? spread[i - 1] + APART : top);
+    for (let i = spread.length - 1; i >= 0; i--) spread[i] = Math.min(spread[i], i < spread.length - 1 ? spread[i + 1] - APART : low);
+    found.forEach((m, i) => { m.y = spread[i]; });
     return found.map(m => { const w = m.text.length * 7.2 + (has(m.dir) ? 36 : 18); const at = clamp(x, L + w / 2, W - R - w / 2);
       // The name sits beside the number, on the side with room. from and to are the ends of both together.
       const longest = Math.max(...found.map(q => (q.name?.length ?? 0) * 7 + 8));
@@ -249,7 +255,7 @@ export function drawTimeline(els, data, days, at = null) {
     const when = p?.t ?? current, x = X(clamp(when, from, to));
     const model = later ? nearest(models, when, 1.6 * HOUR) : null, bar = bars.find(b => (later ? when >= b.a && when < b.a + HOUR : when > b.a && when <= b.a + HOUR));
     const surge = nearest(later ? coming : observed, when, HOUR), level = surge?.level ?? tideAt(when);
-    const town = W >= 1000 && later ? nearest(tuned, when, HOUR / 2) : null;
+    const town = later ? nearest(tuned, when, HOUR / 2) : null;
     const inches = later ? model?.pressure : nearest(pressure, when, 40 * MIN)?.pressure;
     // The time rides on the line, in the pinned header, so it stays in view and never covers a warning.
     const kind = later ? 'Forecast' : 'Measured', time = (narrow ? fBrief : fFull)(when), clock = els.head.querySelector('.hov');
@@ -258,14 +264,14 @@ export function drawTimeline(els, data, days, at = null) {
     words.setAttribute('x', mid); box.setAttribute('x', mid - wide / 2); box.setAttribute('width', wide);
     const feet = v => `${v.toFixed(1)} ft`, predicted = tideAt(when), shown = [
       ...marks(wind, x, [has(p?.gust) && { y: Yw(p.gust), text: U.wind.text(p.gust), dir: p.dir, color: '--gust' }, has(p?.wind) && { y: Yw(p.wind), text: U.wind.text(p.wind), dir: p.dir, color: '--wind' }]),
-      ...(Ywater ? marks(water, x, [surge && { y: Ywater(surge.level), text: feet(surge.level), color: '--wind', name: later ? SURGE : 'Measured' }, has(predicted) && { y: Ywater(predicted), text: feet(predicted), color: '--mute', name: NORMAL }]) : []),
+      ...(Ywater ? marks(water, x, [surge && { y: Ywater(surge.level), text: feet(surge.level), color: '--wind', name: later ? SURGE : 'Measured' }, town && { y: Ywater(town.level), text: feet(town.level), color: '--tuned', name: narrow ? 'Tuned (beta)' : TUNED }, has(predicted) && { y: Ywater(predicted), text: feet(predicted), color: '--mute', name: NORMAL }]) : []),
     ];
     els.body.querySelector('.hov').innerHTML = `<line x1="${x}" x2="${x}" y1="${top}" y2="${end}" stroke="var(--mute)" stroke-dasharray="2 3"/>` + shown.map(drawMark).join('');
     for (const { el, box } of labels) el.style.opacity = shown.some(m => m.from < box.x + box.width + 2 && m.to > box.x - 2 && Math.abs(m.y - box.y - box.height / 2) < (TALL + box.height) / 2) ? 0 : 1;
     els.read.innerHTML = `<p class="unseen">${kind}, ${fFull(when)}</p>` + cells([
       ['Gusts', say(p?.gust, v => U.wind.show(v))],
       ['Average', say(p?.wind, v => (narrow ? U.wind.text(v) : U.wind.show(v)) + ' ' + (compass(p.dir) ?? ''))],
-      [surge || !has(level) ? (town ? `Water (tuned ${town.level.toFixed(1)})` : 'Water') : narrow ? 'Normal' : NORMAL, say(level, v => v.toFixed(1) + ' ft')],
+      [surge || !has(level) ? (town && W >= 1000 ? `Water (tuned ${town.level.toFixed(1)})` : 'Water') : narrow ? 'Normal' : NORMAL, say(level, v => v.toFixed(1) + ' ft')],
       ['Air', say(p?.temp, v => U.temp.show(v))],
       ['Rain, 1 hour', say(bar?.rain, v => U.rain.show(v))],
       ['Pressure', say(inches, v => U.pressure.text(v))],
