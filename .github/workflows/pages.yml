@@ -2,7 +2,7 @@ name: Direct Alpha
 on:
   push:
     branches: ['alpha/**', production]
-    paths: ['bid-manager/**', 'bigboard/**', 'public-code/**', 'lex-lean/**', 'harbormaster-forecast/**', 'wind-and-tide/**']
+    paths: ['bid-manager/**', 'bigboard/**', 'public-code/**', 'lex-lean/**', 'harbormaster-forecast/**', 'wind-and-tide/**', 'weather-station/**']
 permissions:
   contents: read
 env:
@@ -31,6 +31,14 @@ jobs:
           test -s harbormaster-forecast/index.html
           node --check harbormaster-forecast/app.js
           node --test harbormaster-forecast/tests/*.test.mjs
+      - name: Check Weather Station
+        run: |
+          # Skip only until the first release adds the folder.
+          if [[ -d weather-station ]] || git cat-file -e "$BASE:weather-station" 2>/dev/null; then
+            test -s weather-station/index.html
+            node --check weather-station/weather.mjs
+            node --test weather-station/tests/*.test.mjs
+          fi
       - name: Check Bigboard before packaging
         run: |
           node --check bigboard/assets/board.js

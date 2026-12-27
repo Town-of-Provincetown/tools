@@ -21,6 +21,11 @@ for env in production staging development; do
   forecast=$protected
   if [[ $env == production && $stage == production ]]; then forecast=$candidate; fi
   git archive "$forecast" harbormaster-forecast wind-and-tide | tar -xf - -C "$dir"
+  # Weather Station follows the same revision. Older revisions predate it.
+  if git cat-file -e "$forecast:weather-station" 2>/dev/null; then
+    git archive "$forecast" weather-station | tar -xf - -C "$dir"
+    test -s "$dir/weather-station/index.html"
+  fi
   ref=origin/$env
   if [[ $stage == production || $env == development || $stage == "$env" ]]; then ref=$candidate; fi
   if git cat-file -e "$ref:public-code" 2>/dev/null; then

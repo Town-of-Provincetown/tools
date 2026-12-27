@@ -3,6 +3,7 @@
 Small static web tools for the Provincetown Harbormaster office. GitHub Pages publishes the production site at the root and previews under `/development/` and `/staging/`.
 
 - [Harbormaster Forecast](harbormaster-forecast/) shows forecast guidance and simulated water levels in Provincetown Harbor. The previous `wind-and-tide/` address redirects here.
+- `weather-station/` shows live wind, weather and history from the Harbormaster Office station, read from the Town Data Catalog. Static page. No build step, no server.
 - `water-level/` Provincetown Harbor water level and surge forecast (NOAA NWPS gauge PVHM3) in Eastern Time. Static page; the browser fetches live data from `api.water.noaa.gov` and refreshes every 10 minutes. No build step, no server.
 
 ## Landing page
@@ -11,9 +12,9 @@ When the selected Alpha revision contains `public-code/landing-page`, Pages serv
 
 ## Alpha promotion
 
-For Bid Manager, Lex Lean, Bigboard, Public Code and Harbormaster Forecast, start an `alpha/<topic>` branch at current production. Push it and open a production PR. Require **Tools verified production**. Rebase on production if the target moves. Check the live **Direct Alpha** publication after merging.
+For Bid Manager, Lex Lean, Bigboard, Public Code, Harbormaster Forecast and Weather Station, start an `alpha/<topic>` branch at current production. Push it and open a production PR. Require **Tools verified production**. Rebase on production if the target moves. Check the live **Direct Alpha** publication after merging.
 
-Only regular files under `bid-manager/`, `lex-lean/`, `bigboard/`, `public-code/`, `harbormaster-forecast/` and `wind-and-tide/` qualify. Split mixed changes. The publisher preserves the checked previews and protected tool versions. It verifies the previous and new tool revisions and protected entry points, and holds failed releases for review. Use a checked PR for code recovery after reconciling any hold. Run `bash scripts/test-direct-scope.sh` to test path isolation.
+Only regular files under `bid-manager/`, `lex-lean/`, `bigboard/`, `public-code/`, `harbormaster-forecast/`, `wind-and-tide/` and `weather-station/` qualify. Split mixed changes. The publisher preserves the checked previews and protected tool versions. It verifies the previous and new tool revisions and protected entry points, and holds failed releases for review. Use a checked PR for code recovery after reconciling any hold. Run `bash scripts/test-direct-scope.sh` to test path isolation.
 
 ## Configuration
 
