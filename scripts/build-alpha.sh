@@ -23,7 +23,8 @@ for ref in "${2:-HEAD}" origin/staging origin/production; do
   if [[ ! -d "$out/$board" ]]; then
     mkdir "$out/$board"
     git archive "$board" index.html assets | tar -xf - -C "$out/$board"
-    for file in index.html assets/{board.js,github.js,bigboard.css}; do
+    # The page is a notice now. WoodBlock still reads github.js.
+    for file in index.html assets/github.js; do
       test -s "$out/$board/$file"
     done
   fi

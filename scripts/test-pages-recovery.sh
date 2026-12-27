@@ -27,7 +27,7 @@ curl() {
     *public-code/*\?check=*|*bigboard/assets/*|*index.html*)
       local path="${!#}"
       path="${path#*tools/}"
-      if [[ ${damaged:-} && $path == bigboard/assets/board.js* ]]; then echo corrupt; return; fi
+      if [[ ${damaged:-} && $path == bigboard/assets/github.js* ]]; then echo corrupt; return; fi
       git show "$BASE:${path%%\?*}" ;;
     *) return 0 ;;
   esac

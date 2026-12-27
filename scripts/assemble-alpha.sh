@@ -59,11 +59,16 @@ for env in production staging development; do
   board=$(git rev-parse "$ref:bigboard")
   mkdir -p "$dir/bigboard/assets"
   # Only expose the public client, even if a bundle contains extra files.
-  for file in index.html assets/{board.js,github.js,bigboard.css}; do
-    test -s "$bundles/$board/$file"
-    git show "$board:$file" | cmp - "$bundles/$board/$file"
-    cp "$bundles/$board/$file" "$dir/bigboard/$file"
-  done
+  # Older revisions also have the scripts and styles of the retired page.
+  git ls-tree -rz --name-only "$board" -- index.html assets |
+    while IFS= read -r -d '' file; do
+      test -s "$bundles/$board/$file"
+      git show "$board:$file" | cmp - "$bundles/$board/$file"
+      mkdir -p "$dir/bigboard/$(dirname "$file")"
+      cp "$bundles/$board/$file" "$dir/bigboard/$file"
+    done
+  test -s "$dir/bigboard/index.html"
+  test -s "$dir/bigboard/assets/github.js"
   printf '%s\n' "$board" > "$dir/bigboard/revision.txt"
   tree=$(git rev-parse "$ref:bid-manager")
   test -s "$bundles/$tree/index.html"

@@ -21,7 +21,7 @@ mkdir -p public-code
 echo changed > public-code/index.html
 echo styles > public-code/styles.css
 git add public-code
-echo changed >> bigboard/assets/board.js
+echo changed >> bigboard/assets/github.js
 echo retained >> water-level/index.html
 git -c user.name=test -c user.email=test@example.invalid commit -qam changed
 candidate=$(git rev-parse HEAD)

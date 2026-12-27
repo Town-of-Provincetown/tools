@@ -32,9 +32,12 @@ for tool in "${tools[@]}"; do
   test "$actual" = "$expected"
   curl -fsSL --max-time 20 "$url/" -o /dev/null
   if [[ $tool == bigboard ]]; then
-    for file in index.html assets/{board.js,github.js,bigboard.css}; do
-      verify_file "$file"
-    done
+    # WoodBlock's BigBoard page needs this script at this address.
+    git cat-file -e "$ref:bigboard/assets/github.js"
+    git ls-tree -rz --name-only "$expected" -- index.html assets |
+      while IFS= read -r -d '' file; do
+        verify_file "$file"
+      done
   fi
   if [[ $tool == public-code ]]; then
     git ls-tree -rz --name-only "$expected" -- index.html styles.css assets |

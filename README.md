@@ -25,7 +25,7 @@ Only regular files under `bid-manager/`, `lex-lean/`, `bigboard/`, `public-code/
 Put one line per affected tool in the body of each production PR. WoodBlock publishes it under Recent updates within about an hour of a verified release. Use the tool ID from [tools.json](https://github.com/Town-of-Provincetown/woodblock/blob/production/tools.json). The Water Level promotion command requires the line.
 
 ```text
-Release note (bigboard): Follow releases from the new dashboard.
+Release note (weather-station): Compare wind forecasts in one chart.
 No public impact: Only test coverage changed.
 ```
 
@@ -58,6 +58,6 @@ The publisher serializes writes with Alpha. The alpha-development and checked-de
 
 Follow the [Town CI/CD standard](https://github.com/Town-of-Provincetown/.github/blob/production/CI-CD-standard.md). Staging and production require a pull request and the matching Tools verified check. The [Town controller](https://github.com/Town-of-Provincetown/.github/tree/production/release) lets the Tools release app advance the original Alpha directories after checking the pending commit, target and verification result. Run `bash scripts/test-alpha-check.sh` against a disposable remote. Verify the live deployment separately.
 
-Bid Manager, Lex Lean, Bigboard and Public Code are Alpha experiments. Public Code is a static pilot directory. Each linked service remains available independently. Bigboard is a read-only tracker and GitHub remains available if the dashboard fails. The notices for retired tools use checked direct Alpha PRs. Water Level is GA because operational decisions depend on its readings. Only a human changes those levels. Maintenance must preserve the shared Pages lock and the production check. Never mix publisher edits into a tool promotion.
+Bid Manager, Lex Lean and Public Code are Alpha experiments. Public Code is a static pilot directory. Each linked service remains available independently. BigBoard is a page in WoodBlock. `bigboard/` holds the script and sync job that supply it, and the notice at its old address. The notices for retired tools use checked direct Alpha PRs. Water Level is GA because operational decisions depend on its readings. Only a human changes those levels. Maintenance must preserve the shared Pages lock and the production check. Never mix publisher edits into a tool promotion.
 
 Branch from current production under maintenance/ for release scripts, workflows or release documentation. Open a PR to production. The maintenance workflow rejects application changes, runs the isolation and recovery drills and requires tools-release-maintenance review for the tested commit. Rebase after any production change. Wait for pending tool releases to finish before merging. Application promotions use their own workflows.
