@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DAY, HOUR } from '../weather.mjs';
-import { joinObserved, NAVD88_TO_MLLW, hours, makeForecast, matchTuned, outlook, parseAlerts, parseGauge, parseGrid, parseModels, parseNoaa, parseTide, parseTuned, sun, tideTurns, turns } from '../forecast.mjs';
+import { strongest, withRange, joinObserved, NAVD88_TO_MLLW, hours, makeForecast, matchTuned, outlook, parseAlerts, parseGauge, parseGrid, parseModels, parseNoaa, parseTide, parseTuned, sun, tideTurns, turns } from '../forecast.mjs';
 
 const T = s => Date.parse(s);
 const near = (a, b, d = 1e-6) => assert.ok(Math.abs(a - b) <= d, `${a} is not within ${d} of ${b}`);
@@ -37,7 +37,7 @@ test('alerts merge by event, drop cancellations and put warnings first', () => {
 test('models count only while current, and only where two or more cover the time', () => {
   const m = (expires_at, gusts, pressure = null) => ({ expires_at, valid_times: ['2026-12-28T18:00:00Z', '2026-12-28T21:00:00Z'], stations: { macmillan_pier: { status: 'available', series: gusts.map(g => ({ wind_gust_kt: g, mslp_inhg: pressure })) } } });
   const rows = parseModels([m('2026-12-29T00:00:00Z', [40, 60]), m('2026-12-29T00:00:00Z', [50, null], 29.5), m('2026-12-27T00:00:00Z', [99, 99])], T('2026-12-28T12:00:00Z'));
-  assert.deepEqual(rows, [{ t: T('2026-12-28T18:00:00Z'), gustLow: 40, gustHigh: 50, low: null, pressure: null, high: null }]);
+  assert.deepEqual(rows, [{ t: T('2026-12-28T18:00:00Z'), gustLow: 40, gustHigh: 50, windLow: null, windHigh: null, low: null, pressure: null, high: null }]);
 });
 
 test('water levels share one datum and skip missing values', () => {
@@ -95,6 +95,18 @@ test('the notice appears for alerts, strong wind or high water, and stays away o
   assert.equal(outlook({ now, water: { forecast: [{ t: now, level: 13.2 }] } }).title, 'High water ahead');
   assert.equal(outlook({ now, alerts }).warning, true);
   assert.equal(outlook({ now: now + 2 * DAY, alerts }), null);
+});
+
+test('forecast wind is a range of every forecast, and stays a single number where the models do not reach', () => {
+  const t0 = T('2026-12-28T18:00:00Z'), row = (h, gust, wind = null) => ({ t: t0 + h * HOUR, gust, wind });
+  const models = [{ t: t0, gustLow: 40, gustHigh: 50, windLow: 20, windHigh: 30 }, { t: t0 + 3 * HOUR, gustLow: 46, gustHigh: 62, windLow: null, windHigh: null }];
+  const rows = withRange([row(-1, 30), row(0, 45, 35), row(1, 41), row(3, 70), row(4, 20)], models);
+  assert.deepEqual(rows.map(r => [r.gustLow, r.gustHigh]), [[null, null], [40, 50], [41, 54], [46, 70], [null, null]]);
+  assert.deepEqual([rows[1].windLow, rows[1].windHigh], [20, 35]);
+  assert.equal(strongest(rows).t, t0 + 3 * HOUR);
+  assert.equal(strongest([]), null);
+  assert.deepEqual(withRange([row(1, 41)], [models[0], { ...models[1], t: t0 + 6 * HOUR }]).map(r => r.gustLow), [null]);
+  assert.deepEqual(withRange([row(1, null)], models).map(r => r.gustHigh), [null]);
 });
 
 test('sunrise and sunset are right to within three minutes, in summer and winter', () => {

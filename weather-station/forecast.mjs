@@ -80,7 +80,7 @@ export function parseAlerts(lists) {
 
 /**
  * Combine the weather models that have not expired. Each row gives the lowest and
- * highest gust and pressure, and only where at least two models cover the time.
+ * highest gust, average wind and pressure, and only where at least two models cover the time.
  */
 export function parseModels(subsets, now) {
   const times = new Map();
@@ -89,18 +89,36 @@ export function parseModels(subsets, now) {
     if (place?.status !== 'available' || !(Date.parse(s.expires_at) > now)) continue;
     s.valid_times.forEach((when, i) => {
       const t = Date.parse(when), row = place.series[i];
-      if (!times.has(t)) times.set(t, { gust: [], pressure: [] });
-      const gust = num(row?.wind_gust_kt), pressure = num(row?.mslp_inhg);
+      if (!times.has(t)) times.set(t, { gust: [], wind: [], pressure: [] });
+      const gust = num(row?.wind_gust_kt), wind = num(row?.wind_speed_kt), pressure = num(row?.mslp_inhg);
       if (gust !== null) times.get(t).gust.push(gust);
+      if (wind !== null) times.get(t).wind.push(wind);
       if (pressure !== null) times.get(t).pressure.push(pressure);
     });
   }
   const range = a => (a.length < 2 ? [null, null, null] : (a.sort((x, y) => x - y), [a[0], a.length % 2 ? a[(a.length - 1) / 2] : (a[a.length / 2 - 1] + a[a.length / 2]) / 2, a.at(-1)]));
   return [...times].map(([t, v]) => {
-    const [gustLow, , gustHigh] = range(v.gust), [low, pressure, high] = range(v.pressure);
-    return { t, gustLow, gustHigh, low, pressure, high };
-  }).filter(r => r.gustLow !== null || r.pressure !== null).sort(byTime);
+    const [gustLow, , gustHigh] = range(v.gust), [windLow, , windHigh] = range(v.wind), [low, pressure, high] = range(v.pressure);
+    return { t, gustLow, gustHigh, windLow, windHigh, low, pressure, high };
+  }).filter(r => r.gustLow !== null || r.windLow !== null || r.pressure !== null).sort(byTime);
 }
+
+/**
+ * Add to each hour of the Weather Service forecast the lowest and highest of all the
+ * forecasts, its own included. The models come every 3 hours, so the hours between are
+ * read off a straight line. Where the models do not reach, the range stays empty.
+ */
+export function withRange(grid, models) {
+  const add = (p, key) => {
+    const known = models.filter(m => m[`${key}Low`] !== null), i = known.findIndex(m => m.t >= p.t), b = known[i], a = b?.t === p.t ? b : known[i - 1];
+    if (p[key] === null || !a || !b || b.t - a.t > 4 * HOUR) return { [`${key}Low`]: null, [`${key}High`]: null };
+    const at = k => (a === b ? b[k] : a[k] + (b[k] - a[k]) * (p.t - a.t) / (b.t - a.t));
+    return { [`${key}Low`]: Math.min(p[key], at(`${key}Low`)), [`${key}High`]: Math.max(p[key], at(`${key}High`)) };
+  };
+  return grid.map(p => ({ ...p, ...add(p, 'gust'), ...add(p, 'wind') }));
+}
+/** The hour with the strongest gusts, by the top of the range where there is one. */
+export const strongest = rows => rows.reduce((m, p) => { const top = q => q?.gustHigh ?? q?.gust ?? -1; return top(p) > top(m) ? p : m; }, null);
 
 /** USGS readings of the pier gauge, in feet above mean lower low water. */
 export function parseGauge(json) {
@@ -166,10 +184,10 @@ export function tideTurns({ observed = [], forecast = [], tide = [] }, side = 1)
 export function outlook({ now, grid = [], alerts = [], water = {} }) {
   const best = (rows, key) => rows.reduce((m, p) => (p[key] !== null && !(m?.[key] >= p[key]) ? p : m), null);
   const alert = alerts.find(a => a.to > now) ?? null;
-  const gust = best(grid.filter(p => p.t > now - HOUR && p.t < now + 5 * DAY), 'gust');
+  const soon = grid.filter(p => p.t > now - HOUR && p.t < now + 5 * DAY), official = best(soon, 'gust'), gust = strongest(soon);
   const high = best((water.forecast ?? []).filter(p => p.t >= now), 'level');
   const tuned = best(matchTuned(water.tuned ?? [], water.forecast ?? []).filter(p => p.t >= now), 'level');
-  const windy = gust && Math.round(gust.gust) >= 25, flood = Math.max(high?.level ?? 0, tuned?.level ?? 0) >= MINOR;
+  const windy = official && Math.round(official.gust) >= 25, flood = Math.max(high?.level ?? 0, tuned?.level ?? 0) >= MINOR;
   if (!alert && !windy && !flood) return null;
   return { alert, warning: !!alert && /Warning$/.test(alert.event), title: alert ? null : flood ? 'High water ahead' : 'Strong wind ahead', gust, high, tuned };
 }
