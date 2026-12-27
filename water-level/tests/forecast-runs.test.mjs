@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {FALLBACK_CATALOG_PIN as pin} from '../catalog.mjs';
-import {TUNED_LABEL,createForecastRuns,nearestHigh,parseAccuracy,parseGauge,parseHighs,parseRuns,segments,tunedFor} from '../forecast-runs.mjs';
-import {missText} from '../runs-view.mjs';
+import {TUNED_LABEL,createForecastRuns,leadBands,nearestHigh,nearestRun,parseAccuracy,parseGauge,parseHighs,parseRuns,parts,segments,tunedFor} from '../forecast-runs.mjs';
+import {missText,periodFor,shade} from '../runs-view.mjs';
 
 const head = {version: 1, gauge: 'PVHM3', units: 'ft', datum: 'MLLW', navd88_to_mllw_ft: 5.462};
 const issued = '2026-12-24T09:05:00Z', at = Date.parse(issued);
@@ -57,12 +57,53 @@ test('a miss says which way the forecast was wrong', () => {
   assert.deepEqual([-0.62, 0.31, 0.04, null].map(missText), ['0.6 ft too low', '0.3 ft too high', 'On target', 'n/a']);
 });
 
-test('requests are bounded and a refused request is an error', async () => {
-  const urls = [], api = createForecastRuns(pin, {fetchFn: async u => { urls.push(u); return {ok: true, json: async () => runs}; }});
-  const r = await api.runs(at, at + 1500);
-  assert.equal(r.offset, 5.462);
-  assert.match(urls[0], /water-forecast\/runs\?start=2026-12-24T09:05:00Z&end=2026-12-24T09:05:01Z$/);
-  await assert.rejects(createForecastRuns(pin, {fetchFn: async () => ({ok: false, status: 404})}).accuracy());
+test('a period is read in parts, and a run in two parts appears once', async () => {
+  const urls = [], day = 86400e3, t0 = Date.parse('2026-11-27T00:00:00Z');
+  const api = createForecastRuns(pin, {now: () => at, fetchFn: async u => {
+    urls.push(u);
+    const body = u.includes('/runs?') ? runs : u.includes('/highs?') ? {...head, highs: [{high_at: '2026-12-24T15:48:00Z', tide_ft: 11.5, observed_ft: 12.7, runs: []}]} : {predictions: []};
+    return u.includes('usgs.gov') ? {ok: false, status: 503} : {ok: true, json: async () => body};
+  }});
+  const p = await api.period(t0, t0 + 33 * day);
+  assert.equal(p.runs.length, 2);
+  assert.equal(p.highs.length, 1);
+  assert.deepEqual(p.missing, ['the pier gauge']);
+  assert.ok(urls.some(u => /water-forecast\/runs\?start=2026-11-27T00:00:00Z&end=2026-12-12T00:00:00Z$/.test(u)));
+  assert.deepEqual(parts(0, 33 * day).map(([a, b]) => (b - a) / day), [15, 15, 3]);
+  await assert.rejects(createForecastRuns(pin, {fetchFn: async () => ({ok: false, status: 404})}).period(t0, t0 + day));
+});
+
+test('a line changes color with the hours ahead, and every hour is drawn once', () => {
+  const issued = 0, official = Array.from({length: 73}, (_, h) => [h * 3600e3, h]);
+  const bands = leadBands([{issued, official}], 'official', 0, 72 * 3600e3);
+  assert.equal(bands.length, 12);
+  assert.ok(bands[0].hours > bands[11].hours); // The newest hours are drawn last, on top.
+  assert.equal(bands.flatMap(b => b.lines).reduce((n, l) => n + l.length - 1, 0), 72);
+  assert.notEqual(shade(3), shade(69));
+  assert.equal(shade(90), shade(72));
+  assert.deepEqual(leadBands([{issued, official: [[0, 1], [5 * 3600e3, 2]]}], 'official', 0, 72 * 3600e3), []);
+});
+
+test('the pointer finds the nearest run, and the newest when runs agree', () => {
+  const line = v => [[0, v], [10, v + 10]], set = [{issued: 1, official: line(0)}, {issued: 2, official: line(4)}, {issued: 3, official: line(4)}];
+  assert.deepEqual([nearestRun(set, 'official', 5, 6).run.issued, nearestRun(set, 'official', 5, 8.5).run.issued], [1, 3]);
+  assert.equal(nearestRun(set, 'official', 5, 6).value, 5);
+  assert.equal(nearestRun(set, 'official', 50, 6), null);
+});
+
+test('recent tides share the last 30 days, and older tides get their own period', () => {
+  const day = 86400e3, now = Date.parse('2026-12-27T18:00:00Z');
+  assert.equal(periodFor(now - 3 * day, now).latest, true);
+  const storm = Date.parse('2018-01-04T17:30:00Z'), p = periodFor(storm, now);
+  assert.deepEqual([p.latest, (storm - p.from) / day, (p.to - storm) / day], [false, 15, 15]);
+});
+
+test('the page opens on Now', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /aria-pressed="true" data-v="live">Now</);
+  assert.match(html, /id="rstats" data-only="runs" hidden/);
+  assert.match(html, /mode='live'/);
+  assert.doesNotMatch(html, /replaceState|localStorage/);
 });
 
 test('the page names the tuned forecast as a beta', () => {
