@@ -16,6 +16,10 @@ Direct Alpha preserves the previous production Forecast tree and redirect in the
 
 Direct Alpha keeps the previous production Weather Station in the prior Pages package and compares its page and data module on recovery. The archive before its first release does not contain the page. The page reads the Town Data Catalog and writes nothing.
 
+## Agents
+
+Direct Alpha keeps the previous production Agents page in the prior Pages package and compares its files on recovery. The archive before its first release does not contain the page. The page is static and writes nothing. The Data Catalog server it describes is released separately.
+
 ## Water Level
 
 The approved job rechecks the live files and browser journey after an interrupted publication. If the merge response is lost, it confirms the same PR, parents, tree, live site and hold without repeating the merge. Both tools are static sites. Neither writes a database. NOAA is a read-only upstream dependency. Before production, compare the prior site against its Git source and run its browser journey. Upload the prior site as verified-previous. The production job sets production-hold before switching traffic. Only the same run's failed publication, unchanged production branch and matching hold permit restoration. A prior site still serving gets verified in place. The recovery steps run inside the publisher without another approval. Verify restored files and repeat the journey. A failed release stays red and the hold remains until reviewed.

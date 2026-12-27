@@ -30,6 +30,13 @@ verify() {
         cmp - "$dir/weather-station/$file"
     fi
   done
+  # The first release has no earlier Agents page to compare.
+  for file in index.html agents.js agents.css woodblock.json; do
+    if [[ -f "$dir/agents/$file" ]]; then
+      curl -fsS --retry 2 --max-time 20 "$url/agents/$file?check=$RANDOM" |
+        cmp - "$dir/agents/$file"
+    fi
+  done
   test "$(marker)" = "$expected"
 }
 case "$1" in

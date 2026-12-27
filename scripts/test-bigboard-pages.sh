@@ -33,7 +33,9 @@ for env in development staging production candidate; do
     echo unpublished >water-level/index.html
     mkdir weather-station
     echo station >weather-station/index.html
-    git add harbormaster-forecast wind-and-tide water-level weather-station
+    mkdir agents
+    echo agents >agents/index.html
+    git add harbormaster-forecast wind-and-tide water-level weather-station agents
     mkdir -p public-code/assets
     touch public-code/landing-page
     echo '<link href="styles.css"><img src="assets/test.svg"><a href="#projects"><a href="../harbor-tools.html">' > public-code/index.html
@@ -53,6 +55,7 @@ bash "$root/scripts/assemble-alpha.sh" production HEAD^ ../bundles ../prior
 grep -qx original ../prior/harbormaster-forecast/index.html
 grep -qx original ../prior/wind-and-tide/index.html
 test ! -e ../prior/weather-station
+test ! -e ../prior/agents
 git update-ref refs/remotes/origin/production HEAD^
 for target in development staging production; do
   out="../$target"
@@ -65,10 +68,12 @@ for target in development staging production; do
       grep -qx candidate "$dir/harbormaster-forecast/index.html"
       grep -qx redirect "$dir/wind-and-tide/index.html"
       grep -qx station "$dir/weather-station/index.html"
+      grep -qx agents "$dir/agents/index.html"
     else
       grep -qx original "$dir/harbormaster-forecast/index.html"
       grep -qx original "$dir/wind-and-tide/index.html"
       test ! -e "$dir/weather-station"
+      test ! -e "$dir/agents"
     fi
     expected=$env
     if [[ $target == production || $env == development || $env == "$target" ]]; then expected=candidate; fi
@@ -93,11 +98,13 @@ bash "$root/scripts/assemble-alpha.sh" development origin/development ../bundles
 grep -Fxq development ../protected/development/bigboard/index.html
 grep -Fxq staging ../protected/staging/bigboard/index.html
 grep -Fxq production ../protected/bigboard/index.html
-# After its first release, Weather Station must survive a protected release.
+# After their first release, Weather Station and Agents must survive a protected release.
 git update-ref refs/remotes/origin/production HEAD
 bash "$root/scripts/assemble-alpha.sh" development origin/development ../bundles ../retained
 grep -qx station ../retained/weather-station/index.html
+grep -qx agents ../retained/agents/index.html
 test ! -e ../retained/staging/weather-station
+test ! -e ../retained/staging/agents
 echo corrupt >"../bundles/$(git rev-parse HEAD:public-code)/styles.css"
 if bash "$root/scripts/assemble-alpha.sh" development HEAD ../bundles ../broken-page; then exit 1; fi
 cp public-code/styles.css "../bundles/$(git rev-parse HEAD:public-code)/"
