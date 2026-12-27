@@ -49,7 +49,7 @@ for env in development staging production candidate; do
   git update-ref "refs/remotes/origin/$env" HEAD
   cp -R bigboard "../bundles/$(git rev-parse HEAD:bigboard)"
 done
-# After merge, recovery must take Forecast from the base, not origin/production.
+# After merge, recovery must take the notices from the base, not origin/production.
 git update-ref refs/remotes/origin/production HEAD
 bash "$root/scripts/assemble-alpha.sh" production HEAD^ ../bundles ../prior
 grep -qx original ../prior/harbormaster-forecast/index.html
@@ -64,14 +64,18 @@ for target in development staging production; do
     dir="$out/$env"
     if [[ $env == production ]]; then dir=$out; fi
     grep -qx original "$dir/water-level/index.html"
-    if [[ $target == production && $env == production ]]; then
+    # Previews share the notices for retired tools with production.
+    if [[ $target == production ]]; then
       grep -qx candidate "$dir/harbormaster-forecast/index.html"
       grep -qx redirect "$dir/wind-and-tide/index.html"
-      grep -qx station "$dir/weather-station/index.html"
-      grep -qx agents "$dir/agents/index.html"
     else
       grep -qx original "$dir/harbormaster-forecast/index.html"
       grep -qx original "$dir/wind-and-tide/index.html"
+    fi
+    if [[ $target == production && $env == production ]]; then
+      grep -qx station "$dir/weather-station/index.html"
+      grep -qx agents "$dir/agents/index.html"
+    else
       test ! -e "$dir/weather-station"
       test ! -e "$dir/agents"
     fi

@@ -32,7 +32,9 @@ for env in development staging production; do
     released=$base
     if [[ $env == production && $path == harbormaster-forecast/* ]]; then released=HEAD; fi
     git show "$released:$path" | cmp - "$site/$path"
-    git show "$base:$path" | cmp - "$site/staging/$path"
+    # Previews keep the protected tools and share the production notices.
+    if [[ $path == water-level/* ]]; then released=$base; fi
+    git show "$released:$path" | cmp - "$site/staging/$path"
   done
   grep -q pending "$site/development/lex-lean/index.html"
   if [[ $env == development ]]; then

@@ -2,16 +2,6 @@
 const {chromium} = require('playwright-core');
 const assert = require('node:assert/strict');
 const [base, tool] = process.argv.slice(2);
-async function forecast(p) {
-  await p.goto(base+'wind-and-tide/?check=1#map');
-  await p.waitForURL(base+'harbormaster-forecast/?check=1#map');
-  await p.waitForSelector('#scrub[aria-valuetext]',{state:'attached'});
-  const before = await p.locator('#clock').textContent();
-  await p.locator('#next').click();
-  await p.waitForFunction(old=>document.querySelector('#clock').textContent!==old,before);
-  assert.match(await p.locator('#scrub').getAttribute('aria-valuetext'), /feet with surge/);
-  await p.locator('#plus').click();
-}
 async function water(p, live) {
   const now=Date.now(), iso=h=>new Date(now+h*3600000).toISOString();
   const points=(hours)=>hours.map((h,i)=>({validTime:iso(h),primary:2+i}));
@@ -41,13 +31,13 @@ async function water(p, live) {
 (async()=>{
   const browser=await chromium.launch({channel:'chrome'});
   try {
-    for(const task of tool==='water-level'?[false,true]:[false]){
+    assert.equal(tool,'water-level');
+    for(const task of [false,true]){
       const p=await browser.newPage({serviceWorkers:'block'});
       p.setDefaultTimeout(20000);
       const errors=[];
       p.on('pageerror',e=>errors.push(e.message));
-      if(tool==='water-level') await water(p,task);
-      else {assert.equal(tool,'harbormaster-forecast');await forecast(p);}
+      await water(p,task);
       assert.deepEqual(errors,[]);
       await p.close();
       console.log('Verified',base,tool,task?'live NOAA':'user interaction');
