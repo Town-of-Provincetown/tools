@@ -20,4 +20,4 @@ Current conditions and up to 30 days of history from the Harbormaster Office wea
 
 ## Release
 
-This tool has no approved release level, and the publisher does not include this folder yet. Both are needed before it can go live.
+Level: Alpha. It is a new, read-only display. If it is down, the readings remain available from the Data Catalog. Release it through the direct Alpha route in the [Tools release instructions](../README.md#alpha-promotion).
