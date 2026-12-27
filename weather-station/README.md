@@ -5,6 +5,7 @@ Current conditions, a measured and forecast timeline, and up to 30 days of histo
 - `index.html` draws the page and the History view. `weather.mjs` loads and shapes the readings.
 - `forecast.mjs` loads what the station cannot measure. `timeline.mjs` draws the Timeline and the Wind calendar.
 - Catalog records: `weather.observed-harbor` and `weather.history-harbor`, edition `2026-12-24.1`.
+- Each view has its own address: the page itself for the Timeline, then `#calendar` and `#history`. `woodblock.json` lists the same views, so WoodBlock can name the open one in its header and link to it. Keep the list in step with WoodBlock's `tools.json`.
 - Inside WoodBlock the page uses the Tool Kit script and `woodblock.json`. The shell supplies the title and margins. The page also works on its own if the Design System is unavailable.
 - Run the tests with `node --test weather-station/tests/*.test.mjs`.
 

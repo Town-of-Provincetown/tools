@@ -2,7 +2,41 @@
   "version": 1,
   "id": "weather-station",
   "name": "Weather Station",
-  "description": "Check live wind, weather and history from the Harbormaster Office station",
+  "description": "Check live wind, weather, forecast and history from the Harbormaster Office station",
   "entry": "./",
-  "sections": []
+  "sections": [
+    {
+      "id": "home",
+      "name": "Timeline",
+      "description": "Measured and forecast wind, water level, temperature, rain and pressure",
+      "keywords": [
+        "forecast",
+        "gusts",
+        "storm",
+        "tide",
+        "rain",
+        "barometer"
+      ]
+    },
+    {
+      "id": "calendar",
+      "name": "Wind calendar",
+      "description": "Strongest gust each hour, past 30 days",
+      "keywords": [
+        "gusts",
+        "storms"
+      ]
+    },
+    {
+      "id": "history",
+      "name": "History",
+      "description": "Past readings, daily table and CSV download",
+      "keywords": [
+        "weather history",
+        "csv",
+        "daily",
+        "temperature"
+      ]
+    }
+  ]
 }
