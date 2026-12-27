@@ -6,7 +6,8 @@ Current conditions and one timeline, from 30 days of measured history to 7 days 
 - `forecast.mjs` loads what the station cannot measure. `timeline.mjs` draws the charts. `range.mjs` is the slider that picks the days, and the 1d, 2d, 7d, 14d and All buttons.
 - Catalog records: `weather.observed-harbor` and `weather.history-harbor`, edition `2026-12-24.1`.
 - The page has one view. The old addresses `#calendar` and `#history` still open it, so keep them in `data-views`. If a view is added, list it in `woodblock.json` and in WoodBlock's `tools.json`.
-- Inside WoodBlock the page uses the Tool Kit script and `woodblock.json`. The shell supplies the margins. The page keeps its own heading there. The page also works on its own if the Design System is unavailable.
+- Inside WoodBlock the page uses the Tool Kit script and `woodblock.json`. The shell supplies the margins. The page keeps its own heading there.
+- The page has no standalone version. A person who opens its address goes to WoodBlock (`data-opens-in` on the Tool Kit script). Another site, such as Notion, frames it with `?embed=page`. Use that address in live tests too. The page still draws if the Design System is unavailable.
 - Run the tests with `node --test weather-station/tests/*.test.mjs`.
 
 ## How the readings are used
