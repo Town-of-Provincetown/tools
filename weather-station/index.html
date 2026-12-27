@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Provincetown Harbor Weather Station</title>
 <link rel="stylesheet" href="/design-system/kit/v1/motion.css">
-<link rel="stylesheet" href="/design-system/kit/v1/controls.css">
+<link rel="stylesheet" href="/design-system/kit/v1/kit.css">
 <script defer src="/design-system/kit/v1/motion.js"></script>
 <script src="/design-system/system.js"></script>
 <script src="/design-system/kit/v1/tool.js" data-tool="weather-station"></script>
@@ -13,9 +13,12 @@
 /* A sibling of water-level: same surface, ink and type. The wind leads.
    Buttons use the Tool Kit when it loads. The plain button rule is the fallback. */
 :root{color-scheme:light dark;--bg:light-dark(#fff,#10141c);--ink:light-dark(#14181f,#e6e9ef);--mute:light-dark(#5b6472,#9aa3b2);--grid:light-dark(#e3e7ee,#262d3a);--wind:light-dark(#1d3fb8,#6b93f5);--gust:light-dark(#f47230,#e76624);--temp:light-dark(#c8443a,#e8705f);--dew:light-dark(#0b9a94,#12a89c);--warn:light-dark(#8a4b00,#ffc46b);--warnbg:light-dark(#fff3dc,#33260f)}
+:root{--night:light-dark(#f5f7fb,#161c28);
+/* Gust strength: Water blues below 25 knots, then the Services ramp for warning speeds. */
+--w0:color-mix(in srgb,var(--ppc-water-action,#1647cb) 9%,#fff);--w1:color-mix(in srgb,var(--ppc-water-action,#1647cb) 26%,#fff);--w2:color-mix(in srgb,var(--ppc-water-action,#1647cb) 50%,#fff);--w3:var(--ppc-services-light,#ffbc39);--w4:var(--ppc-services-spark,#ff6346);--w5:var(--ppc-services-action,#b2174b)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 /* Give the kit this page's colors, so its controls follow the dark theme too. */
-.wrap{--wb-surface:var(--bg);--wb-ink:var(--ink);--wb-muted:var(--mute);--wb-line:var(--grid);--wb-soft:light-dark(#f5f7fb,#1a202c);--wb-edge:light-dark(#838d9c,#6b7484);--wb-action:var(--wind);--wb-tint:light-dark(#eef2fc,#1a2236)}
+.wrap{--wb-surface:var(--bg);--wb-ink:var(--ink);--wb-muted:var(--mute);--wb-line:var(--grid);--wb-soft:light-dark(#f5f7fb,#1a202c);--wb-edge:light-dark(#838d9c,#6b7484);--wb-action:var(--wind);--wb-tint:light-dark(#eef2fc,#1a2236);--wb-stop:light-dark(#a3271c,#ffafa6);--wb-stop-soft:light-dark(#fdecea,#451c22)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
 .wrap{padding:14px 14px 18px}
@@ -37,11 +40,30 @@ a{color:inherit;text-underline-offset:2px}
 .stat b{display:block;font-size:22px;line-height:1.25;font-weight:650;white-space:nowrap}
 .stat span{display:block;color:var(--mute);font-size:13px}
 .old{opacity:.5}
-#ranges{display:flex;flex-wrap:wrap;gap:3px}
+#outlook{padding:12px 14px;margin:0 0 18px;background:var(--wb-tint);border-left:4px solid var(--wb-action);border-radius:6px}
+#outlook[data-kind=stop]{background:var(--wb-stop-soft);border-color:var(--wb-stop)}
+#outlook b{margin-right:8px}
+[hidden]{display:none!important}
+.wb-choices{display:flex;flex-wrap:wrap;gap:3px}
+#tabs{width:fit-content;margin-bottom:18px}
+.wb-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 24px;margin-bottom:8px}
+.wb-heading h2{font-size:16px}
+/* The readings, days and hours stay in view while the charts scroll. The height is fixed so nothing jumps. */
+.pin{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--grid)}
+.read{display:grid;grid-template-columns:minmax(186px,1.7fr) repeat(7,1fr);gap:4px 12px;height:50px;padding:8px 0 6px;font-variant-numeric:tabular-nums}
+.read>div{white-space:nowrap;overflow:hidden}
+.read span{display:block;font-size:12px;line-height:16px;color:var(--mute)}
+.read b{display:block;font-size:15px;line-height:20px;font-weight:660}
+.pin svg,.tall svg{display:block;width:100%}
+.tall{touch-action:pan-y;border-radius:4px}
+.tall.busy{opacity:.45}
+.legend{display:flex;flex-wrap:wrap;gap:3px 12px;color:var(--mute);font-size:12px;margin-top:10px}
+.legend i{display:inline-block;width:14px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:5px}
+.view .note{margin-top:12px;max-width:82ch}
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:12px}
 button{font:inherit;font-size:13px;color:var(--ink);background:var(--bg);border:1px solid var(--grid);border-radius:6px;padding:4px 12px;min-height:34px;min-width:44px;cursor:pointer}
 button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-button:focus-visible,.plot:focus-visible,a:focus-visible{outline:2px solid var(--wind);outline-offset:2px}
+button:focus-visible,.plot:focus-visible,.tall:focus-visible,a:focus-visible{outline:2px solid var(--wind);outline-offset:2px}
 #csv{margin-left:auto}
 #charts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 22px;transition:opacity .15s}
 #charts.busy{opacity:.45}
@@ -53,6 +75,7 @@ button:focus-visible,.plot:focus-visible,a:focus-visible{outline:2px solid var(-
 .chart:first-child .plot{height:clamp(250px,38vh,380px)}
 .plot svg{position:absolute;inset:0;width:100%;height:100%}
 svg text{font:12px Inter,system-ui,sans-serif;fill:var(--mute)}
+svg .t{fill:var(--ink);font-weight:660;font-size:13px}
 .tip{position:absolute;top:4px;pointer-events:none;background:var(--bg);border:1px solid var(--grid);border-radius:6px;padding:5px 9px;font-size:13px;color:var(--mute);white-space:nowrap;box-shadow:0 2px 8px #0002;z-index:3}
 .tip[hidden]{display:none}
 .tip b{color:var(--ink);font-weight:650}
@@ -61,12 +84,13 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 th,td{text-align:right;padding:6px 10px;border-bottom:1px solid var(--grid);white-space:nowrap}
 th{font-weight:550;color:var(--mute);font-size:13px}
 th:first-child,td:first-child{text-align:left;padding-left:0}
-section{margin-top:24px}
+section section{margin-top:24px}
 td em{font-style:normal;color:var(--mute)}
 footer{color:var(--mute);font-size:13px;margin-top:14px;max-width:100ch}
 /* Inside WoodBlock the shell supplies the title and the page margins. */
 html[data-embed] .wrap{padding:0}
 html[data-embed] .now{margin-top:12px}
+@media(max-width:700px){.read{grid-template-columns:1.35fr repeat(3,1fr);gap:4px 8px;height:90px}.read b{font-size:14px}#calendar .read{height:50px}}
 @media(max-width:860px){#charts{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:520px){
   .wrap{padding:10px 10px 16px}
@@ -88,15 +112,40 @@ html[data-embed] .now{margin-top:12px}
     <div class="wind" id="windnow"><svg id="dial" viewBox="0 0 148 148" role="img" aria-label="Wind direction"></svg><div id="windtext"></div></div>
     <div class="stats" id="stats"></div>
   </div>
+  <div id="outlook" hidden></div>
+  <div class="wb-choices" id="tabs" role="group" aria-label="View" data-wb-slide><button type="button" data-view="timeline" aria-pressed="true">Timeline</button><button type="button" data-view="calendar" aria-pressed="false">Wind calendar</button><button type="button" data-view="history" aria-pressed="false">History</button></div>
+
+  <section class="view" id="timeline">
+    <div class="wb-heading"><h2>Measured and forecast on one timeline</h2><div class="wb-choices" id="ahead" role="group" aria-label="Forecast length" data-wb-slide><button type="button" data-d="2" aria-pressed="true">Next 2 days</button><button type="button" data-d="5" aria-pressed="false">Next 5 days</button></div></div>
+    <div class="pin"><div class="read"></div><svg class="top" aria-hidden="true"></svg></div>
+    <div class="tall busy" tabindex="0" role="img" aria-label="Wind, water level, temperature, rain, pressure and cloud, measured for the past day and forecast ahead. Use the left and right arrow keys to read values."><svg></svg></div>
+    <div class="legend"></div>
+    <p class="note" id="missing" role="status" hidden></p>
+    <p class="note">Solid lines are measured and dashed lines are forecast. Wind, temperature, rain and cloud forecasts are from the National Weather Service. The orange band is how far apart the weather models are on gusts, so a wide band means less certainty. The pressure forecast is the middle of the same models.</p>
+    <p class="note">Water level is not from our station. Measured levels are from the tide gauge on MacMillan Pier, read from USGS and converted to feet above mean lower low water. The forecast with surge and the tide-only line are from NOAA. For more detail, open <a href="../water-level/">Water Level</a>.</p>
+  </section>
+
+  <section class="view" id="calendar" hidden>
+    <div class="wb-heading"><h2>Strongest gust each hour, past 30 days</h2></div>
+    <div class="pin"><div class="read"></div><svg class="top" aria-hidden="true"></svg></div>
+    <div class="tall busy" tabindex="0" role="img" aria-label="Strongest gust in each hour of the past 30 days. Use the arrow keys to read values."><svg></svg></div>
+    <div class="legend"></div>
+    <p class="note">Each row is a day and each square is an hour. The dashed lines are sunrise and sunset.</p>
+  </section>
+
+  <section class="view" id="history" hidden>
   <div class="bar" role="group" aria-label="Time shown"><div class="wb-choices" id="ranges" data-wb-slide></div><button type="button" class="wb-button" data-size="compact" id="csv" disabled>Download CSV</button></div>
   <div id="charts" class="busy"></div>
   <section><h2>Day by day</h2><div class="scroll"><table>
     <thead><tr><th scope="col">Day</th><th scope="col">Peak gust</th><th scope="col">Top average</th><th scope="col">High / low</th><th scope="col">Rain</th><th scope="col">Lowest pressure</th></tr></thead>
     <tbody id="days"></tbody></table></div></section>
-  <footer>All times Eastern. The station reports every 5 minutes. Older readings are 15-minute records. Dashed lines on the wind chart mark the speeds the National Weather Service uses for marine warnings. Pressure is as measured at the station, not adjusted to sea level. Source: Town of Provincetown via Davis WeatherLink, through the <a href="https://town-of-provincetown.github.io/data-catalog/" target="_blank" rel="noopener">Data Catalog</a>.</footer>
+  </section>
+  <footer>All times Eastern. The station reports every 5 minutes. Older readings are 15-minute records. Lines across the wind charts mark the speeds the National Weather Service uses for marine warnings. Pressure is as measured at the station, not adjusted to sea level. Station readings: Town of Provincetown via Davis WeatherLink, through the <a href="https://town-of-provincetown.github.io/data-catalog/" target="_blank" rel="noopener">Data Catalog</a>.</footer>
 </div>
 <script type="module">
 import { STATION, WIND_MARKS, MIN, HOUR, DAY, midnight, addDays, compass, mph, parseLatest, buildSeries, runs, meanDirection, byDay, rainBars, toCsv, loadArchive, loadRows } from './weather.mjs';
+import { makeForecast, outlook } from './forecast.mjs';
+import { drawTimeline, drawCalendar, legend } from './timeline.mjs';
 
 const $ = id => document.getElementById(id);
 const fmt = o => new Intl.DateTimeFormat('en-US', { timeZone: STATION.timezone, ...o });
@@ -284,6 +333,73 @@ function drawHistory() {
   $('csv').disabled = false;
 }
 
+/* ---------- Timeline and wind calendar ---------- */
+const fSoon = fmt({ weekday: 'short', hour: 'numeric' });
+const parts = id => { const el = $(id); return { el, read: el.querySelector('.read'), head: el.querySelector('.top'), plot: el.querySelector('.tall'), body: el.querySelector('.tall svg') }; };
+const timeline = parts('timeline'), calendar = parts('calendar');
+const forecast = makeForecast(() => { drawViews(); drawOutlook(); });
+let tab = 'timeline', ahead = 2, chosen = null, cell = null, line = null, grid = null;
+for (const el of document.querySelectorAll('.legend')) el.innerHTML = legend();
+
+function drawViews() {
+  const now = Date.now(), measured = series ?? { outdoor: [], barometer: [] };
+  if (tab === 'timeline') {
+    line = drawTimeline(timeline, { now, ...measured, ...Object.fromEntries(Object.keys(forecast.state).map(k => [k, forecast.get(k, now)])) }, ahead, chosen);
+    timeline.plot.classList.toggle('busy', !series);
+    const missing = forecast.missing();
+    $('missing').hidden = !missing.length;
+    $('missing').textContent = missing.length ? `Could not update ${new Intl.ListFormat('en-US').format(missing)}. Trying again in 2 minutes.` : '';
+  }
+  if (tab === 'calendar') {
+    grid = drawCalendar(calendar, { now, ...measured }, cell);
+    calendar.plot.classList.toggle('busy', loadedFrom === null || loadedFrom > addDays(now, -29));
+  }
+}
+function drawOutlook() {
+  const now = Date.now(), o = outlook({ now, grid: forecast.get('grid'), alerts: forecast.get('alerts'), water: { forecast: forecast.get('forecast') } });
+  $('outlook').hidden = !o;
+  if (!o) return;
+  $('outlook').dataset.kind = o.warning ? 'stop' : 'note';
+  const title = document.createElement('b'), text = [];
+  title.textContent = o.alert ? `${o.alert.event}, ${o.alert.from <= now ? 'until' : fSoon.format(o.alert.from) + ' to'} ${fSoon.format(o.alert.to)}` : o.title;
+  if (o.gust) text.push(`Forecast peak: gusts to ${f0(o.gust.gust)} kt${compass(o.gust.dir) ? ` from the ${compass(o.gust.dir)}` : ''} around ${fSoon.format(o.gust.t)}.`);
+  if (o.high) text.push(`Highest water ${f1(o.high.level)} ft around ${fSoon.format(o.high.t)}.`);
+  $('outlook').replaceChildren(title, ' ' + text.join(' '));
+}
+const press = (group, b) => { for (const x of group.children) x.setAttribute('aria-pressed', x === b); };
+$('tabs').onclick = e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  tab = b.dataset.view;
+  press($('tabs'), b);
+  for (const id of ['timeline', 'calendar', 'history']) $(id).hidden = id !== tab;
+  drawViews();
+  if (tab === 'calendar' && !(loadedFrom <= addDays(Date.now(), -30))) refresh();
+};
+$('ahead').onclick = e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  ahead = +b.dataset.d;
+  press($('ahead'), b);
+  drawViews();
+};
+const pointer = (v, move) => {
+  const at = e => { const r = v.plot.getBoundingClientRect(); move(e.clientX - r.left, e.clientY - r.top); };
+  v.plot.addEventListener('pointermove', at);
+  v.plot.addEventListener('pointerdown', at);
+  new ResizeObserver(drawViews).observe(v.el);
+};
+pointer(timeline, x => { if (line) chosen = line.read(line.at(x)); });
+pointer(calendar, (x, y) => { if (grid) cell = grid.read(...grid.at(x, y)); });
+timeline.plot.addEventListener('keydown', e => {
+  const n = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+  if (n && line) { e.preventDefault(); chosen = line.step(n); }
+});
+calendar.plot.addEventListener('keydown', e => {
+  const n = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[e.key];
+  if (n && grid) { e.preventDefault(); cell = grid.step(...n); }
+});
+
 /* ---------- Loading ---------- */
 // Keep every record already fetched, so a refresh asks only for what is new.
 const store = new Map();
@@ -291,6 +407,7 @@ let queue = Promise.resolve();
 const keep = rows => { for (const r of rows) store.set(`${r.sensor} ${r.kind} ${r.observed_at}`, r); };
 function showHistory() {
   series = buildSeries([...store.values()]);
+  drawViews();
   if (Date.now() - days * DAY < loadedFrom) return;
   drawHistory();
   $('charts').classList.remove('busy');
@@ -305,7 +422,7 @@ async function syncHistory() {
   keep(await loadRows(from, now));
   loadedFrom ??= from;
   showHistory();
-  const want = addDays(now, -Math.max(7, days));
+  const want = addDays(now, -Math.max(7, days, tab === 'calendar' ? 30 : 0));
   if (want < loadedFrom) {
     keep(await loadArchive(want, loadedFrom));
     loadedFrom = want;
@@ -319,6 +436,7 @@ async function refresh() {
   if (h.status === 'fulfilled' && c.status === 'fulfilled') return;
   console.error(h.reason ?? c.reason);
   $('charts').classList.remove('busy');
+  timeline.plot.classList.remove('busy');
   $('alert').hidden = false;
   $('alert').textContent = c.status === 'rejected' ? 'Could not reach the weather station feed. Trying again in 2 minutes.' : 'Could not load the history. Trying again in 2 minutes.';
   if (!latest) $('when').textContent = 'Harbormaster Office';
@@ -342,7 +460,7 @@ $('csv').onclick = () => {
 };
 // Poll only while someone is looking, and catch up as soon as they come back.
 let due = 0;
-const tickNow = () => { if (!document.hidden && Date.now() >= due) { due = Date.now() + STATION.pollMs; refresh(); } };
+const tickNow = () => { if (!document.hidden && Date.now() >= due) { due = Date.now() + STATION.pollMs; refresh(); forecast.refresh(); } };
 document.addEventListener('visibilitychange', tickNow);
 setInterval(tickNow, 5000);
 tickNow();
