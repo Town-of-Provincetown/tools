@@ -1,49 +1,35 @@
 <!doctype html>
 <html lang="en">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MacMillan Pier forecast data · Harbormaster Forecast</title>
-<link rel="stylesheet" href="/design-system/kit/v1/controls.css">
+<meta name="robots" content="noindex">
+<title>Harbormaster Forecast is retired · Provincetown Harbor</title>
 <style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10141c);--ink:light-dark(#14181f,#e6e9ef);--mute:light-dark(#5b6472,#9aa3b2);--line:light-dark(#e3e7ee,#262d3a);--link:light-dark(#1d3fb8,#8caaf8)}
 *{box-sizing:border-box}
-body{margin:0 auto;max-width:1050px;padding:20px 4%;background:#f2f6f8;color:#142f42;font:16px/1.45 system-ui}
-a{color:#04666a} h1{margin:16px 0 0;font-size:clamp(24px,4vw,36px)} h2{font-size:18px;margin:0}
-p{margin:6px 0 14px} small,footer{display:block;color:#506776;font-size:13px}
-section,article{background:white;border:1px solid #cedee4;border-radius:var(--wb-round,12px);padding:16px;margin-bottom:14px}
-section{position:sticky;top:0;box-shadow:0 4px 10px #14334b0a}
-input{width:100%;accent-color:var(--wb-action,#006c70);margin:14px 0}
-button{border:1px solid #aac6cf;color:var(--wb-action,#075459);background:white;padding:8px 12px;font:inherit;border-radius:var(--wb-round,7px);cursor:pointer}
-.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center}
-output{font-size:18px;font-weight:650;color:#00656b}
-.record{display:grid;grid-template-columns:27% 1fr;gap:3px 10px;border-top:1px solid #dfebef;margin-top:12px;padding-top:10px;font-variant-numeric:tabular-nums}
-.record small{grid-column:2}
-.warn{color:#904710}
-@media(max-width:600px){.record{display:block}.record b{display:block}section,article{padding:12px}button{font-size:14px}}
-/* Inside WoodBlock the shell supplies the title, page box and accent color. */
-html[data-embed] body{max-width:none}
-html[data-embed] :is(a,button,output){color:var(--wb-accent,#1d3fb8)}
-html[data-embed] input{accent-color:var(--wb-accent,#1d3fb8)}
-html[data-embed] h1{margin-top:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:560px;margin:0 auto;padding:40px 20px}
+h1{font-size:24px;line-height:1.25;margin:0 0 8px}
+p{margin:0 0 20px}
+ul{list-style:none;margin:0 0 24px;padding:0;border-top:1px solid var(--line)}
+li{border-bottom:1px solid var(--line)}
+li a{display:block;padding:14px 0;color:var(--link);text-decoration:none}
+li b{font-weight:600;text-decoration:underline;text-underline-offset:3px}
+li span{display:block;color:var(--mute);font-weight:400}
+.note{color:var(--mute);font-size:14px}
+.note a{color:inherit}
 </style>
-<script src="./standalone.js"></script>
-<script src="/design-system/system.js"></script>
-<script src="/design-system/kit/v1/tool.js" data-tool="harbormaster-forecast" data-section="data"></script>
-<main class="wb-compact">
-<a href="./" data-section="home">← Live Map</a>
-<h1>MacMillan Pier forecast data</h1>
-<p>Provincetown Harbor · Model guidance and NOAA station data</p>
-<section aria-label="Forecast time">
-<div class="row"><output id="time" for="cursor"></output><button id="now">Now</button></div>
-<input type="range" id="cursor" min="0" max="192" value="0" aria-label="Forecast time in 15-minute steps">
-<div class="row"><small id="status" role="status">Checking data…</small><button id="refresh">Refresh</button></div>
-</section>
-<article><h2>Water level · ft MLLW</h2><div id="water"></div></article>
-<article><h2>Wind · 10 m above ground</h2><div id="wind"></div></article>
-<article><h2>Waves · significant height</h2><div id="waves"></div>
-<small>Regional models cannot resolve shelter behind the breakwater or individual property exposure.</small></article>
-<article><h2>Mean sea level pressure</h2><div id="pressure"></div></article>
-<footer>Times are Eastern. Bearings are measured from true north. The cursor interpolates between published steps where available. The latest gauge observation stays fixed. Neither waves nor pressure are added to water levels. For comparison only. Check official advisories before making operational decisions.
-<p><a href="https://town-of-provincetown.github.io/data-catalog/forecast/">Town forecast catalog</a> · <a href="https://water.noaa.gov/gauges/pvhm3">NOAA PVHM3</a> · <a href="https://tidesandcurrents.noaa.gov/stationhome.html?id=8446121">NOAA 8446121</a></p></footer>
+</head>
+<body>
+<main>
+<h1>Harbormaster Forecast is retired</h1>
+<p>It closed on December 27, 2026. Use these tools instead.</p>
+<ul>
+<li><a href="/tools/weather-station/"><b>Weather Station</b><span>Live wind and weather at the harbor, with the forecast</span></a></li>
+<li><a href="/tools/water-level/"><b>Water Level</b><span>Tides, surge and the water level forecast at the pier</span></a></li>
+</ul>
+<p class="note">Forecast data, including waves, is still in the <a href="/data-catalog/forecast/">Town Data Catalog</a>.</p>
 </main>
-<script type="module" src="./models.mjs"></script>
+</body>
 </html>

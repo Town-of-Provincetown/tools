@@ -22,12 +22,6 @@ const Bigboard = (() => {
       'Its revision file identifies the published Lex Lean source tree.',
     ),
     directTool(
-      'harbormaster-forecast',
-      'Harbormaster Forecast',
-      ['harbormaster-forecast/index.html', 'wind-and-tide/index.html'],
-      'The scheduled check compares the Forecast page and its Wind and Tide redirect.',
-    ),
-    directTool(
       'weather-station',
       'Weather Station',
       ['weather-station/index.html', 'weather-station/weather.mjs'],
@@ -967,16 +961,17 @@ const Bigboard = (() => {
   // Count only explicit project names, labels and branch paths. Do not
   // assign unscoped repository work to every project or score it as a failure.
   function projectWork(project, current) {
-    const ids = project.id === 'harbormaster-forecast' ? [project.id, 'wind-and-tide'] : [project.id]
-    const names = ids.map((id) => (id === 'portal' ? project.name.toLowerCase() : id.replaceAll('-', ' ')))
+    const { id } = project
+    const name = id === 'portal' ? project.name.toLowerCase() : id.replaceAll('-', ' ')
     const normalize = (s = '') => s.toLowerCase().replaceAll('-', ' ')
     const matches = (item) => {
       if (!['OPEN', 'DRAFT'].includes(item.state)) return false
       const title = normalize(item.title).replace(/^\[([^\]]+)\]/, '$1:')
       return (
-        names.some((name) => title === name || title.startsWith(name + ':')) ||
-        item.labels?.some((l) => names.includes(normalize(l))) ||
-        item.branch?.split('/').some((part) => ids.includes(part))
+        title === name ||
+        title.startsWith(name + ':') ||
+        item.labels?.some((l) => normalize(l) === name) ||
+        item.branch?.split('/').includes(id)
       )
     }
     return [current.issues, current.pulls].map((items) => Object.keys(items).filter((k) => matches(items[k])))
