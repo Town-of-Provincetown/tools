@@ -226,15 +226,18 @@ test('a catalog run with nothing to publish keeps the verified release of the sa
       return { jobs: [{ id: 1, name: 'publish', conclusion: 'skipped', completed_at: now }] }
     },
   }
-  const read = (sha) => {
+  const read = (sha, status = 'completed', conclusion = 'success') => {
     const previous = B.gateModel('data-catalog', [null, null, sha])
     B.record(previous, 2, { sha, state: 'ok', at: '2026-01-01T00:00:00Z', link: 'https://github.com/x' })
-    return B.pipeline(api, 'data-catalog', [null, null, c], [run], {}, {}, previous, {})
+    return B.pipeline(api, 'data-catalog', [null, null, c], [{ ...run, status, conclusion }], {}, {}, previous, {})
   }
   const same = (await read(c)).gates[2]
   assert.equal(same.state, 'ok')
   assert.equal(same.at, '2026-01-01T00:00:00Z')
   assert.equal((await read(b)).gates[2].state, 'job')
+  assert.equal((await read(c, 'in_progress', null)).gates[2].state, 'ok')
+  assert.equal((await read(b, 'in_progress', null)).gates[2].state, 'running')
+  assert.equal((await read(c, 'completed', 'failure')).gates[2].state, 'failed')
 })
 
 const merged = (head) => ({ 'x#1': { merged: now, sha: c, head } })

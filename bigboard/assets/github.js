@@ -849,8 +849,8 @@ const Bigboard = (() => {
         const { verified, verifiedLink, verifiedAt } = previous.gates[i]
         Object.assign(g, { verified, verifiedLink, verifiedAt })
       }
-      // A later run that had nothing to publish does not undo the release.
-      if (g.state === 'job' && g.verified && g.verified === g.head)
+      // A later run on the same commit does not undo the release unless it fails.
+      if (['job', 'running'].includes(g.state) && g.verified && g.verified === g.head)
         record(out, i, { sha: g.head, state: 'ok', at: g.verifiedAt, link: g.verifiedLink })
       // Keep recent exact events available after the branch advances.
       const events = Object.entries(previous?.events[i] || {}).filter(
