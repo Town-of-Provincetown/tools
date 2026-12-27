@@ -5,7 +5,7 @@ git merge-base --is-ancestor "$1" "$2"
 python3 - "$1" "$2" <<'PY'
 import subprocess, sys
 base, head = sys.argv[1:]
-paths = (b'bid-manager/', b'lex-lean/', b'bigboard/', b'public-code/', b'harbormaster-forecast/', b'wind-and-tide/', b'weather-station/')
+paths = (b'bid-manager/', b'lex-lean/', b'bigboard/', b'public-code/', b'harbormaster-forecast/', b'wind-and-tide/', b'weather-station/', b'agents/')
 diff = subprocess.check_output(['git','diff','--raw','-z','--no-renames',base,head,'--'])
 if not diff:
     sys.exit('Empty Alpha change')

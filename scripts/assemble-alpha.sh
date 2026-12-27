@@ -26,6 +26,11 @@ for env in production staging development; do
     git archive "$forecast" weather-station | tar -xf - -C "$dir"
     test -s "$dir/weather-station/index.html"
   fi
+  # Agents does the same.
+  if git cat-file -e "$forecast:agents" 2>/dev/null; then
+    git archive "$forecast" agents | tar -xf - -C "$dir"
+    test -s "$dir/agents/index.html"
+  fi
   ref=origin/$env
   if [[ $stage == production || $env == development || $stage == "$env" ]]; then ref=$candidate; fi
   if git cat-file -e "$ref:public-code" 2>/dev/null; then
