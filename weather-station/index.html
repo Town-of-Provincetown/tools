@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="/design-system/kit/v1/kit.css">
 <script defer src="/design-system/kit/v1/motion.js"></script>
 <script src="/design-system/system.js"></script>
-<script src="/design-system/kit/v1/tool.js" data-tool="weather-station"></script>
+<script src="/design-system/kit/v1/tool.js" data-tool="weather-station" data-views="calendar history"></script>
 <style>
 /* A sibling of water-level: same surface, ink and type. The wind leads.
    Buttons use the Tool Kit when it loads. The plain button rule is the fallback. */
@@ -367,14 +367,27 @@ function drawOutlook() {
   $('outlook').replaceChildren(title, ' ' + text.join(' '));
 }
 const press = (group, b) => { for (const x of group.children) x.setAttribute('aria-pressed', x === b); };
-$('tabs').onclick = e => {
-  const b = e.target.closest('button');
-  if (!b) return;
-  tab = b.dataset.view;
-  press($('tabs'), b);
-  for (const id of ['timeline', 'calendar', 'history']) $(id).hidden = id !== tab;
+// Each view has its own address: none for the Timeline, then #calendar and #history.
+// Inside WoodBlock the shell keeps the address and the Back button, and names the view in its header.
+function showTab() {
+  const id = location.hash.slice(1), next = ['calendar', 'history'].includes(id) ? id : 'timeline';
+  if (next === tab) return;
+  tab = next;
+  press($('tabs'), $('tabs').querySelector(`[data-view=${tab}]`));
+  for (const v of ['timeline', 'calendar', 'history']) $(v).hidden = v !== tab;
   drawViews();
-  if (tab === 'calendar' && !(loadedFrom <= addDays(Date.now(), -30))) refresh();
+  if (tab === 'calendar' && loadedFrom !== null && loadedFrom > addDays(Date.now(), -30)) refresh();
+}
+addEventListener('hashchange', showTab);
+addEventListener('popstate', showTab);
+$('tabs').onclick = e => {
+  const view = e.target.closest('button')?.dataset.view;
+  if (!view || view === tab) return;
+  if (window.woodblock) window.woodblock.visit(view === 'timeline' ? 'home' : view);
+  else {
+    history.pushState(null, '', location.pathname + location.search + (view === 'timeline' ? '' : '#' + view));
+    showTab();
+  }
 };
 $('ahead').onclick = e => {
   const b = e.target.closest('button');
@@ -463,6 +476,7 @@ let due = 0;
 const tickNow = () => { if (!document.hidden && Date.now() >= due) { due = Date.now() + STATION.pollMs; refresh(); forecast.refresh(); } };
 document.addEventListener('visibilitychange', tickNow);
 setInterval(tickNow, 5000);
+showTab();
 tickNow();
 </script>
 </body>
