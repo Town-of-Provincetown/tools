@@ -50,7 +50,7 @@ export function drawTimeline(els, data, days, at = null) {
   for (let d = midnight(from); d < to; d = addDays(d, 1)) midnights.push(d);
 
   // Stack the lanes from the top down.
-  const top = 0;
+  const top = 0, HEAD = 68; // The pinned header: days, hours, then the time on the line.
   let y = alerts.length ? alerts.length * 20 + 8 : 0;
   const lane = h => { const r = { a: y, b: y + h }; y += h + 30; return r; };
   y += 18;
@@ -216,7 +216,7 @@ export function drawTimeline(els, data, days, at = null) {
   if (!narrow || xn - L >= 52) g += `<text x="${xn + 5}" y="${wind.a - 7}" class="t">Forecast</text>`;
   if (!narrow && xn - L >= 170) g += `<text x="${xn - 5}" y="${wind.a - 7}" text-anchor="end" class="t">Measured</text>`;
   show(els.body, W, top, end - top, g + '<g class="hov"></g>');
-  show(els.head, W, 0, 40, head + vertical(xn, 36, 40, 'var(--ink)', 1.5) + '<g class="hov"></g>');
+  show(els.head, W, 0, HEAD, head + vertical(xn, 36, HEAD, 'var(--ink)', 1.5) + '<g class="hov"></g>');
 
   for (const [kind, l] of Object.entries({ wind, temp, rain, pressure: press })) els.units[kind].style.top = `${l.a - 26}px`;
 
@@ -245,15 +245,18 @@ export function drawTimeline(els, data, days, at = null) {
     const surge = nearest(later ? coming : observed, when, HOUR), level = surge?.level ?? tideAt(when);
     const town = W >= 1000 && later ? nearest(tuned, when, HOUR / 2) : null;
     const inches = later ? model?.pressure : nearest(pressure, when, 40 * MIN)?.pressure;
-    els.head.querySelector('.hov').innerHTML = `<path d="M${x - 5} 34h10l-5 6z" fill="var(--ink)"/>`;
+    // The time rides on the line, in the pinned header, so it stays in view and never covers a warning.
+    const kind = later ? 'Forecast' : 'Measured', time = (narrow ? fBrief : fFull)(when), clock = els.head.querySelector('.hov');
+    clock.innerHTML = `<path d="M${x - 5} 44h10l-5-6z" fill="var(--ink)"/>${vertical(x, 62, HEAD, 'var(--ink)', 1.5)}<rect y="43" height="21" rx="6" fill="var(--ink)"/><text y="58" text-anchor="middle" style="fill:var(--bg);font-size:13px;font-weight:660"><tspan style="font-weight:450">${kind}</tspan> ${time}</text>`;
+    const words = clock.querySelector('text'), box = clock.querySelector('rect'), wide = words.getComputedTextLength() + 18, mid = clamp(x, wide / 2, W - wide / 2);
+    words.setAttribute('x', mid); box.setAttribute('x', mid - wide / 2); box.setAttribute('width', wide);
     const feet = v => `${v.toFixed(1)} ft`, predicted = tideAt(when), shown = [
       ...marks(wind, x, [has(p?.gust) && { y: Yw(p.gust), text: U.wind.text(p.gust), dir: p.dir, color: '--gust' }, has(p?.wind) && { y: Yw(p.wind), text: U.wind.text(p.wind), dir: p.dir, color: '--wind' }]),
       ...(Ywater ? marks(water, x, [surge && { y: Ywater(surge.level), text: feet(surge.level), color: '--wind' }, has(predicted) && { y: Ywater(predicted), text: feet(predicted), color: '--mute' }]) : []),
     ];
     els.body.querySelector('.hov').innerHTML = `<line x1="${x}" x2="${x}" y1="${top}" y2="${end}" stroke="var(--mute)" stroke-dasharray="2 3"/>` + shown.map(drawMark).join('');
     for (const { el, box } of labels) el.style.opacity = shown.some(m => Math.abs(m.x - box.x - box.width / 2) < (m.w + box.width) / 2 + 2 && Math.abs(m.y - box.y - box.height / 2) < (TALL + box.height) / 2) ? 0 : 1;
-    els.read.innerHTML = cells([
-      [later ? 'Forecast' : 'Measured', (narrow ? fBrief : fFull)(when)],
+    els.read.innerHTML = `<p class="unseen">${kind}, ${fFull(when)}</p>` + cells([
       ['Gusts', say(p?.gust, v => U.wind.show(v))],
       ['Average', say(p?.wind, v => (narrow ? U.wind.text(v) : U.wind.show(v)) + ' ' + (compass(p.dir) ?? ''))],
       [surge || !has(level) ? (town ? `Water (tuned ${town.level.toFixed(1)})` : 'Water') : 'Tide only', say(level, v => v.toFixed(1) + ' ft')],

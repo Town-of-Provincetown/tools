@@ -54,6 +54,8 @@ a{color:inherit;text-underline-offset:2px}
 /* The readings, days and hours stay in view while the charts scroll. The height is fixed so nothing jumps. */
 .pin{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--grid)}
 .read{display:grid;grid-template-columns:minmax(186px,1.7fr) repeat(7,1fr);gap:4px 12px;height:50px;padding:8px 0 6px;font-variant-numeric:tabular-nums}
+#timeline-view .read{grid-template-columns:repeat(7,1fr)}
+.unseen{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
 .read>div{white-space:nowrap;overflow:hidden}
 .read span{display:block;font-size:12px;line-height:16px;color:var(--mute)}
 .read b{display:block;font-size:15px;line-height:20px;font-weight:660}
@@ -104,7 +106,7 @@ footer{color:var(--mute);font-size:13px;margin-top:14px;max-width:100ch}
 /* Inside WoodBlock the shell supplies the title and the page margins. */
 html[data-embed] .wrap{padding:0}
 html[data-embed] .now{margin-top:12px}
-@media(max-width:700px){.read{grid-template-columns:1.35fr repeat(3,1fr);gap:4px 8px;height:90px}.read b{font-size:14px}#calendar-view .read{height:50px}}
+@media(max-width:700px){.read{grid-template-columns:1.35fr repeat(3,1fr);gap:4px 8px;height:90px}.read b{font-size:14px}#timeline-view .read{grid-template-columns:repeat(4,1fr)}#calendar-view .read{height:50px}}
 @media(max-width:800px){.stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:860px){#charts{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:520px){
