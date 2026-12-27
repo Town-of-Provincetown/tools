@@ -166,6 +166,32 @@ test('a commit that Railway skips stays verified only when no application file c
     assert.equal((await load(files, extra)).p.gates[2].state, 'branch')
 })
 
+test('skipped commits are compared with the newest running build, not an older success', async () => {
+  const older = 'd'.repeat(40)
+  const states = { 1: 'inactive', 2: 'inactive', 3: 'success', 4: 'inactive' }
+  const api = {
+    get: async (path) => {
+      if (path.includes('deployments?'))
+        return [c, a, b, older].map((sha, i) => ({ id: i + 1, environment: 'pierkeeper / dev', sha }))
+      const id = path.match(/deployments\/(\d)\/statuses/)?.[1]
+      if (id) return [{ state: states[id], created_at: now }]
+      if (path.endsWith(`compare/${b}...${c}`)) return { status: 'ahead', files: [{ filename: 'AGENTS.md' }] }
+      if (path.includes('/runs/7/'))
+        return { jobs: [{ id: 1, name: 'Verify development', conclusion: 'success', completed_at: now }] }
+      assert.fail(path)
+    },
+  }
+  const previous = B.gateModel('pierkeeper', [older, null, null])
+  B.record(previous, 0, { sha: older, state: 'ok', id: 4 })
+  const run = { id: 7, name: 'Release', file: 'release.yml', event: 'push', head_branch: 'development', head_sha: b, status: 'completed', conclusion: 'success' }
+  const read = (last) => B.pipeline(api, 'pierkeeper', [c, null, null], [run], {}, {}, last, {})
+  const p = await read(previous)
+  assert.equal(p.gates[0].state, 'ok')
+  assert.equal(p.gates[0].running, b)
+  assert.equal(p.ci.state, 'ok')
+  assert.equal((await read(p)).ci.state, 'ok')
+})
+
 const merged = (head) => ({ 'x#1': { merged: now, sha: c, head } })
 const release = (id, file, event, head_sha, extra = {}) => ({
   id,
