@@ -1,0 +1,272 @@
+// Draws the Timeline and the Wind calendar. Both keep their readings, days and
+// hours in a header that stays in view while the charts scroll beneath it.
+import { STATION, MIN, HOUR, DAY, midnight, addDays, compass, meanDirection, runs } from './weather.mjs';
+import { MINOR_FLOOD, highs, sun } from './forecast.mjs';
+
+const fmt = o => { const f = new Intl.DateTimeFormat('en-US', { timeZone: STATION.timezone, ...o }); return t => f.format(t); };
+const fLongDay = fmt({ weekday: 'long', day: 'numeric' }), fShortDay = fmt({ weekday: 'short', day: 'numeric' });
+const fDate = fmt({ weekday: 'short', month: 'short', day: 'numeric' }), fHour = fmt({ hour: 'numeric' });
+const fFull = fmt({ weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const fBrief = fmt({ weekday: 'short', hour: 'numeric', minute: '2-digit' });
+const fHourNumber = fmt({ hour: 'numeric', hourCycle: 'h23' }), fMinute = fmt({ minute: 'numeric' });
+const shortHour = t => fHour(t).replace(' AM', 'a').replace(' PM', 'p');
+const hourOf = t => +fHourNumber(t) % 24;
+const escape = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+const clamp = (v, a, b) => Math.min(Math.max(v, a), b);
+const has = v => v !== null && v !== undefined && Number.isFinite(v);
+const nearest = (rows, t, within) => { const p = rows.reduce((m, q) => (m && Math.abs(m.t - t) <= Math.abs(q.t - t) ? m : q), null); return p && Math.abs(p.t - t) <= within ? p : null; };
+const highest = (rows, key) => rows.reduce((m, p) => (has(p[key]) && !(m?.[key] >= p[key]) ? p : m), null);
+const list = (from, to, step) => Array.from({ length: Math.round((to - from) / step) + 1 }, (_, i) => from + i * step);
+
+// Colors change at the speeds the Weather Service uses for marine warnings.
+const STRENGTH = [[0, 'Under 10'], [10, '10 to 17'], [17, '17 to 24'], [25, '25 small craft'], [34, '34 gale'], [48, '48 storm']];
+const strength = kt => STRENGTH.reduce((c, s, i) => (Math.round(kt) >= s[0] ? i : c), 0);
+const fill = kt => `var(--w${strength(kt)})`, inkOn = kt => (strength(kt) === 5 ? '#fff' : '#14181f');
+export const legend = () => '<span>Gusts in knots:</span>' + STRENGTH.map((s, i) => `<span><i style="background:var(--w${i})"></i>${s[1]}</span>`).join('');
+
+const cells = rows => rows.map(([label, value]) => `<div><span>${label}</span><b>${value}</b></div>`).join('');
+function show(svg, width, top, height, html) {
+  svg.setAttribute('viewBox', `0 ${top} ${width} ${height}`);
+  svg.style.height = height + 'px';
+  svg.innerHTML = html;
+}
+
+/**
+ * els: { plot, body, head, read }. data: { now, outdoor, barometer, grid, alerts, models, observed, forecast, tide }.
+ * Returns { read(t), step(n) } to move the reading, or null when the plot has no width yet.
+ */
+export function drawTimeline(els, data, days, at = null) {
+  const W = els.plot.clientWidth;
+  if (!W) return null;
+  const { now } = data, narrow = W < 620, L = 36, R = narrow ? 8 : 92;
+  const from = now - (narrow ? .5 : 1) * DAY, to = now + days * DAY;
+  const X = t => L + (t - from) / (to - from) * (W - L - R);
+  const inView = rows => rows.filter(p => p.t >= from && p.t <= to);
+  const past = inView(data.outdoor), pressure = inView(data.barometer), ahead = data.grid.filter(p => p.t >= now - HOUR / 2 && p.t <= to);
+  const models = data.models.filter(p => p.t >= now - HOUR && p.t <= to);
+  const alerts = data.alerts.filter(a => a.to > from && a.from < to).slice(0, 5);
+  const midnights = []; // Midnights that start each day touching the view.
+  for (let d = midnight(from); d < to; d = addDays(d, 1)) midnights.push(d);
+
+  // Stack the lanes from the top down.
+  const top = 0;
+  let y = alerts.length ? alerts.length * 20 + 8 : 0;
+  const lane = h => { const r = { a: y, b: y + h }; y += h + 30; return r; };
+  y += 18;
+  const wind = lane(narrow ? 170 : 210), strip = y - 24;
+  y += 44;
+  const water = lane(narrow ? 110 : 130), temp = lane(90), rain = lane(70), press = lane(80), cloud = { a: y, b: y + 22 };
+  const end = y + 24;
+  let g = '', head = '';
+
+  const vertical = (x, a, b, color = 'var(--grid)', w = 2) => `<line x1="${x}" x2="${x}" y1="${a}" y2="${b}" stroke="${color}" stroke-width="${w}"/>`;
+  for (const d of [addDays(from, -1), ...midnights]) {
+    const a = Math.max(sun(d)[1], from), b = Math.min(sun(addDays(d, 1))[0], to);
+    if (b > a) g += `<rect x="${X(a)}" width="${X(b) - X(a)}" y="${top}" height="${end - top}" fill="var(--night)"/>`;
+  }
+  const step = [3, 6, 12].find(h => X(from + h * HOUR) - L >= 38) ?? 12;
+  for (const d of midnights) {
+    const x = Math.max(X(d), L), next = addDays(d, 1), room = Math.min(X(next), W - R) - x;
+    if (d >= from) { g += vertical(x, top, end); head += vertical(x, 0, 40); }
+    if (room > 46) head += `<text class="t" x="${x + 6}" y="13">${room > 110 ? fLongDay(d) : fShortDay(d)}</text>`;
+    for (let t = d + HOUR; t < next; t += HOUR) if (hourOf(t) && hourOf(t) % step === 0 && t >= from + HOUR / 2 && t <= to - HOUR) head += `<text x="${X(t)}" y="32" text-anchor="middle">${shortHour(t)}</text>`;
+  }
+  alerts.forEach((a, i) => {
+    const x1 = X(Math.max(a.from, from)), x2 = X(Math.min(a.to, to)), row = top + i * 20, w = a.event.length * 6.7 + 8;
+    const color = /^(Hurricane|Tropical|Storm)/.test(a.event) ? 5 : /^(High Wind|Gale)/.test(a.event) ? 4 : /^(Small Craft|Wind)/.test(a.event) ? 3 : 2;
+    g += `<rect x="${x1}" width="${x2 - x1}" y="${row + 3}" height="14" rx="4" fill="var(--w${color})" opacity="${/Watch$/.test(a.event) ? .6 : 1}"/>`;
+    const [x, anchor, ink] = x1 - w > L ? [x1 - 6, 'end', 'var(--ink)'] : x2 + w < W ? [x2 + 6, 'start', 'var(--ink)'] : [x1 + 6, 'start', color === 5 ? '#fff' : '#14181f'];
+    g += `<text x="${x}" y="${row + 14}" text-anchor="${anchor}" style="fill:${ink}">${escape(a.event)}</text>`;
+  });
+
+  const title = (l, text) => `<text class="t" x="${L}" y="${l.a - 7}">${text}</text>`;
+  const key = (l, x, items, anchor = 'start') => (narrow ? '' : `<text x="${x}" y="${l.a - 7}" text-anchor="${anchor}">${items.map(([color, name], i) => `<tspan style="fill:var(${color})"${i ? ' dx="12"' : ''}>▬</tspan> ${name}`).join('')}</text>`);
+  const empty = l => { g += `<text x="${(L + W - R) / 2}" y="${(l.a + l.b) / 2 + 4}" text-anchor="middle">Not available right now</text>`; };
+  const scale = (l, lo, hi, ticks, label) => {
+    const Y = v => l.b - (v - lo) / (hi - lo) * (l.b - l.a);
+    for (const v of ticks) g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${L - 5}" y="${Y(v) + 4}" text-anchor="end">${label(v)}</text>`;
+    return Y;
+  };
+  const points = (rows, k, Y) => rows.map(p => `${X(p.t).toFixed(1)} ${Y(p[k]).toFixed(1)}`);
+  const line = (rows, k, Y, color, dashed, width = 2) => runs(rows, k, dashed ? 4 * HOUR : 40 * MIN).filter(r => r.length > 1)
+    .map(r => `<path d="M${points(r, k, Y).join('L')}" fill="none" stroke="var(${color})" stroke-width="${width}" stroke-linejoin="round"${dashed ? ' stroke-dasharray="5 4"' : ''}/>`).join('');
+  const between = (rows, a, b, Y, color, opacity, gap = 4 * HOUR) => runs(rows.filter(p => has(p[a]) && has(p[b])), a, gap).filter(r => r.length > 1)
+    .map(r => `<path d="M${[...points(r, a, Y), ...points(r, b, Y).reverse()].join('L')}Z" fill="var(${color})" opacity="${opacity}"/>`).join('');
+  const values = (rows, ...keys) => rows.flatMap(p => keys.map(k => p[k]).filter(has));
+
+  // Wind, with the marine warning speeds and the spread between models.
+  const top1 = Math.ceil(Math.max(30, ...values([...past, ...ahead], 'wind', 'gust'), ...values(models, 'gustHigh')) / 10) * 10;
+  g += title(wind, narrow ? 'Wind, kt' : 'Wind, knots');
+  const Yw = scale(wind, 0, top1, list(0, top1, 10), v => v);
+  for (const [kt, name, color] of [[25, 'Small craft', 3], [34, 'Gale', 4], [48, 'Storm', 5], [64, 'Hurricane', 5]]) if (kt < top1) {
+    g += `<line x1="${L}" x2="${W - R}" y1="${Yw(kt)}" y2="${Yw(kt)}" stroke="var(--w${color})" stroke-width="1.5"/>` + (narrow ? '' : `<text x="${W - R + 6}" y="${Yw(kt) + 4}">${name} ${kt}</text>`);
+  }
+  g += between(models, 'gustLow', 'gustHigh', Yw, '--gust', .2) + line(past, 'wind', Yw, '--wind') + line(past, 'gust', Yw, '--gust') + line(ahead, 'wind', Yw, '--wind', true) + line(ahead, 'gust', Yw, '--gust', true);
+  g += key(wind, W - R, [['--gust', 'Gusts'], ['--wind', 'Average']], 'end');
+  const peak = highest(ahead, 'gust');
+  if (peak) {
+    const right = X(peak.t) - L < 90;
+    g += `<circle cx="${X(peak.t)}" cy="${Yw(peak.gust)}" r="4" fill="var(--gust)" stroke="var(--bg)" stroke-width="2"/><text class="t" x="${X(peak.t) + (right ? 9 : -9)}" y="${Yw(peak.gust) - 7}" text-anchor="${right ? 'start' : 'end'}">Gusts ${Math.round(peak.gust)} kt</text>`;
+  }
+  const block = ([1, 2, 3, 6].find(h => X(from + h * HOUR) - L >= 23) ?? 6) * HOUR;
+  for (let a = Math.floor(from / block) * block; a < to; a += block) {
+    const rows = a < now ? past.filter(p => p.t > a && p.t <= a + block) : ahead.filter(p => p.t >= a && p.t < a + block);
+    const gust = highest(rows, 'gust')?.gust, x1 = Math.max(X(a), L), x2 = Math.min(X(a + block), W - R), x = (x1 + x2) / 2, dir = meanDirection(rows);
+    if (!has(gust) || x2 - x1 < 4) continue;
+    g += `<rect x="${x1 + .5}" width="${x2 - x1 - 1}" y="${strip}" height="38" fill="${fill(gust)}"/>`;
+    if (x2 - x1 <= 16) continue;
+    g += `<text x="${x}" y="${strip + 14}" text-anchor="middle" style="fill:${inkOn(gust)};font-weight:650">${Math.round(gust)}</text>`;
+    // The arrow flies with the wind, as on the dial.
+    if (dir !== null) g += `<path transform="translate(${x} ${strip + 27}) rotate(${dir})" d="M0-6V6M-3.5 2.5 0 6 3.5 2.5" fill="none" stroke="${inkOn(gust)}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }
+
+  // Water level. The shaded part is what the weather adds to the tide.
+  const observed = inView(data.observed), coming = data.forecast.filter(p => p.t >= now && p.t <= to), tide = inView(data.tide);
+  const tideAt = t => { const i = data.tide.findIndex(p => p.t >= t), b = data.tide[i], a = data.tide[i - 1]; return !b ? null : !a || b.t === t ? b.level : a.level + (b.level - a.level) * (t - a.t) / (b.t - a.t); };
+  const levels = values([...observed, ...coming, ...tide], 'level');
+  g += title(water, 'Water level, ft');
+  if (levels.length) {
+    const lo = Math.min(-2, Math.floor(Math.min(...levels))), hi = Math.max(16, Math.ceil(Math.max(...levels) + 2));
+    const Yl = scale(water, lo, hi, list(0, Math.floor(hi / 5) * 5, 5), v => v);
+    g += `<line x1="${L}" x2="${W - R}" y1="${Yl(MINOR_FLOOD)}" y2="${Yl(MINOR_FLOOD)}" stroke="var(--w3)" stroke-width="1.5"/>` + (narrow ? '' : `<text x="${W - R + 6}" y="${Yl(MINOR_FLOOD) + 4}">Minor flood ${MINOR_FLOOD}</text>`);
+    for (const rows of [observed, coming]) g += between(rows.map(p => ({ ...p, tide: tideAt(p.t) })), 'level', 'tide', Yl, '--wind', .16);
+    g += line(tide, 'level', Yl, '--mute', false, 1.25) + line(observed, 'level', Yl, '--wind') + line(coming, 'level', Yl, '--wind', true);
+    const last = coming.at(-1)?.t ?? now;
+    const tops = [...highs(observed), ...highs(coming), ...highs(tide.filter(p => p.t > last)).map(p => ({ ...p, only: true }))];
+    const best = highest(coming, 'level')?.level;
+    for (const p of tops) if (p.level === best || (!narrow && days < 3)) g += `<text x="${clamp(X(p.t), L + 24, W - R - 24)}" y="${Yl(Math.max(p.level, MINOR_FLOOD + .1)) - 6}" text-anchor="middle"${p.only ? '' : ' class="t"'}>${p.level.toFixed(1)} ft</text>`;
+    if (coming.length && last < to - DAY) g += `<text x="${X(last) + 6}" y="${water.a - 7}">Tide only after this</text>`;
+    g += key(water, L + 112, [['--wind', 'With surge'], ['--mute', 'Tide only']]);
+  } else empty(water);
+
+  // Air temperature and dew point.
+  const temps = values([...past, ...ahead], 'temp', 'dew');
+  g += title(temp, 'Temperature, °F');
+  if (temps.length) {
+    const lo = Math.floor(Math.min(...temps) / 10) * 10, hi = Math.max(lo + 20, Math.ceil(Math.max(...temps) / 10) * 10);
+    const Yt = scale(temp, lo, hi, list(lo, hi, hi - lo > 50 ? 20 : 10).filter(v => v <= hi), v => v + '°');
+    g += between(past, 'temp', 'dew', Yt, '--temp', .1, 40 * MIN) + between(ahead, 'temp', 'dew', Yt, '--temp', .1);
+    for (const [k, color] of [['dew', '--dew'], ['temp', '--temp']]) g += line(past, k, Yt, color) + line(ahead, k, Yt, color, true);
+    g += key(temp, L + 122, [['--temp', 'Air'], ['--dew', 'Dew point (lines close together: damp air or fog)']]);
+  } else empty(temp);
+
+  // Rain, each hour. A day's total shows only when the whole day is in view.
+  const bars = [];
+  for (let a = Math.floor(from / HOUR) * HOUR; a < to; a += HOUR) {
+    const rows = [...past.filter(p => p.t > a && p.t <= a + HOUR), ...(a + HOUR / 2 > now ? ahead.filter(p => p.t === a) : [])].filter(p => has(p.rain));
+    if (rows.length) bars.push({ a, rain: rows.reduce((s, p) => s + p.rain, 0) });
+  }
+  g += title(rain, 'Rain, inches an hour');
+  if (bars.length) {
+    const hi = Math.max(.2, Math.ceil(Math.max(...bars.map(b => b.rain)) * 5 - 1e-9) / 5), Yr = scale(rain, 0, hi, [0, hi / 2, hi], v => v.toFixed(1));
+    for (const b of bars) if (b.rain >= .005) {
+      const x = Math.max(X(b.a), L), w = Math.max(1, Math.min(X(b.a + HOUR), W - R) - x - 2);
+      g += `<rect x="${x + 1}" width="${w}" y="${Yr(b.rain)}" height="${rain.b - Yr(b.rain)}" rx="${Math.min(2, w / 3)}" fill="var(--wind)" opacity="${b.a < now ? 1 : .72}"/>`;
+    }
+    for (const d of midnights) {
+      const next = addDays(d, 1), hits = bars.filter(b => b.a >= d && b.a < next), total = hits.reduce((s, b) => s + b.rain, 0), x = X(next);
+      if (d < from || next > to || hits.length < Math.round((next - d) / HOUR) - 1 || total < .05 || x - X(d) < 70) continue;
+      g += `<rect x="${x - 58}" y="${rain.a - 20}" width="54" height="17" rx="8" fill="var(--wind)"/><text x="${x - 31}" y="${rain.a - 7}" text-anchor="middle" style="fill:light-dark(#fff,#10141c);font-weight:650">${total.toFixed(2)} in</text>`;
+    }
+  } else empty(rain);
+
+  // Station pressure, then the middle and spread of the models.
+  const pressures = [...values(pressure, 'pressure'), ...values(models, 'low', 'high')];
+  g += title(press, 'Pressure, inHg');
+  if (pressures.length) {
+    const lo = Math.floor(Math.min(...pressures) * 2) / 2, hi = Math.max(lo + .5, Math.ceil(Math.max(...pressures) * 2) / 2);
+    const Yp = scale(press, lo, hi, list(lo, hi, .5), v => v.toFixed(1));
+    g += between(models, 'low', 'high', Yp, '--wind', .2) + line(pressure, 'pressure', Yp, '--wind') + line(models, 'pressure', Yp, '--wind', true);
+    if (!narrow && models.length && to - models.at(-1).t > DAY) g += `<text x="${X(models.at(-1).t) + 8}" y="${(press.a + press.b) / 2 + 4}">Model data ends here</text>`;
+  } else empty(press);
+
+  g += title(cloud, 'Cloud cover');
+  for (const p of ahead) {
+    const x1 = Math.max(X(p.t), X(now)), x2 = Math.min(X(p.t + HOUR), W - R);
+    if (has(p.sky) && x2 > x1) g += `<rect x="${x1}" width="${x2 - x1 + .5}" y="${cloud.a}" height="22" fill="#6b7688" opacity="${p.sky / 100 * .85}"/>`;
+  }
+  if (!narrow) g += `<text x="${X(now) - 7}" y="${cloud.a + 15}" text-anchor="end">Not measured by the station</text>`;
+
+  const xn = X(now);
+  g += vertical(xn, top, end, 'var(--ink)', 1.5);
+  if (!narrow || xn - L >= 52) g += `<text x="${xn + 5}" y="${wind.a - 7}" class="t">Forecast</text>`;
+  if (!narrow && xn - L >= 170) g += `<text x="${xn - 5}" y="${wind.a - 7}" text-anchor="end" class="t">Measured</text>`;
+  show(els.body, W, top, end - top, g + '<g class="hov"></g>');
+  show(els.head, W, 0, 40, head + vertical(xn, 36, 40, 'var(--ink)', 1.5) + '<g class="hov"></g>');
+
+  const no = '–', say = (v, f) => (has(v) ? f(v) : no);
+  let current;
+  const read = t => {
+    current = clamp(t, from, to);
+    const later = current > now, p = later ? nearest(ahead, current, HOUR) : nearest(past, current, 40 * MIN);
+    const when = p?.t ?? current, x = X(clamp(when, from, to));
+    const model = later ? nearest(models, when, 1.6 * HOUR) : null, bar = bars.find(b => (later ? when >= b.a && when < b.a + HOUR : when > b.a && when <= b.a + HOUR));
+    const surge = nearest(later ? coming : observed, when, HOUR), level = surge?.level ?? tideAt(when);
+    const inches = later ? model?.pressure : nearest(pressure, when, 40 * MIN)?.pressure;
+    els.head.querySelector('.hov').innerHTML = `<path d="M${x - 5} 34h10l-5 6z" fill="var(--ink)"/>`;
+    els.body.querySelector('.hov').innerHTML = `<line x1="${x}" x2="${x}" y1="${top}" y2="${end}" stroke="var(--mute)" stroke-dasharray="2 3"/>`;
+    els.read.innerHTML = cells([
+      [later ? 'Forecast' : 'Measured', (narrow ? fBrief : fFull)(when)],
+      ['Gusts', say(p?.gust, v => Math.round(v) + ' kt')],
+      ['Average', say(p?.wind, v => Math.round(v) + (narrow ? ' ' : ' kt ') + (compass(p.dir) ?? ''))],
+      [surge || !has(level) ? 'Water' : 'Tide only', say(level, v => v.toFixed(1) + ' ft')],
+      ['Air', say(p?.temp, v => Math.round(v) + '°F')],
+      ['Rain, 1 hour', say(bar?.rain, v => v.toFixed(2) + ' in')],
+      ['Pressure', say(inches, v => v.toFixed(2))],
+      ['Model gusts', has(model?.gustLow) ? `${Math.round(model.gustLow)} to ${Math.round(model.gustHigh)}` : no],
+    ]);
+    return current;
+  };
+  read(at ?? peak?.t ?? now);
+  return { read, step: n => read(current + n * HOUR), at: x => from + (x - L) / (W - L - R) * (to - from) };
+}
+
+/** Strongest gust in each hour. A record covers the time before it, so midnight's belongs to the day that ended. */
+export function gustHours(outdoor) {
+  const found = new Map();
+  for (const p of outdoor) {
+    if (!has(p.gust)) continue;
+    const key = `${midnight(p.t - 1)} ${hourOf(p.t - 1)}`;
+    if (!(found.get(key)?.gust >= p.gust)) found.set(key, p);
+  }
+  return found;
+}
+
+/** The last 30 days, one row a day and one square an hour. cell is [row, hour]. */
+export function drawCalendar(els, { now, outdoor }, cell = null) {
+  const W = els.plot.clientWidth;
+  if (!W) return null;
+  const narrow = W < 620, L = narrow ? 64 : 96, R = narrow ? 44 : 150, w = (W - L - R) / 24, h = narrow ? 17 : 19;
+  const found = gustHours(outdoor), days = Array.from({ length: 30 }, (_, i) => addDays(now, -i)), rises = [], sets = [];
+  let head = '', g = '';
+  for (let i = 0; i < 24; i += narrow ? 6 : 3) head += `<text x="${L + i * w}" y="12">${i % 12 || 12}${i < 12 ? 'a' : 'p'}</text>`;
+  head += `<text x="${W}" y="12" text-anchor="end">${narrow ? 'Peak' : 'Peak gust and time'}</text>`;
+  days.forEach((d, r) => {
+    const y = 2 + r * h, name = fDate(d);
+    g += `<text x="${L - 8}" y="${y + h - 5}" text-anchor="end"${/^S/.test(name) ? ' style="fill:var(--ink)"' : ''}>${r ? (narrow ? name.replace(/^\w+, /, '') : name) : 'Today'}</text>`;
+    const row = Array.from({ length: 24 }, (_, i) => found.get(`${d} ${i}`));
+    row.forEach((p, i) => { g += `<rect x="${L + i * w + .75}" y="${y + .75}" width="${w - 1.5}" height="${h - 1.5}" rx="2" ${p ? `fill="${fill(p.gust)}"` : 'fill="none" stroke="var(--grid)"'}/>`; });
+    const peak = highest(row.filter(Boolean), 'gust');
+    if (peak) g += `<text x="${W}" y="${y + h - 5}" text-anchor="end"><tspan style="fill:var(--ink);font-weight:650">${Math.round(peak.gust)}${narrow ? '' : ' kt'}</tspan>${narrow ? '' : ` ${compass(peak.gustDir ?? peak.dir) ?? ''} ${fHour(peak.t - 1)}`}</text>`;
+    sun(d).forEach((t, i) => { const x = (L + (hourOf(t) + fMinute(t) / 60) * w).toFixed(1); [rises, sets][i].push(`${x} ${y}`, `${x} ${y + h}`); });
+  });
+  for (const s of [rises, sets]) g += `<path d="M${s.join('L')}" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="4 3" opacity=".7"/>`;
+  show(els.body, W, 0, 6 + days.length * h, g + '<g class="hov"></g>');
+  show(els.head, W, 0, 18, head);
+
+  let current;
+  const read = (r, i) => {
+    current = [clamp(r, 0, days.length - 1), clamp(i, 0, 23)];
+    const [row, hour] = current, p = found.get(`${days[row]} ${hour}`);
+    els.body.querySelector('.hov').innerHTML = `<rect x="${L + hour * w}" y="${2 + row * h}" width="${w}" height="${h}" fill="none" stroke="var(--ink)" stroke-width="2" rx="2"/>`;
+    els.read.innerHTML = cells([
+      [fDate(days[row]), `${hour % 12 || 12} ${hour < 12 ? 'AM' : 'PM'}`],
+      ['Gusts to', p ? Math.round(p.gust) + ' kt' : 'No reading'],
+      ['From', compass(p?.gustDir ?? p?.dir ?? null) ?? '–'],
+      ['Average', has(p?.wind) ? Math.round(p.wind) + ' kt' : '–'],
+    ]);
+    return current;
+  };
+  read(...(cell ?? [0, hourOf(now)]));
+  return { read, step: (r, i) => read(current[0] + r, current[1] + i), at: (x, y) => [Math.floor((y - 2) / h), Math.floor((x - L) / w)] };
+}

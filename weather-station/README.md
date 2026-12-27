@@ -1,8 +1,9 @@
 # Weather Station
 
-Current conditions and up to 30 days of history from the Harbormaster Office weather station, in Eastern Time. It is a static page with no build step and no keys. The browser reads the Data Catalog's public observations service, which collects from Davis WeatherLink every 5 minutes.
+Current conditions, a measured and forecast timeline, and up to 30 days of history for the Harbormaster Office weather station, in Eastern Time. It is a static page with no build step and no keys. The browser reads the Data Catalog's public observations service, which collects from Davis WeatherLink every 5 minutes.
 
-- `index.html` draws the page. `weather.mjs` loads and shapes the readings.
+- `index.html` draws the page and the History view. `weather.mjs` loads and shapes the readings.
+- `forecast.mjs` loads what the station cannot measure. `timeline.mjs` draws the Timeline and the Wind calendar.
 - Catalog records: `weather.observed-harbor` and `weather.history-harbor`, edition `2026-12-24.1`.
 - Inside WoodBlock the page uses the Tool Kit script and `woodblock.json`. The shell supplies the title and margins. The page also works on its own if the Design System is unavailable.
 - Run the tests with `node --test weather-station/tests/*.test.mjs`.
@@ -17,6 +18,23 @@ Current conditions and up to 30 days of history from the Harbormaster Office wea
 - The height and exposure of the sensors have not been verified.
 - Dashed lines are the National Weather Service marine warning speeds: small craft 25 kt, gale 34, storm 48, hurricane 64.
 - The page asks for new readings every 2 minutes, and only while it is visible. It loads two days first, then the rest, and refreshes fetch only what is new.
+
+## Where the forecast comes from
+
+Every source is public and needs no key. Each one loads separately, so the page still works when one is down. The page names a source it could not update, tries it again in 2 minutes and stops drawing an answer that is too old.
+
+| What | Source |
+| --- | --- |
+| Wind, temperature, rain and cloud | National Weather Service grid BOX/103,92 |
+| Alerts | National Weather Service, for the harbor and for Cape Cod Bay (ANZ231) |
+| Spread of gusts and pressure | The Data Catalog's weather models that have not expired, at MacMillan Pier. At least two must cover a time |
+| Measured water level | USGS pier gauge 420259070105600 plus 5.462 ft, the Data Catalog's approved step from NAVD88 to MLLW. NOAA gauge PVHM3 republishes it and stands in when USGS is down |
+| Water level with surge | NOAA forecast for PVHM3, about 3 days |
+| Tide only | NOAA predictions for station 8446121 |
+
+- The readings, days and hours stay in view while the charts scroll. Keep that header at a fixed height.
+- A day's rain total shows only when the whole day is in view.
+- The minor flood line is 13 ft above mean lower low water.
 
 ## Release
 
