@@ -74,16 +74,26 @@ test('measured, forecast and tide-only water join into one set of highs', () => 
 
 test('the tuned forecast is the newest one, and shows only beside the NOAA forecast it came from', () => {
   const doc = { version: 1, gauge: 'PVHM3', units: 'ft', datum: 'MLLW', runs: [
-    { issued_at: '2026-12-27T09:05:00Z', points: [['2026-12-28T20:00:00Z', 12.9, 12.96], ['2026-12-28T21:00:00Z', 12, null]] },
+    { issued_at: '2026-12-27T09:05:00Z', points: [['2026-12-28T20:00:00Z', 12.9, 13.6], ['2026-12-28T21:00:00Z', 12, null]] },
     { issued_at: '2026-12-26T21:05:00Z', points: [['2026-12-28T20:00:00Z', 12.5, 12.6]] },
   ] };
   const tuned = parseTuned(doc), forecast = [{ t: T('2026-12-28T20:00:00Z'), level: 12.9, issued: T('2026-12-27T09:05:00Z') }];
-  assert.deepEqual(tuned, [{ t: T('2026-12-28T20:00:00Z'), level: 12.96, issued: T('2026-12-27T09:05:00Z') }]);
-  assert.equal(matchTuned(tuned, forecast).length, 1);
-  assert.deepEqual(matchTuned(tuned, [{ ...forecast[0], issued: T('2026-12-27T21:05:00Z') }]), []);
-  assert.deepEqual(matchTuned([], []), []);
+  assert.deepEqual(tuned, [{ t: T('2026-12-28T20:00:00Z'), level: 13.6, issued: T('2026-12-27T09:05:00Z') }]);
+  const now = T('2026-12-27T19:00:00Z');
+  assert.equal(matchTuned(tuned, forecast, now).length, 1);
+  assert.deepEqual(matchTuned(tuned, [{ ...forecast[0], issued: T('2026-12-27T21:05:00Z') }], now), []);
+  assert.deepEqual(matchTuned([], [], now), []);
   assert.throws(() => parseTuned({ ...doc, datum: 'NAVD88' }), /unexpected form/);
-  near(outlook({ now: T('2026-12-27T19:00:00Z'), water: { forecast: [{ ...forecast[0], level: 13 }], tuned } }).tuned.level, 12.96);
+  near(outlook({ now, water: { forecast: [{ ...forecast[0], level: 13 }], tuned } }).tuned.level, 13.6);
+  assert.equal(outlook({ now, water: { forecast: [{ ...forecast[0], level: 13.1 }], tuned } }).tuned, null);
+});
+
+test('the tuned forecast shows whole when any hour ahead is more than half a foot apart, and not at all otherwise', () => {
+  const now = T('2026-12-28T12:00:00Z'), rows = levels => levels.map((level, i) => ({ t: now + (i - 1) * HOUR, level, issued: 0 })), noaa = rows([9, 10, 11, 12]);
+  assert.deepEqual(matchTuned(rows([9, 10.1, 11.6, 12.1]), noaa, now).map(p => p.level), [10.1, 11.6, 12.1]);
+  assert.equal(matchTuned(rows([9, 9.4, 11, 12]), noaa, now).length, 3); // Lower counts too.
+  assert.deepEqual(matchTuned(rows([9, 10.5, 11.5, 11.5]), noaa, now), []); // Exactly half a foot is not more.
+  assert.deepEqual(matchTuned(rows([10, 10, 11, 12]), noaa, now), []); // An hour that has passed does not count.
 });
 
 test('the notice appears for alerts, strong wind or high water, and stays away otherwise', () => {

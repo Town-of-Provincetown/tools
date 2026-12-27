@@ -135,8 +135,18 @@ export function parseTuned(json) {
   const run = (json.runs ?? []).reduce((a, r) => (!a || Date.parse(r.issued_at) > Date.parse(a.issued_at) ? r : a), null), issued = Date.parse(run?.issued_at);
   return (run?.points ?? []).filter(p => num(p[2]) !== null).map(p => ({ t: Date.parse(p[0]), level: p[2], issued })).sort(byTime);
 }
-/** The tuned forecast belongs beside the NOAA forecast it was worked out from, and no other. */
-export const matchTuned = (tuned, forecast) => (tuned.length && forecast.length && Math.abs(tuned[0].issued - forecast[0].issued) < MIN ? tuned : []);
+/** The tuned forecast shows only when it says something different, in feet. */
+export const TUNED_APART = .5;
+/**
+ * What is left of the tuned forecast, or nothing. It belongs beside the NOAA forecast it was
+ * worked out from, and no other. It shows whole when the two are more than TUNED_APART from
+ * each other at any hour still ahead, so it does not come and go along the line.
+ */
+export function matchTuned(tuned, forecast, now) {
+  if (!tuned.length || !forecast.length || Math.abs(tuned[0].issued - forecast[0].issued) >= MIN) return [];
+  const level = new Map(forecast.map(p => [p.t, p.level])), ahead = tuned.filter(p => p.t >= now);
+  return ahead.some(p => level.has(p.t) && Math.abs(p.level - level.get(p.t)) > TUNED_APART + 1e-6) ? ahead : [];
+}
 export const parseTide = json => (json?.predictions ?? []).map(p => ({ t: Date.parse(p.t.replace(' ', 'T') + 'Z'), level: +p.v }))
   .filter(p => Number.isFinite(p.level)).sort(byTime);
 
@@ -186,7 +196,7 @@ export function outlook({ now, grid = [], alerts = [], water = {} }) {
   const alert = alerts.find(a => a.to > now) ?? null;
   const soon = grid.filter(p => p.t > now - HOUR && p.t < now + 5 * DAY), official = best(soon, 'gust'), gust = strongest(soon);
   const high = best((water.forecast ?? []).filter(p => p.t >= now), 'level');
-  const tuned = best(matchTuned(water.tuned ?? [], water.forecast ?? []).filter(p => p.t >= now), 'level');
+  const tuned = best(matchTuned(water.tuned ?? [], water.forecast ?? [], now), 'level');
   const windy = official && Math.round(official.gust) >= 25, flood = Math.max(high?.level ?? 0, tuned?.level ?? 0) >= MINOR;
   if (!alert && !windy && !flood) return null;
   return { alert, warning: !!alert && /Warning$/.test(alert.event), title: alert ? null : flood ? 'High water ahead' : 'Strong wind ahead', gust, high, tuned };

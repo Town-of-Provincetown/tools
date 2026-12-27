@@ -147,7 +147,7 @@ export function drawTimeline(els, data, win, at = null) {
 
   // Water level. The shaded part under the line is what the weather adds to the tide.
   const observed = inView(data.observed), coming = inView(data.forecast.filter(p => p.t >= now)), tide = inView(data.tide);
-  const tuned = inView(matchTuned(data.tuned, data.forecast).filter(p => p.t >= now));
+  const tuned = inView(matchTuned(data.tuned, data.forecast, now));
   const tideAt = t => { const i = after(data.tide, t), b = data.tide[i], a = data.tide[i - 1]; return !b ? null : !a || b.t === t ? b.level : a.level + (b.level - a.level) * (t - a.t) / (b.t - a.t); };
   const levels = values([...observed, ...coming, ...tuned, ...tide], 'level');
   let Ywater = null;

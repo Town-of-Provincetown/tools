@@ -31,7 +31,7 @@ Every source is public and needs no key. Each one loads separately, so the page 
 | Range of wind and gusts, and pressure | The Data Catalog's weather models that have not expired, at MacMillan Pier. At least two must cover a time |
 | Measured water level | USGS pier gauge 420259070105600 plus 5.462 ft, the Data Catalog's approved step from NAVD88 to MLLW. NOAA gauge PVHM3 republishes it and stands in when USGS is down. Older days load every 6 hours |
 | Water level, "Surge Forecast" | NOAA forecast for PVHM3, about 3 days, issued every 12 hours. The page says when one is more than 13 hours old |
-| Provincetown-tuned forecast (beta) | The Data Catalog's stored forecast runs. It shows only when it was worked out from the NOAA forecast on the page |
+| Provincetown-tuned forecast (beta) | The Data Catalog's stored forecast runs. It shows only when it was worked out from the NOAA forecast on the page, and the two are more than 0.5 ft apart at some hour still ahead. Then all of it shows |
 | Water level, "Normal Prediction" (the tide alone) | NOAA predictions for station 8446121 |
 
 - The readings, days and hours stay in view while the charts scroll. Keep that header at a fixed height.
