@@ -3,6 +3,11 @@ name: Sync Bigboard
 on:
   schedule:
     - cron: '3,13,23,33,43,53 * * * *'
+  # GitHub can start the schedule hours late. Read each release when it ends.
+  workflow_run:
+    workflows: [Direct Alpha, Release protected tools]
+    branches: [production]
+    types: [completed]
   workflow_dispatch:
 
 concurrency:
