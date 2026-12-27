@@ -12,7 +12,7 @@
 <style>
 /* A sibling of water-level: same surface, ink and type. The wind leads.
    Buttons use the Tool Kit when it loads. The plain button rule is the fallback. */
-:root{color-scheme:light dark;--bg:light-dark(#fff,#10141c);--ink:light-dark(#14181f,#e6e9ef);--mute:light-dark(#5b6472,#9aa3b2);--grid:light-dark(#e3e7ee,#262d3a);--wind:light-dark(#1d3fb8,#6b93f5);--gust:light-dark(#f47230,#e76624);--temp:light-dark(#c8443a,#e8705f);--dew:light-dark(#0b9a94,#12a89c);--warn:light-dark(#8a4b00,#ffc46b);--warnbg:light-dark(#fff3dc,#33260f)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10141c);--ink:light-dark(#14181f,#e6e9ef);--mute:light-dark(#5b6472,#9aa3b2);--grid:light-dark(#e3e7ee,#262d3a);--wind:light-dark(#1d3fb8,#6b93f5);--gust:light-dark(#f47230,#e76624);--temp:light-dark(#c8443a,#e8705f);--dew:light-dark(#0b9a94,#12a89c);--tuned:light-dark(#b4530a,#f0883e);--warn:light-dark(#8a4b00,#ffc46b);--warnbg:light-dark(#fff3dc,#33260f)}
 :root{--night:light-dark(#f5f7fb,#161c28);
 /* Gust strength: Water blues below 25 knots, then the Services ramp for warning speeds. */
 --w0:color-mix(in srgb,var(--ppc-water-action,#1647cb) 9%,#fff);--w1:color-mix(in srgb,var(--ppc-water-action,#1647cb) 26%,#fff);--w2:color-mix(in srgb,var(--ppc-water-action,#1647cb) 50%,#fff);--w3:var(--ppc-services-light,#ffbc39);--w4:var(--ppc-services-spark,#ff6346);--w5:var(--ppc-services-action,#b2174b)}
@@ -36,7 +36,7 @@ a{color:inherit;text-underline-offset:2px}
 .big small{font-size:22px;font-weight:550;letter-spacing:0;margin-left:5px}
 .wind p{margin:6px 0 0;font-size:15px}
 .wind p.note{font-size:13px;margin-top:2px}
-.stats{flex:1 1 440px;display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:14px 20px}
+.stats{flex:1 1 440px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 20px}
 .stat b{display:block;font-size:22px;line-height:1.25;font-weight:650;white-space:nowrap}
 .stat span{display:block;color:var(--mute);font-size:13px}
 .old{opacity:.5}
@@ -60,6 +60,7 @@ a{color:inherit;text-underline-offset:2px}
 .legend{display:flex;flex-wrap:wrap;gap:3px 12px;color:var(--mute);font-size:12px;margin-top:10px}
 .legend i{display:inline-block;width:14px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:5px}
 .view .note{margin-top:12px;max-width:82ch}
+.view .late{color:var(--warn);font-weight:550}
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:12px}
 button{font:inherit;font-size:13px;color:var(--ink);background:var(--bg);border:1px solid var(--grid);border-radius:6px;padding:4px 12px;min-height:34px;min-width:44px;cursor:pointer}
 button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -75,6 +76,7 @@ button:focus-visible,.plot:focus-visible,.tall:focus-visible,a:focus-visible{out
 .chart:first-child .plot{height:clamp(250px,38vh,380px)}
 .plot svg{position:absolute;inset:0;width:100%;height:100%}
 svg text{font:12px Inter,system-ui,sans-serif;fill:var(--mute)}
+svg .halo{paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
 svg .t{fill:var(--ink);font-weight:660;font-size:13px}
 .tip{position:absolute;top:4px;pointer-events:none;background:var(--bg);border:1px solid var(--grid);border-radius:6px;padding:5px 9px;font-size:13px;color:var(--mute);white-space:nowrap;box-shadow:0 2px 8px #0002;z-index:3}
 .tip[hidden]{display:none}
@@ -91,6 +93,7 @@ footer{color:var(--mute);font-size:13px;margin-top:14px;max-width:100ch}
 html[data-embed] .wrap{padding:0}
 html[data-embed] .now{margin-top:12px}
 @media(max-width:700px){.read{grid-template-columns:1.35fr repeat(3,1fr);gap:4px 8px;height:90px}.read b{font-size:14px}#calendar-view .read{height:50px}}
+@media(max-width:800px){.stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:860px){#charts{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:520px){
   .wrap{padding:10px 10px 16px}
@@ -118,11 +121,13 @@ html[data-embed] .now{margin-top:12px}
   <section class="view" id="timeline-view">
     <div class="wb-heading"><h2>Measured and forecast on one timeline</h2><div class="wb-choices" id="ahead" role="group" aria-label="Forecast length" data-wb-slide><button type="button" data-d="2" aria-pressed="true">Next 2 days</button><button type="button" data-d="5" aria-pressed="false">Next 5 days</button></div></div>
     <div class="pin"><div class="read"></div><svg class="top" aria-hidden="true"></svg></div>
-    <div class="tall busy" tabindex="0" role="img" aria-label="Wind, water level, temperature, rain, pressure and cloud, measured for the past day and forecast ahead. Use the left and right arrow keys to read values."><svg></svg></div>
+    <div class="tall busy" tabindex="0" role="img" aria-label="Wind, water level with flood levels, temperature, rain, pressure and cloud, measured for the past day and forecast ahead. Use the left and right arrow keys to read values."><svg></svg></div>
     <div class="legend"></div>
     <p class="note" id="missing" role="status" hidden></p>
     <p class="note">Solid lines are measured and dashed lines are forecast. Wind, temperature, rain and cloud forecasts are from the National Weather Service. The orange band is how far apart the weather models are on gusts, so a wide band means less certainty. The pressure forecast is the middle of the same models.</p>
-    <p class="note">Water level is not from our station. Measured levels are from the tide gauge on MacMillan Pier, read from USGS and converted to feet above mean lower low water. The forecast with surge and the tide-only line are from NOAA. For more detail, open <a href="../water-level/">Water Level</a>.</p>
+    <p class="note">Water level is not from our station. Measured levels are from the tide gauge on MacMillan Pier, read from USGS and converted to feet above mean lower low water. The shaded levels are the Weather Service's for this gauge: action 11.5 ft, minor flood 13, moderate 14 and major 15. The forecast with surge and the tide-only line are from NOAA. The Provincetown-tuned forecast (beta) is the NOAA forecast with part of its recent miss at the pier gauge taken out. It is Town guidance, not an official forecast.</p>
+    <p class="note" id="issued" hidden></p>
+    <p class="note">For every forecast run, the past 30 days and tides out to 10 days, open <a href="../water-level/">Water Level</a>.</p>
   </section>
 
   <section class="view" id="calendar-view" hidden>
@@ -144,7 +149,7 @@ html[data-embed] .now{margin-top:12px}
 </div>
 <script type="module">
 import { STATION, WIND_MARKS, MIN, HOUR, DAY, midnight, addDays, compass, mph, parseLatest, buildSeries, runs, meanDirection, byDay, rainBars, toCsv, loadArchive, loadRows } from './weather.mjs';
-import { makeForecast, outlook } from './forecast.mjs';
+import { FORECAST_LATE, TUNED, makeForecast, outlook, tideTurns } from './forecast.mjs';
 import { drawTimeline, drawCalendar, legend } from './timeline.mjs';
 
 const $ = id => document.getElementById(id);
@@ -187,10 +192,19 @@ function drawNow() {
   const stat = (value, label, detail, old) => `<div class="stat${old ? ' old' : ''}"><b>${value}</b><span>${label}</span><span>${detail || ''}</span></div>`;
   $('stats').innerHTML =
     stat(today ? show(today.gust, f0, ' kt') : '…', 'Peak gust today', today?.gustAt ? `${compass(today.gustDir) ?? ''} around ${fTime.format(today.gustAt)}` : '') +
+    waterStat(now, stat) +
     stat(show(v.temp_f, f0, '°F'), 'Air temperature', today && today.hi !== null ? `Today ${f0(today.lo)}° to ${f0(today.hi)}°` : '', o.stale) +
     stat(show(v.rh_pct, f0, '%'), 'Humidity', v.dew_point_f == null ? '' : `Dew point ${f0(v.dew_point_f)}°F`, o.stale) +
     stat(show(b.v.bar_absolute_inhg, f2, ' inHg'), 'Station pressure', trend === null ? '' : Math.abs(trend) < 0.02 ? 'Steady over 3 hours' : `${trend < 0 ? 'Down' : 'Up'} ${f2(Math.abs(trend))} over 3 hours`, b.stale) +
     stat(show(v.rain_day_cumulative_in, f2, ' in'), 'Rain today', v.rain_rate_in_hr ? `Falling at ${f2(v.rain_rate_in_hr)} in/hour` : v.rain_rate_in_hr === 0 ? 'Not raining now' : '', o.stale);
+}
+// The pier gauge posts its readings in batches, so one up to an hour old is still current.
+function waterStat(now, stat) {
+  const parts = { observed: forecast.get('observed'), forecast: forecast.get('forecast').filter(p => p.t >= now - HOUR), tide: forecast.get('tide') }, last = parts.observed.at(-1);
+  const next = tideTurns(parts).find(p => p.t > now), high = next ? `Next high ${f1(next.level)} ft${next.only ? ' (tide only)' : ''}, ${midnight(next.t) === midnight(now) ? '' : fWeekday.format(next.t) + ' '}${fTime.format(next.t)}` : '';
+  if (!last) return stat(high || !forecast.state.observed.failed ? '…' : 'No reading', 'Water level', high);
+  const old = now - last.t > HOUR;
+  return stat(f1(last.level) + ' ft', old ? `Water level at ${fTime.format(last.t)}` : 'Water level', high, old);
 }
 const ago = ms => { const m = Math.max(0, Math.round(ms / MIN)); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 2880 ? `${Math.round(m / 60)} hr ago` : `${Math.round(m / 1440)} days ago`; };
 function dial(dir) {
@@ -337,7 +351,7 @@ function drawHistory() {
 const fSoon = fmt({ weekday: 'short', hour: 'numeric' });
 const parts = id => { const el = $(id + '-view'); return { el, read: el.querySelector('.read'), head: el.querySelector('.top'), plot: el.querySelector('.tall'), body: el.querySelector('.tall svg') }; };
 const timeline = parts('timeline'), calendar = parts('calendar');
-const forecast = makeForecast(() => { drawViews(); drawOutlook(); });
+const forecast = makeForecast(() => { drawViews(); drawOutlook(); if (latest) drawNow(); });
 let tab = 'timeline', ahead = 2, chosen = null, cell = null, line = null, grid = null;
 for (const el of document.querySelectorAll('.legend')) el.innerHTML = legend();
 
@@ -346,6 +360,10 @@ function drawViews() {
   if (tab === 'timeline') {
     line = drawTimeline(timeline, { now, ...measured, ...Object.fromEntries(Object.keys(forecast.state).map(k => [k, forecast.get(k, now)])) }, ahead, chosen);
     timeline.plot.classList.toggle('busy', !series);
+    const issued = forecast.get('forecast', now)[0]?.issued, late = now - issued > FORECAST_LATE;
+    $('issued').hidden = !issued;
+    $('issued').textContent = issued ? `NOAA issued this water level forecast ${fFull.format(issued)}, ${ago(now - issued)}. ${late ? 'A newer one is late, so use this one with care.' : 'A new one normally comes every 12 hours.'}` : '';
+    $('issued').classList.toggle('late', late);
     const missing = forecast.missing();
     $('missing').hidden = !missing.length;
     $('missing').textContent = missing.length ? `Could not update ${new Intl.ListFormat('en-US').format(missing)}. Trying again in 2 minutes.` : '';
@@ -356,14 +374,14 @@ function drawViews() {
   }
 }
 function drawOutlook() {
-  const now = Date.now(), o = outlook({ now, grid: forecast.get('grid'), alerts: forecast.get('alerts'), water: { forecast: forecast.get('forecast') } });
+  const now = Date.now(), o = outlook({ now, grid: forecast.get('grid'), alerts: forecast.get('alerts'), water: { forecast: forecast.get('forecast'), tuned: forecast.get('tuned') } });
   $('outlook').hidden = !o;
   if (!o) return;
   $('outlook').dataset.kind = o.warning ? 'stop' : 'note';
   const title = document.createElement('b'), text = [];
   title.textContent = o.alert ? `${o.alert.event}, ${o.alert.from <= now ? 'until' : fSoon.format(o.alert.from) + ' to'} ${fSoon.format(o.alert.to)}` : o.title;
   if (o.gust) text.push(`Forecast peak: gusts to ${f0(o.gust.gust)} kt${compass(o.gust.dir) ? ` from the ${compass(o.gust.dir)}` : ''} around ${fSoon.format(o.gust.t)}.`);
-  if (o.high) text.push(`Highest water ${f1(o.high.level)} ft around ${fSoon.format(o.high.t)}.`);
+  if (o.high) text.push(`Highest water ${f1(o.high.level)} ft around ${fSoon.format(o.high.t)}${o.tuned ? `, or ${f1(o.tuned.level)} ft in the ${TUNED}` : ''}.`);
   $('outlook').replaceChildren(title, ' ' + text.join(' '));
 }
 const press = (group, b) => { for (const x of group.children) x.setAttribute('aria-pressed', x === b); };
