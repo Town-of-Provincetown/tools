@@ -82,27 +82,78 @@ export function tunedFor(runs, issued, after) {
 
 export const nearestHigh = (highs, t) => highs.reduce((a, h) => (!a || Math.abs(h.at - t) < Math.abs(a.at - t) ? h : a), null);
 
-export function createForecastRuns(pin, { fetchFn = (...a) => fetch(...a) } = {}) {
+// Each forecast line is cut by how far ahead it looked, so that a color means the same on every part of the chart.
+// Returns one list of lines for each step of hours, farthest ahead first.
+export const LONGEST_HOURS = 72;
+export function leadBands(runs, kind, t0, t1, step = 6) {
+  const bands = Array.from({ length: LONGEST_HOURS / step }, (_, i) => ({ hours: LONGEST_HOURS - (i + 0.5) * step, lines: [] }));
+  for (const run of runs) {
+    let last = -1;
+    const points = run[kind];
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1], b = points[i];
+      if (b[0] < t0 || a[0] > t1 || b[0] - a[0] > 1.5 * HOUR) { last = -1; continue; }
+      const ahead = Math.min(Math.max(((a[0] + b[0]) / 2 - run.issued) / HOUR, 0), LONGEST_HOURS - 0.01);
+      const band = bands.length - 1 - Math.floor(ahead / step), { lines } = bands[band];
+      if (band === last) lines[lines.length - 1].push(b); else lines.push([a, b]);
+      last = band;
+    }
+  }
+  return bands.filter(b => b.lines.length);
+}
+
+// The run whose line passes nearest to a height at time t.
+export function nearestRun(runs, kind, t, ft) {
+  let best = null;
+  for (const run of runs) {
+    const points = run[kind], i = points.findIndex(p => p[0] >= t);
+    if (i < 0 || (!i && points[0][0] > t)) continue;
+    const b = points[i], a = points[i - 1] ?? b;
+    const value = b[0] === a[0] ? b[1] : a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0]);
+    if (!best || Math.abs(value - ft) <= Math.abs(best.value - ft)) best = { run, value };
+  }
+  return best;
+}
+
+// Services limit how much one request can return.
+export function parts(t0, t1, size = 15 * DAY_MS) {
+  const out = [];
+  for (let t = t0; t < t1; t += size) out.push([t, Math.min(t + size, t1)]);
+  return out;
+}
+
+const merge = (lists, key) => [...new Map(lists.flat().map(x => [key(x), x])).values()].sort((a, b) => key(a) - key(b));
+
+export function createForecastRuns(pin, { fetchFn = (...a) => fetch(...a), now = Date.now } = {}) {
   async function read(url) {
     const res = await fetchFn(url, { credentials: 'omit' });
     if (!res.ok) throw new Error('Request returned ' + res.status);
     return res.json();
   }
   const range = (route, t0, t1) => read(RUNS_API + route + '?start=' + iso(t0) + '&end=' + iso(t1));
+  const each = (t0, t1, work) => Promise.all(parts(t0, t1).map(([a, b]) => work(a, b)));
+  async function runs(t0, t1) {
+    const docs = await each(t0, t1, (a, b) => range('runs', a, b));
+    return { runs: merge(docs.map(parseRuns), r => r.issued), offset: number(docs[0]?.navd88_to_mllw_ft) };
+  }
+  async function gauge(t0, t1, offset) {
+    return merge(await each(t0, t1, async (a, b) => parseGauge(await read(GAUGE_API + '?' + new URLSearchParams({
+      monitoring_location_id: 'USGS-420259070105600', parameter_code: '00065', statistic_id: '00011',
+      datetime: iso(a) + '/' + iso(b), limit: String(GAUGE_LIMIT), f: 'json',
+    })), offset)), p => p[0]);
+  }
+  const tides = async (t0, t1) => merge(await each(t0, t1, async (a, b) => parseCoopsPredictions(await read(buildCoopsPredictionsUrl(pin, a, b - DAY_MS)), a, b)), p => p[0]);
   return {
-    highs: async (t0, t1) => parseHighs(await range('highs', t0, t1)),
+    runs,
     accuracy: async () => parseAccuracy(await read(RUNS_API + 'accuracy')),
-    async runs(t0, t1) {
-      const doc = await range('runs', t0, t1);
-      return { runs: parseRuns(doc), offset: number(doc.navd88_to_mllw_ft) };
+    // Everything the chart needs for a period. The gauge and the tide table are extra, the runs are not.
+    async period(t0, t1) {
+      const [found, highs, table] = await Promise.all([
+        runs(t0, t1), each(t0, t1, (a, b) => range('highs', a, b)).then(docs => merge(docs.map(parseHighs), h => h.at)),
+        tides(t0, t1).catch(() => null),
+      ]);
+      const observed = await gauge(t0, Math.min(t1, now()), found.offset).catch(() => null);
+      return { runs: found.runs, highs, tides: table ?? [], observed: observed ?? [], missing: [!observed && 'the pier gauge', !table && 'the tide table'].filter(Boolean) };
     },
-    async gauge(t0, t1, offset) {
-      const query = new URLSearchParams({
-        monitoring_location_id: 'USGS-420259070105600', parameter_code: '00065', statistic_id: '00011',
-        datetime: iso(t0) + '/' + iso(t1), limit: String(GAUGE_LIMIT), f: 'json',
-      });
-      return parseGauge(await read(GAUGE_API + '?' + query), offset);
-    },
-    tides: async (t0, t1) => parseCoopsPredictions(await read(buildCoopsPredictionsUrl(pin, t0, Math.max(t0, t1 - DAY_MS))), t0, t1),
   };
 }
