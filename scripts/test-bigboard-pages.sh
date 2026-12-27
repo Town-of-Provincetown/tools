@@ -28,6 +28,8 @@ for env in development staging production candidate; do
     echo "$env" >"bigboard/$file"
   done
   if [[ $env == candidate ]]; then
+    # The retired page keeps only the script that WoodBlock reads.
+    rm bigboard/assets/{board.js,bigboard.css}
     echo candidate >harbormaster-forecast/index.html
     echo redirect >wind-and-tide/index.html
     echo unpublished >water-level/index.html
@@ -92,7 +94,14 @@ for target in development staging production; do
       test ! -e "$dir/public-code"
     fi
     grep -Fxq "$expected" "$dir/bigboard/index.html"
-    grep -Fxq "$expected" "$dir/bigboard/assets/board.js"
+    grep -Fxq "$expected" "$dir/bigboard/assets/github.js"
+    if [[ $expected == candidate ]]; then
+      test ! -e "$dir/bigboard/assets/board.js"
+      test ! -e "$dir/bigboard/assets/bigboard.css"
+    else
+      grep -Fxq "$expected" "$dir/bigboard/assets/board.js"
+      grep -Fxq "$expected" "$dir/bigboard/assets/bigboard.css"
+    fi
     git rev-parse "origin/$expected:bigboard" | cmp - "$dir/bigboard/revision.txt"
     test ! -e "$dir/bigboard/sync.cjs"
   done
@@ -112,6 +121,6 @@ test ! -e ../retained/staging/agents
 echo corrupt >"../bundles/$(git rev-parse HEAD:public-code)/styles.css"
 if bash "$root/scripts/assemble-alpha.sh" development HEAD ../bundles ../broken-page; then exit 1; fi
 cp public-code/styles.css "../bundles/$(git rev-parse HEAD:public-code)/"
-echo corrupt >"../bundles/$(git rev-parse HEAD:bigboard)/assets/board.js"
+echo corrupt >"../bundles/$(git rev-parse HEAD:bigboard)/assets/github.js"
 if bash "$root/scripts/assemble-alpha.sh" development HEAD ../bundles ../broken; then exit 1; fi
 echo 'Bigboard advances in order. The portal stays put and a corrupt bundle is rejected.'

@@ -48,8 +48,8 @@ jobs:
           fi
       - name: Check Bigboard before packaging
         run: |
-          node --check bigboard/assets/board.js
-          node --check bigboard/assets/github.js
+          test -s bigboard/index.html
+          for file in bigboard/assets/*.js; do node --check "$file"; done
           node --test bigboard/tests/*.test.cjs
       - run: npm install -g pnpm@12.15.0
       - name: Build Alpha sites
