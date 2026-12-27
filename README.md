@@ -16,6 +16,15 @@ For Bid Manager, Lex Lean, Bigboard, Public Code, Harbormaster Forecast and Weat
 
 Only regular files under `bid-manager/`, `lex-lean/`, `bigboard/`, `public-code/`, `harbormaster-forecast/`, `wind-and-tide/` and `weather-station/` qualify. Split mixed changes. The publisher preserves the checked previews and protected tool versions. It verifies the previous and new tool revisions and protected entry points, and holds failed releases for review. Use a checked PR for code recovery after reconciling any hold. Run `bash scripts/test-direct-scope.sh` to test path isolation.
 
+## Release notes
+
+Put one line per affected tool in the body of each production PR. WoodBlock publishes it under Recent updates within about an hour of a verified release. Use the tool ID from [tools.json](https://github.com/Town-of-Provincetown/woodblock/blob/production/tools.json). The Water Level promotion command requires the line.
+
+```text
+Release note (bigboard): Follow releases from the new dashboard.
+No public impact: Only test coverage changed.
+```
+
 ## Configuration
 
 - GitHub Actions stores `WINDY_MAP_KEY` in the repository secrets.
@@ -31,7 +40,8 @@ Push to development. The development checks run for Forecast, its legacy redirec
 
 ```sh
 bash scripts/promote-tool.sh water-level staging
-bash scripts/promote-tool.sh water-level production
+bash scripts/promote-tool.sh water-level production \
+  'Release note (water-level): Compare observed water levels with the forecast made a day earlier.'
 ```
 
 The command builds a PR with just the selected paths from the source branch and starts **Release protected tools** on production. It uses your GitHub identity for PR creation. GitHub Actions validates the exact PR tree and source revision, checks the source site in Chrome, publishes the selected paths and verifies the destination before merging. Staging and production require different release checks. A changed source or target invalidates a pending promotion. Close stale PRs and run the command again.
