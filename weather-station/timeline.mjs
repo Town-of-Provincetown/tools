@@ -3,6 +3,8 @@
 import { STATION, MIN, HOUR, DAY, midnight, addDays, compass, meanDirection, runs } from './weather.mjs';
 import { FLOOD, TUNED, matchTuned, sun, tideTurns } from './forecast.mjs';
 
+// The Harbormaster's names for the water level lines.
+const SURGE = 'Surge Forecast', NORMAL = 'Normal Prediction';
 const fmt = o => { const f = new Intl.DateTimeFormat('en-US', { timeZone: STATION.timezone, ...o }); return t => f.format(t); };
 const fLongDay = fmt({ weekday: 'long', day: 'numeric' }), fShortDay = fmt({ weekday: 'short', day: 'numeric' });
 const fDate = fmt({ weekday: 'short', month: 'short', day: 'numeric' }), fHour = fmt({ hour: 'numeric' });
@@ -154,11 +156,11 @@ export function drawTimeline(els, data, days, at = null) {
     for (const side of [1, -1]) for (const p of tideTurns(parts, side)) {
       if (p.t >= from && p.t <= to && (room >= 58 || (side > 0 && best && Math.abs(p.t - best.t) <= HOUR))) mark(p, side);
     }
-    const names = [['--wind', 'With surge'], ['--mute', 'Tide only'], ...(tuned.length ? [['--tuned', TUNED]] : [])];
+    const names = [['--wind', `Measured, then ${SURGE}`], ['--mute', NORMAL], ...(tuned.length ? [['--tuned', TUNED]] : [])];
     if (!narrow) g += key(water, L + 112, names);
     else if (tuned.length) g += `<text x="${L}" y="${water.a - 7}"><tspan style="fill:var(--tuned)">▬</tspan> ${TUNED}</text>`;
     const last = coming.at(-1)?.t;
-    if (last && last < to - DAY && X(last) - L > (tuned.length ? 510 : 290)) g += `<text x="${X(last) + 6}" y="${water.a - 7}">Tide only after this</text>`;
+    if (last && last < to - DAY && X(last) - L > (tuned.length ? 650 : 440)) g += `<text x="${X(last) + 6}" y="${water.a - 7}">${NORMAL} only after this</text>`;
   } else empty(water);
   g += title({ a: water.a - (narrow ? 16 : 0) }, 'Water level, ft');
 
@@ -231,11 +233,15 @@ export function drawTimeline(els, data, days, at = null) {
       const upper = clamp((found[0].y + found[1].y - APART) / 2, top, low - APART);
       found[0].y = upper; found[1].y = upper + APART;
     }
-    return found.map(m => { const w = m.text.length * 7.2 + (has(m.dir) ? 36 : 18); return { ...m, w, x: clamp(x, L + w / 2, W - R - w / 2) }; });
+    return found.map(m => { const w = m.text.length * 7.2 + (has(m.dir) ? 36 : 18); const at = clamp(x, L + w / 2, W - R - w / 2);
+      // The name sits beside the number, on the side with room. from and to are the ends of both together.
+      const longest = Math.max(...found.map(q => (q.name?.length ?? 0) * 7 + 8));
+      const side = m.name && at + 35 + longest > W - (narrow ? 0 : R) ? -1 : 1, name = m.name ? m.name.length * 7 + 8 : 0;
+      return { ...m, w, x: at, side, from: at - w / 2 - (side < 0 ? name : 0), to: at + w / 2 + (side > 0 ? name : 0) }; });
   };
   const drawMark = m => `<g class="mark" transform="translate(${m.x.toFixed(1)} ${m.y.toFixed(1)})"><rect x="${-m.w / 2}" y="${-TALL / 2}" width="${m.w}" height="${TALL}" rx="${TALL / 2}" fill="var(--bg)" stroke="var(${m.color})" stroke-width="2"/>` +
     (has(m.dir) ? `<path transform="translate(${15 - m.w / 2} 0) rotate(${m.dir})" d="M0-6.5V6.5M-4 2.5 0 6.5 4 2.5" fill="none" stroke="var(${m.color})" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>` : '') +
-    `<text class="t" x="${has(m.dir) ? 9 : 0}" y="4.5" text-anchor="middle">${m.text}</text></g>`;
+    `<text class="t" x="${has(m.dir) ? 9 : 0}" y="4.5" text-anchor="middle">${m.text}</text>` + (m.name ? `<text class="halo name" x="${m.side * (m.w / 2 + 6)}" y="4" text-anchor="${m.side > 0 ? 'start' : 'end'}">${m.name}</text>` : '') + '</g>';
   let current;
   const read = t => {
     current = clamp(t, from, to);
@@ -252,14 +258,14 @@ export function drawTimeline(els, data, days, at = null) {
     words.setAttribute('x', mid); box.setAttribute('x', mid - wide / 2); box.setAttribute('width', wide);
     const feet = v => `${v.toFixed(1)} ft`, predicted = tideAt(when), shown = [
       ...marks(wind, x, [has(p?.gust) && { y: Yw(p.gust), text: U.wind.text(p.gust), dir: p.dir, color: '--gust' }, has(p?.wind) && { y: Yw(p.wind), text: U.wind.text(p.wind), dir: p.dir, color: '--wind' }]),
-      ...(Ywater ? marks(water, x, [surge && { y: Ywater(surge.level), text: feet(surge.level), color: '--wind' }, has(predicted) && { y: Ywater(predicted), text: feet(predicted), color: '--mute' }]) : []),
+      ...(Ywater ? marks(water, x, [surge && { y: Ywater(surge.level), text: feet(surge.level), color: '--wind', name: later ? SURGE : 'Measured' }, has(predicted) && { y: Ywater(predicted), text: feet(predicted), color: '--mute', name: NORMAL }]) : []),
     ];
     els.body.querySelector('.hov').innerHTML = `<line x1="${x}" x2="${x}" y1="${top}" y2="${end}" stroke="var(--mute)" stroke-dasharray="2 3"/>` + shown.map(drawMark).join('');
-    for (const { el, box } of labels) el.style.opacity = shown.some(m => Math.abs(m.x - box.x - box.width / 2) < (m.w + box.width) / 2 + 2 && Math.abs(m.y - box.y - box.height / 2) < (TALL + box.height) / 2) ? 0 : 1;
+    for (const { el, box } of labels) el.style.opacity = shown.some(m => m.from < box.x + box.width + 2 && m.to > box.x - 2 && Math.abs(m.y - box.y - box.height / 2) < (TALL + box.height) / 2) ? 0 : 1;
     els.read.innerHTML = `<p class="unseen">${kind}, ${fFull(when)}</p>` + cells([
       ['Gusts', say(p?.gust, v => U.wind.show(v))],
       ['Average', say(p?.wind, v => (narrow ? U.wind.text(v) : U.wind.show(v)) + ' ' + (compass(p.dir) ?? ''))],
-      [surge || !has(level) ? (town ? `Water (tuned ${town.level.toFixed(1)})` : 'Water') : 'Tide only', say(level, v => v.toFixed(1) + ' ft')],
+      [surge || !has(level) ? (town ? `Water (tuned ${town.level.toFixed(1)})` : 'Water') : narrow ? 'Normal' : NORMAL, say(level, v => v.toFixed(1) + ' ft')],
       ['Air', say(p?.temp, v => U.temp.show(v))],
       ['Rain, 1 hour', say(bar?.rain, v => U.rain.show(v))],
       ['Pressure', say(inches, v => U.pressure.text(v))],

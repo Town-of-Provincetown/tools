@@ -30,9 +30,9 @@ Every source is public and needs no key. Each one loads separately, so the page 
 | Alerts | National Weather Service, for the harbor and for Cape Cod Bay (ANZ231) |
 | Spread of gusts and pressure | The Data Catalog's weather models that have not expired, at MacMillan Pier. At least two must cover a time |
 | Measured water level | USGS pier gauge 420259070105600 plus 5.462 ft, the Data Catalog's approved step from NAVD88 to MLLW. NOAA gauge PVHM3 republishes it and stands in when USGS is down |
-| Water level with surge | NOAA forecast for PVHM3, about 3 days, issued every 12 hours. The page says when one is more than 13 hours old |
+| Water level, "Surge Forecast" | NOAA forecast for PVHM3, about 3 days, issued every 12 hours. The page says when one is more than 13 hours old |
 | Provincetown-tuned forecast (beta) | The Data Catalog's stored forecast runs. It shows only when it was worked out from the NOAA forecast on the page |
-| Tide only | NOAA predictions for station 8446121 |
+| Water level, "Normal Prediction" (the tide alone) | NOAA predictions for station 8446121 |
 
 - The readings, days and hours stay in view while the charts scroll. Keep that header at a fixed height.
 - A day's rain total shows only when the whole day is in view.

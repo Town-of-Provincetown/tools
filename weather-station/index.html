@@ -91,6 +91,7 @@ button:focus-visible,.plot:focus-visible,.tall:focus-visible,a:focus-visible{out
 .plot svg{position:absolute;inset:0;width:100%;height:100%}
 svg text{font:12px Inter,system-ui,sans-serif;fill:var(--mute)}
 svg .halo{paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
+svg .name{fill:var(--ink);font-weight:550}
 svg .t{fill:var(--ink);font-weight:660;font-size:13px}
 .tip{position:absolute;top:4px;pointer-events:none;background:var(--bg);border:1px solid var(--grid);border-radius:6px;padding:5px 9px;font-size:13px;color:var(--mute);white-space:nowrap;box-shadow:0 2px 8px #0002;z-index:3}
 .tip[hidden]{display:none}
@@ -140,7 +141,7 @@ html[data-embed] .now{margin-top:12px}
     <div class="legend"></div>
     <p class="note" id="missing" role="status" hidden></p>
     <p class="note">Solid lines are measured and dashed lines are forecast. Wind, temperature, rain and cloud forecasts are from the National Weather Service. The orange band is how far apart the weather models are on gusts, so a wide band means less certainty. The pressure forecast is the middle of the same models.</p>
-    <p class="note">Water level is not from our station. Measured levels are from the tide gauge on MacMillan Pier, read from USGS and converted to feet above mean lower low water. The shaded levels are the Weather Service's for this gauge: action 11.5 ft, minor flood 13, moderate 14 and major 15. The forecast with surge and the tide-only line are from NOAA. The Provincetown-tuned forecast (beta) is the NOAA forecast with part of its recent miss at the pier gauge taken out. It is Town guidance, not an official forecast.</p>
+    <p class="note">Water level is not from our station. Measured levels are from the tide gauge on MacMillan Pier, read from USGS and converted to feet above mean lower low water. The shaded levels are the Weather Service's for this gauge: action 11.5 ft, minor flood 13, moderate 14 and major 15. The Surge Forecast and the Normal Prediction are from NOAA. The Normal Prediction is the tide alone, without the weather. The Provincetown-tuned forecast (beta) is the NOAA forecast with part of its recent miss at the pier gauge taken out. It is Town guidance, not an official forecast.</p>
     <p class="note" id="issued" hidden></p>
     <p class="note">For every forecast run, the past 30 days and tides out to 10 days, open <a href="../water-level/">Water Level</a>.</p>
   </section>
@@ -222,7 +223,7 @@ function drawNow() {
 // The pier gauge posts its readings in batches, so one up to an hour old is still current.
 function waterStat(now, stat) {
   const parts = { observed: forecast.get('observed'), forecast: forecast.get('forecast').filter(p => p.t >= now - HOUR), tide: forecast.get('tide') }, last = parts.observed.at(-1);
-  const next = tideTurns(parts).find(p => p.t > now), high = next ? `Next high ${f1(next.level)} ft${next.only ? ' (tide only)' : ''}, ${midnight(next.t) === midnight(now) ? '' : fWeekday.format(next.t) + ' '}${fTime.format(next.t)}` : '';
+  const next = tideTurns(parts).find(p => p.t > now), high = next ? `Next high ${f1(next.level)} ft${next.only ? ' (Normal Prediction)' : ''}, ${midnight(next.t) === midnight(now) ? '' : fWeekday.format(next.t) + ' '}${fTime.format(next.t)}` : '';
   if (!last) return stat(high || !forecast.state.observed.failed ? '…' : 'No reading', 'Water level', high);
   const old = now - last.t > HOUR;
   return stat(f1(last.level) + ' ft', old ? `Water level at ${fTime.format(last.t)}` : 'Water level', high, old);
