@@ -81,7 +81,7 @@ html{scrollbar-color:var(--mute) var(--grid)}
   <div class="nav" id="nav" role="group" aria-label="Choose the time window to show. Drag the box to move it, drag its edges to resize it."><svg id="nv"></svg></div>
   <div class="bar"><span class="zl">Zoom</span><span id="zb" class="wb-choices" data-kind="range" role="group" aria-label="Time range"></span><span class="rng" id="rng"></span></div>
   <div class="bar" id="rcontrols" data-only="runs" hidden></div>
-  <div class="leg"><span><i style="border-color:var(--obs)"></i>Observed</span><span data-only="runs" class="rampkey" hidden>Forecast issued 3 days ahead<i class="ramp"></i>just before</span><span data-only="live"><i style="border-color:var(--fc);border-top-style:dashed"></i>NWPS forecast (with surge)</span><span data-only="live"><span id="legtuned" hidden><i style="border-color:var(--tu);border-top-width:5px"></i>Provincetown-tuned forecast (beta)</span><span id="legpast" hidden><i class="past" style="border-color:var(--fc)"></i>Forecast from a day earlier</span></span><span><i style="border-color:var(--pr);border-top-style:dotted"></i>Astronomical tide prediction (no surge)</span><span id="legcats"></span></div>
+  <div class="leg"><span><i style="border-color:var(--obs)"></i>Observed</span><span data-only="runs" class="rampkey" hidden>Forecast issued 3 days ahead<i class="ramp"></i>just before</span><span data-only="live"><i style="border-color:var(--fc);border-top-style:dashed"></i>NWPS forecast (with surge)</span><span data-only="live"><span id="legtuned" hidden><i style="border-color:var(--tu);border-top-width:1.5px"></i>Provincetown-tuned forecast (beta)</span><span id="legpast" hidden><i class="past" style="border-color:var(--fc)"></i>Forecast from a day earlier</span></span><span><i style="border-color:var(--pr);border-top-style:dotted"></i>Astronomical tide prediction (no surge)</span><span id="legcats"></span></div>
   <div data-only="live"><div class="foot" id="foot">Loading NOAA data…</div>
   <div class="foot" id="tunednote" hidden></div>
   <div class="foot" id="pastnote" hidden></div>
@@ -313,8 +313,8 @@ function draw(){
   const pp=slice(M.predsAll,w0,w1),fp=slice(fc,w0,w1),op=slice(obs,w0,w1);
   if(!showRuns)for(const run of dayAheadRuns(past,w0,Math.min(w1,M.lastObs[0])))g+=`<path class="past" d="${path(run)}" fill="none" stroke="var(--fc)" stroke-width="2.5"/>`;
   if(pp.length)g+=`<path d="${path(pp)}" fill="none" stroke="var(--pr)" stroke-width="2" stroke-dasharray="1.5 3.5" stroke-linecap="round"/>`;
-  // The tuned line is wide and sits under the official one, so that both show where they are close.
-  if(tuned.length&&!showRuns)g+=`<path id="tuned" d="${path(slice(tuned,w0,w1))}" fill="none" stroke="var(--tu)" stroke-width="5"/>`;
+  // The tuned line is thin and sits under the dashed official one, so that it shows in the gaps where they are close.
+  if(tuned.length&&!showRuns)g+=`<path id="tuned" d="${path(slice(tuned,w0,w1))}" fill="none" stroke="var(--tu)" stroke-width="1.5"/>`;
   if(fp.length&&!showRuns)g+=`<path d="${path(fp)}" fill="none" stroke="var(--fc)" stroke-width="2" stroke-dasharray="6 4"/>`;
   if(showRuns){
     const {runs,highs}=runsView.period,one=runs.filter(q=>q.issued===runsView.run),slim=pxDay<45?.6:1;
