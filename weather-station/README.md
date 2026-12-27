@@ -36,6 +36,7 @@ Every source is public and needs no key. Each one loads separately, so the page 
 
 - The readings, days and hours stay in view while the charts scroll. Keep that header at a fixed height.
 - A day's rain total shows only when the whole day is in view.
+- Units: `units.mjs` converts what the page shows (knots or mph, °F or °C, inches or mm, inHg or mb). Readings, colors, warning speeds and the CSV stay in the station's units. Water level stays in feet, as in the flood levels and Water Level. The choice is kept in the browser.
 - Flood levels are the Weather Service's for PVHM3, in feet above mean lower low water: action 11.5, minor 13, moderate 14, major 15. The colors match Water Level.
 - A high or low shows the highest or lowest reading, with a time worked out from the readings around it.
 

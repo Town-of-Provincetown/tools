@@ -40,7 +40,6 @@ export const addDays = (t, n) => midnight(midnight(t) + n * DAY + DAY / 2);
 
 const POINTS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
 export const compass = deg => (num(deg) === null ? null : POINTS[Math.round((((deg % 360) + 360) % 360) / 22.5) % 16]);
-export const mph = kt => kt * 1.150779;
 
 /** Shape /latest for display. Each sensor keeps its own reading time and freshness. */
 export function parseLatest(json, now = Date.now()) {

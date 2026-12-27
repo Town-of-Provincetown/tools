@@ -23,7 +23,7 @@ const list = (from, to, step) => Array.from({ length: Math.round((to - from) / s
 const STRENGTH = [[0, 'Under 10'], [10, '10 to 17'], [17, '17 to 24'], [25, '25 small craft'], [34, '34 gale'], [48, '48 storm']];
 const strength = kt => STRENGTH.reduce((c, s, i) => (Math.round(kt) >= s[0] ? i : c), 0);
 const fill = kt => `var(--w${strength(kt)})`, inkOn = kt => (strength(kt) === 5 ? '#fff' : '#14181f');
-export const legend = () => '<span>Gusts in knots:</span>' + STRENGTH.map((s, i) => `<span><i style="background:var(--w${i})"></i>${s[1]}</span>`).join('');
+export const legend = wind => `<span>Gusts in ${wind.name}:</span>` + STRENGTH.map((s, i) => `<span><i style="background:var(--w${i})"></i>${s[1].replace(/\d+/g, kt => wind.text(+kt))}</span>`).join('');
 
 const cells = rows => rows.map(([label, value]) => `<div><span>${label}</span><b>${value}</b></div>`).join('');
 function show(svg, width, top, height, html) {
@@ -33,13 +33,13 @@ function show(svg, width, top, height, html) {
 }
 
 /**
- * els: { plot, body, head, read }. data: { now, outdoor, barometer, grid, alerts, models, observed, forecast, tuned, tide }.
+ * els: { plot, body, head, read, units }. data: { units, now, outdoor, barometer, grid, alerts, models, observed, forecast, tuned, tide }.
  * Returns { read(t), step(n) } to move the reading, or null when the plot has no width yet.
  */
 export function drawTimeline(els, data, days, at = null) {
   const W = els.plot.clientWidth;
   if (!W) return null;
-  const { now } = data, narrow = W < 620, L = 36, R = narrow ? 8 : 92;
+  const { now, units: U } = data, narrow = W < 620, L = 36, R = narrow ? 8 : 92;
   const from = now - (narrow ? .5 : 1) * DAY, to = now + days * DAY;
   const X = t => L + (t - from) / (to - from) * (W - L - R);
   const inView = rows => rows.filter(p => p.t >= from && p.t <= to);
@@ -89,6 +89,7 @@ export function drawTimeline(els, data, days, at = null) {
     for (const v of ticks) g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${L - 5}" y="${Y(v) + 4}" text-anchor="end">${label(v)}</text>`;
     return Y;
   };
+  const inUnit = (unit, Y) => v => Y(unit.to(v));
   const points = (rows, k, Y) => rows.map(p => `${X(p.t).toFixed(1)} ${Y(p[k]).toFixed(1)}`);
   const line = (rows, k, Y, color, dashed, width = 2, gap = dashed ? 4 * HOUR : 40 * MIN) => runs(rows, k, gap).filter(r => r.length > 1)
     .map(r => `<path d="M${points(r, k, Y).join('L')}" fill="none" stroke="var(${color})" stroke-width="${width}" stroke-linejoin="round"${dashed ? ' stroke-dasharray="5 4"' : ''}/>`).join('');
@@ -97,18 +98,18 @@ export function drawTimeline(els, data, days, at = null) {
   const values = (rows, ...keys) => rows.flatMap(p => keys.map(k => p[k]).filter(has));
 
   // Wind, with the marine warning speeds and the spread between models.
-  const top1 = Math.ceil(Math.max(30, ...values([...past, ...ahead], 'wind', 'gust'), ...values(models, 'gustHigh')) / 10) * 10;
-  g += title(wind, narrow ? 'Wind, kt' : 'Wind, knots');
-  const Yw = scale(wind, 0, top1, list(0, top1, 10), v => v);
-  for (const [kt, name, color] of [[25, 'Small craft', 3], [34, 'Gale', 4], [48, 'Storm', 5], [64, 'Hurricane', 5]]) if (kt < top1) {
-    g += `<line x1="${L}" x2="${W - R}" y1="${Yw(kt)}" y2="${Yw(kt)}" stroke="var(--w${color})" stroke-width="1.5"/>` + (narrow ? '' : `<text x="${W - R + 6}" y="${Yw(kt) + 4}">${name} ${kt}</text>`);
+  const span = Math.max(U.wind.axis.span, ...[...values([...past, ...ahead], 'wind', 'gust'), ...values(models, 'gustHigh')].map(U.wind.to)), top1 = Math.ceil(span / 10) * 10;
+  g += title(wind, narrow ? 'Wind' : `Wind, ${U.wind.name}`);
+  const Yw = inUnit(U.wind, scale(wind, 0, top1, list(0, top1, top1 > 80 ? 20 : 10), v => v));
+  for (const [kt, name, color] of [[25, 'Small craft', 3], [34, 'Gale', 4], [48, 'Storm', 5], [64, 'Hurricane', 5]]) if (U.wind.to(kt) < top1) {
+    g += `<line x1="${L}" x2="${W - R}" y1="${Yw(kt)}" y2="${Yw(kt)}" stroke="var(--w${color})" stroke-width="1.5"/>` + (narrow ? '' : `<text x="${W - R + 6}" y="${Yw(kt) + 4}">${name} ${U.wind.text(kt)}</text>`);
   }
   g += between(models, 'gustLow', 'gustHigh', Yw, '--gust', .2) + line(past, 'wind', Yw, '--wind') + line(past, 'gust', Yw, '--gust') + line(ahead, 'wind', Yw, '--wind', true) + line(ahead, 'gust', Yw, '--gust', true);
   g += key(wind, W - R, [['--gust', 'Gusts'], ['--wind', 'Average']], 'end');
   const peak = highest(ahead, 'gust');
   if (peak) {
     const right = X(peak.t) - L < 90;
-    g += `<circle cx="${X(peak.t)}" cy="${Yw(peak.gust)}" r="4" fill="var(--gust)" stroke="var(--bg)" stroke-width="2"/><text class="t peak" x="${X(peak.t) + (right ? 9 : -9)}" y="${Yw(peak.gust) - 7}" text-anchor="${right ? 'start' : 'end'}">Gusts ${Math.round(peak.gust)} kt</text>`;
+    g += `<circle cx="${X(peak.t)}" cy="${Yw(peak.gust)}" r="4" fill="var(--gust)" stroke="var(--bg)" stroke-width="2"/><text class="t peak" x="${X(peak.t) + (right ? 9 : -9)}" y="${Yw(peak.gust) - 7}" text-anchor="${right ? 'start' : 'end'}">Gusts ${U.wind.show(peak.gust)}</text>`;
   }
   const block = ([1, 2, 3, 6].find(h => X(from + h * HOUR) - L >= 23) ?? 6) * HOUR;
   for (let a = Math.floor(from / block) * block; a < to; a += block) {
@@ -117,7 +118,7 @@ export function drawTimeline(els, data, days, at = null) {
     if (!has(gust) || x2 - x1 < 4) continue;
     g += `<rect x="${x1 + .5}" width="${x2 - x1 - 1}" y="${strip}" height="38" fill="${fill(gust)}"/>`;
     if (x2 - x1 <= 16) continue;
-    g += `<text x="${x}" y="${strip + 14}" text-anchor="middle" style="fill:${inkOn(gust)};font-weight:650">${Math.round(gust)}</text>`;
+    g += `<text x="${x}" y="${strip + 14}" text-anchor="middle" style="fill:${inkOn(gust)};font-weight:650">${U.wind.text(gust)}</text>`;
     // The arrow flies with the wind, as on the dial.
     if (dir !== null) g += `<path transform="translate(${x} ${strip + 27}) rotate(${dir})" d="M0-6V6M-3.5 2.5 0 6 3.5 2.5" fill="none" stroke="${inkOn(gust)}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`;
   }
@@ -161,11 +162,12 @@ export function drawTimeline(els, data, days, at = null) {
   g += title({ a: water.a - (narrow ? 16 : 0) }, 'Water level, ft');
 
   // Air temperature and dew point.
-  const temps = values([...past, ...ahead], 'temp', 'dew');
-  g += title(temp, 'Temperature, °F');
+  const temps = values([...past, ...ahead], 'temp', 'dew').map(U.temp.to);
+  g += title(temp, `Temperature, ${U.temp.name}`);
   if (temps.length) {
-    const lo = Math.floor(Math.min(...temps) / 10) * 10, hi = Math.max(lo + 20, Math.ceil(Math.max(...temps) / 10) * 10);
-    const Yt = scale(temp, lo, hi, list(lo, hi, hi - lo > 50 ? 20 : 10).filter(v => v <= hi), v => v + '°');
+    const each = U.temp.axis.step;
+    const lo = Math.floor(Math.min(...temps) / each) * each, hi = Math.max(lo + 2 * each, Math.ceil(Math.max(...temps) / each) * each);
+    const Yt = inUnit(U.temp, scale(temp, lo, hi, list(lo, hi, hi - lo > 5 * each ? 2 * each : each).filter(v => v <= hi), v => v + '°'));
     g += between(past, 'temp', 'dew', Yt, '--temp', .1, 40 * MIN) + between(ahead, 'temp', 'dew', Yt, '--temp', .1);
     for (const [k, color] of [['dew', '--dew'], ['temp', '--temp']]) g += line(past, k, Yt, color) + line(ahead, k, Yt, color, true);
     g += key(temp, L + 122, [['--temp', 'Air'], ['--dew', 'Dew point (lines close together: damp air or fog)']]);
@@ -177,26 +179,26 @@ export function drawTimeline(els, data, days, at = null) {
     const rows = [...past.filter(p => p.t > a && p.t <= a + HOUR), ...(a + HOUR / 2 > now ? ahead.filter(p => p.t === a) : [])].filter(p => has(p.rain));
     if (rows.length) bars.push({ a, rain: rows.reduce((s, p) => s + p.rain, 0) });
   }
-  g += title(rain, 'Rain, inches an hour');
+  g += title(rain, `Rain, ${U.rain.name} an hour`);
   if (bars.length) {
-    const hi = Math.max(.2, Math.ceil(Math.max(...bars.map(b => b.rain)) * 5 - 1e-9) / 5), Yr = scale(rain, 0, hi, [0, hi / 2, hi], v => v.toFixed(1));
+    const each = U.rain.axis.step, hi = Math.max(1, Math.ceil(U.rain.to(Math.max(...bars.map(b => b.rain))) / each - 1e-9)) * each, Yr = inUnit(U.rain, scale(rain, 0, hi, [0, hi / 2, hi], v => v.toFixed(1)));
     for (const b of bars) if (b.rain >= .005) {
       const x = Math.max(X(b.a), L), w = Math.max(1, Math.min(X(b.a + HOUR), W - R) - x - 2);
       g += `<rect x="${x + 1}" width="${w}" y="${Yr(b.rain)}" height="${rain.b - Yr(b.rain)}" rx="${Math.min(2, w / 3)}" fill="var(--wind)" opacity="${b.a < now ? 1 : .72}"/>`;
     }
     for (const d of midnights) {
-      const next = addDays(d, 1), hits = bars.filter(b => b.a >= d && b.a < next), total = hits.reduce((s, b) => s + b.rain, 0), x = X(next);
+      const next = addDays(d, 1), hits = bars.filter(b => b.a >= d && b.a < next), total = hits.reduce((s, b) => s + b.rain, 0), x = X(next), tag = narrow ? Math.min(x, W - 92) : x; // On a phone the units switch is at the right.
       if (d < from || next > to || hits.length < Math.round((next - d) / HOUR) - 1 || total < .05 || x - X(d) < 70) continue;
-      g += `<rect x="${x - 58}" y="${rain.a - 20}" width="54" height="17" rx="8" fill="var(--wind)"/><text x="${x - 31}" y="${rain.a - 7}" text-anchor="middle" style="fill:light-dark(#fff,#10141c);font-weight:650">${total.toFixed(2)} in</text>`;
+      g += `<rect x="${tag - 66}" y="${rain.a - 20}" width="62" height="17" rx="8" fill="var(--wind)"/><text x="${tag - 35}" y="${rain.a - 7}" text-anchor="middle" style="fill:light-dark(#fff,#10141c);font-weight:650">${U.rain.show(total)}</text>`;
     }
   } else empty(rain);
 
   // Station pressure, then the middle and spread of the models.
-  const pressures = [...values(pressure, 'pressure'), ...values(models, 'low', 'high')];
-  g += title(press, 'Pressure, inHg');
+  const pressures = [...values(pressure, 'pressure'), ...values(models, 'low', 'high')].map(U.pressure.to);
+  g += title(press, `Pressure, ${U.pressure.name}`);
   if (pressures.length) {
-    const lo = Math.floor(Math.min(...pressures) * 2) / 2, hi = Math.max(lo + .5, Math.ceil(Math.max(...pressures) * 2) / 2);
-    const Yp = scale(press, lo, hi, list(lo, hi, .5), v => v.toFixed(1));
+    const each = U.pressure.axis.step, lo = Math.floor(Math.min(...pressures) / each) * each, hi = Math.max(lo + each, Math.ceil(Math.max(...pressures) / each) * each);
+    const Yp = inUnit(U.pressure, scale(press, lo, hi, list(lo, hi, each), v => v.toFixed(each < 1 ? 1 : 0)));
     g += between(models, 'low', 'high', Yp, '--wind', .2) + line(pressure, 'pressure', Yp, '--wind') + line(models, 'pressure', Yp, '--wind', true);
     if (!narrow && models.length && to - models.at(-1).t > DAY) g += `<text x="${X(models.at(-1).t) + 8}" y="${(press.a + press.b) / 2 + 4}">Model data ends here</text>`;
   } else empty(press);
@@ -215,6 +217,8 @@ export function drawTimeline(els, data, days, at = null) {
   show(els.body, W, top, end - top, g + '<g class="hov"></g>');
   show(els.head, W, 0, 40, head + vertical(xn, 36, 40, 'var(--ink)', 1.5) + '<g class="hov"></g>');
 
+  for (const [kind, l] of Object.entries({ wind, temp, rain, pressure: press })) els.units[kind].style.top = `${l.a - 26}px`;
+
   const no = '–', say = (v, f) => (has(v) ? f(v) : no);
   // The wind arrow and speed ride on each wind line where the reading crosses it.
   const label = els.body.querySelector('.peak');
@@ -228,7 +232,7 @@ export function drawTimeline(els, data, days, at = null) {
       const arrow = has(p.dir), w = arrow ? 50 : 32, cx = clamp(x, L + w / 2, W - R - w / 2);
       return `<g class="mark" transform="translate(${cx.toFixed(1)} ${y.toFixed(1)})"><rect x="${-w / 2}" y="${-tall / 2}" width="${w}" height="${tall}" rx="${tall / 2}" fill="var(--bg)" stroke="var(${color})" stroke-width="2"/>` +
         (arrow ? `<path transform="translate(-12 0) rotate(${p.dir})" d="M0-6.5V6.5M-4 2.5 0 6.5 4 2.5" fill="none" stroke="var(${color})" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>` : '') +
-        `<text class="t" x="${arrow ? 9 : 0}" y="4.5" text-anchor="middle" style="font-size:13px">${Math.round(kt)}</text></g>`;
+        `<text class="t" x="${arrow ? 9 : 0}" y="4.5" text-anchor="middle" style="font-size:13px">${U.wind.text(kt)}</text></g>`;
     };
     return mark(average, p.wind, '--wind') + mark(gust, p.gust, '--gust');
   };
@@ -246,13 +250,13 @@ export function drawTimeline(els, data, days, at = null) {
     if (label) label.style.opacity = has(p?.gust) && Math.abs(x - X(peak.t)) < 115 && Math.abs(Yw(p.gust) - Yw(peak.gust)) < 34 ? 0 : 1;
     els.read.innerHTML = cells([
       [later ? 'Forecast' : 'Measured', (narrow ? fBrief : fFull)(when)],
-      ['Gusts', say(p?.gust, v => Math.round(v) + ' kt')],
-      ['Average', say(p?.wind, v => Math.round(v) + (narrow ? ' ' : ' kt ') + (compass(p.dir) ?? ''))],
+      ['Gusts', say(p?.gust, v => U.wind.show(v))],
+      ['Average', say(p?.wind, v => (narrow ? U.wind.text(v) : U.wind.show(v)) + ' ' + (compass(p.dir) ?? ''))],
       [surge || !has(level) ? (town ? `Water (tuned ${town.level.toFixed(1)})` : 'Water') : 'Tide only', say(level, v => v.toFixed(1) + ' ft')],
-      ['Air', say(p?.temp, v => Math.round(v) + '°F')],
-      ['Rain, 1 hour', say(bar?.rain, v => v.toFixed(2) + ' in')],
-      ['Pressure', say(inches, v => v.toFixed(2))],
-      ['Model gusts', has(model?.gustLow) ? `${Math.round(model.gustLow)} to ${Math.round(model.gustHigh)}` : no],
+      ['Air', say(p?.temp, v => U.temp.show(v))],
+      ['Rain, 1 hour', say(bar?.rain, v => U.rain.show(v))],
+      ['Pressure', say(inches, v => U.pressure.text(v))],
+      ['Model gusts', has(model?.gustLow) ? `${U.wind.text(model.gustLow)} to ${U.wind.text(model.gustHigh)}` : no],
     ]);
     return current;
   };
@@ -272,7 +276,7 @@ export function gustHours(outdoor) {
 }
 
 /** The last 30 days, one row a day and one square an hour. cell is [row, hour]. */
-export function drawCalendar(els, { now, outdoor }, cell = null) {
+export function drawCalendar(els, { now, outdoor, units: { wind } }, cell = null) {
   const W = els.plot.clientWidth;
   if (!W) return null;
   const narrow = W < 620, L = narrow ? 64 : 96, R = narrow ? 44 : 150, w = (W - L - R) / 24, h = narrow ? 17 : 19;
@@ -286,7 +290,7 @@ export function drawCalendar(els, { now, outdoor }, cell = null) {
     const row = Array.from({ length: 24 }, (_, i) => found.get(`${d} ${i}`));
     row.forEach((p, i) => { g += `<rect x="${L + i * w + .75}" y="${y + .75}" width="${w - 1.5}" height="${h - 1.5}" rx="2" ${p ? `fill="${fill(p.gust)}"` : 'fill="none" stroke="var(--grid)"'}/>`; });
     const peak = highest(row.filter(Boolean), 'gust');
-    if (peak) g += `<text x="${W}" y="${y + h - 5}" text-anchor="end"><tspan style="fill:var(--ink);font-weight:650">${Math.round(peak.gust)}${narrow ? '' : ' kt'}</tspan>${narrow ? '' : ` ${compass(peak.gustDir ?? peak.dir) ?? ''} ${fHour(peak.t - 1)}`}</text>`;
+    if (peak) g += `<text x="${W}" y="${y + h - 5}" text-anchor="end"><tspan style="fill:var(--ink);font-weight:650">${narrow ? wind.text(peak.gust) : wind.show(peak.gust)}</tspan>${narrow ? '' : ` ${compass(peak.gustDir ?? peak.dir) ?? ''} ${fHour(peak.t - 1)}`}</text>`;
     sun(d).forEach((t, i) => { const x = (L + (hourOf(t) + fMinute(t) / 60) * w).toFixed(1); [rises, sets][i].push(`${x} ${y}`, `${x} ${y + h}`); });
   });
   for (const s of [rises, sets]) g += `<path d="M${s.join('L')}" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="4 3" opacity=".7"/>`;
@@ -300,9 +304,9 @@ export function drawCalendar(els, { now, outdoor }, cell = null) {
     els.body.querySelector('.hov').innerHTML = `<rect x="${L + hour * w}" y="${2 + row * h}" width="${w}" height="${h}" fill="none" stroke="var(--ink)" stroke-width="2" rx="2"/>`;
     els.read.innerHTML = cells([
       [fDate(days[row]), `${hour % 12 || 12} ${hour < 12 ? 'AM' : 'PM'}`],
-      ['Gusts to', p ? Math.round(p.gust) + ' kt' : 'No reading'],
+      ['Gusts to', p ? wind.show(p.gust) : 'No reading'],
       ['From', compass(p?.gustDir ?? p?.dir ?? null) ?? '–'],
-      ['Average', has(p?.wind) ? Math.round(p.wind) + ' kt' : '–'],
+      ['Average', has(p?.wind) ? wind.show(p.wind) : '–'],
     ]);
     return current;
   };
