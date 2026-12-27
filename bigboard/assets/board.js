@@ -109,8 +109,9 @@ const tone = (s) =>
   })[s] || 'unknown'
 const cap = (s) => s.charAt(0) + s.slice(1).toLowerCase()
 const action = (k, t) => '<button data-work="' + esc(k) + '" class="textbtn">' + esc(t) + '</button>'
-const names = ['pierkeeper', 'macmillan', 'design-system', 'tools', 'lex', 'data-catalog']
+let showAll = false
 let repos = [],
+  others = 0,
   problems = [],
   issueLinks = {},
   mentions = {},
@@ -127,7 +128,7 @@ function workCount([issues, prs]) {
     .join(' · ')
 }
 function projectRows(projects) {
-  const rows = projects.map((p) => {
+  const rows = projects.filter((p) => showAll || !p.hidden).map((p) => {
     const steps = [p.check, ...p.stages]
     const count = workCount(p.work)
     const captions = steps.map(({ state }, i) => (!i && state === 'ok' ? 'Passed' : projectLabel(state)))
@@ -149,8 +150,9 @@ function projectRows(projects) {
 function repoName(r, x) {
   const name = `<button data-repo="${esc(r)}" class="rname">${mark(r)}<span><b>${esc(r)}</b><small>${esc(x.service)}</small></span></button>`
   if (!x.projects) return name
-  const count = x.projects.length
-  const passed = x.projects.filter((p) => p.state === 'ok').length
+  const visible = x.projects.filter((p) => showAll || !p.hidden)
+  const count = visible.length
+  const passed = visible.filter((p) => p.state === 'ok').length
   return `<div class="tools-name">${name}
     <button id="project-toggle" aria-controls="tool-projects" aria-expanded="${$('tool-projects')?.hidden === false}"
       aria-label="${count} projects, ${passed} healthy" title="${passed} of ${count} healthy">${count} projects ${icon('down')}</button></div>`
@@ -172,8 +174,12 @@ function filterPipelines(view) {
 }
 
 function overview() {
-  repos = Object.keys(D.repos).sort((a, b) => (names.indexOf(a) + 1 || 99) - (names.indexOf(b) + 1 || 99))
-  problems = repos.flatMap((r) =>
+  const order = (r) => Bigboard.shown.indexOf(r) + 1 || 99
+  const every = Object.keys(D.repos).sort((a, b) => order(a) - order(b))
+  repos = every.filter((r) => showAll || Bigboard.shown.includes(r))
+  others = every.length - every.filter((r) => Bigboard.shown.includes(r)).length
+  // A failure in a repository that is not on screen still counts.
+  problems = every.flatMap((r) =>
     [D.repos[r].ci, ...D.repos[r].gates].filter((g) => g.state === 'failed').map((x) => [r, x]),
   )
 
@@ -194,18 +200,20 @@ function overview() {
       const lane = (s, i) => {
         const state = s.state,
           gateName = ['Checks', ...short][i]
-        const text = s.total ? projectLabel(state) : !i && state === 'ok' ? 'Passed' : label(state)
+        const text = s.total ? projectLabel(state === 'tool' ? 'ok' : state) : !i && state === 'ok' ? 'Passed' : label(state)
         const sub = s.total
-          ? s.passed + ' of ' + s.total + ' projects'
+          ? s.passed + ' of ' + s.total + (s.total === 1 ? ' project' : ' projects')
           : i === 0
             ? s.label
-            : state === 'skipped'
-              ? 'Upstream'
-              : sha(state === 'failed' ? s.sha : s.head)
+            : state === 'na'
+              ? s.gate
+              : state === 'skipped'
+                ? 'Upstream'
+                : sha(state === 'failed' ? s.sha : s.head)
         const ttl =
           (i ? envs[i - 1] + ' · ' + s.gate : s.label) + (x.checked ? ' · Checked ' + stamp(x.checked) : '')
         return `<button class="lane ${state} ${i === 0 ? 'start' : i === 3 ? 'end' : ''}" data-repo="${esc(r)}" aria-label="${esc(r + ' · ' + gateName + ' · ' + text + ' · ' + sub)}" title="${esc(ttl)}">
-    <span class="mobile">${gateName}</span>${node(state)}<span class="stat"><b>${text}</b><small class="${i && state !== 'skipped' && !s.total ? 'mono' : ''}">${esc(sub)}</small></span></button>`
+    <span class="mobile">${gateName}</span>${node(state)}<span class="stat"><b>${text}</b><small class="${i && !['skipped', 'na'].includes(state) && !s.total ? 'mono' : ''}">${esc(sub)}</small></span></button>`
       }
       const needsAttention = [x.ci, ...x.gates].some(
         (step) => step.state === 'failed' || step.state === 'different' || (step.total && step.state === 'unknown'),
@@ -224,14 +232,17 @@ function overview() {
     `<span class="summary"><strong>${sums[0]}</strong> open issues &nbsp; · &nbsp; <strong>${sums[1]}</strong> open pull requests${repos.some((r) => !D.repos[r].checked) ? ' loaded' : ''}</span>` +
     (problems.length
       ? `<button class="attention" data-problems>${icon('alert')}${problems.length} failed ${problems.length === 1 ? 'step' : 'steps'} ${icon('right')}</button>`
-      : '<span>Latest recorded results</span>')
+      : '<span>Latest recorded results</span>') +
+    (others
+      ? `<button class="textbtn" id="show-all" aria-pressed="${showAll}">${showAll ? 'Show public tools only' : 'Show ' + others + ' more ' + (others === 1 ? 'repository' : 'repositories')}</button>`
+      : '')
   $('scope').textContent =
-    `${Object.keys(D.issues).length.toLocaleString()} issues and ${Object.keys(D.pulls).length.toLocaleString()} pull requests across ${repos.length} repositories. Select a row to follow its release.`
+    `${Object.keys(D.issues).length.toLocaleString()} issues and ${Object.keys(D.pulls).length.toLocaleString()} pull requests across ${every.length} repositories. Select a row to follow its release.`
   const selected = $('choose').value
   $('choose').innerHTML =
     '<option value="">All repositories</option>' +
-    repos.map((r) => `<option value="${esc(r)}">${esc(r)}</option>`).join('')
-  if (repos.includes(selected)) $('choose').value = selected
+    every.map((r) => `<option value="${esc(r)}">${esc(r)}</option>`).join('')
+  if (every.includes(selected)) $('choose').value = selected
 }
 function initIcons() {
   $('searchbox').insertAdjacentHTML('beforeend', icon('search'))
@@ -445,7 +456,7 @@ function projectView(id) {
   if (x.pagesAt) h += '<div class="small">Published files checked ' + stamp(x.pagesAt) + '</div>'
   h += '<div class="timeline">'
   if (p.check.state !== 'na') {
-    const title = p.direct ? 'Alpha production checks' : p.level === 'Alpha' ? 'Shared Alpha build' : 'Protected development tests'
+    const title = p.direct ? 'Alpha production checks' : 'Protected development tests'
     h += stop(
       p.check.state,
       title,
@@ -456,17 +467,16 @@ function projectView(id) {
   }
   for (const [i, { state, head, run, page }] of p.stages.entries()) {
     if (state === 'na') {
-      h += stop(state, envs[i], p.direct ? 'Direct Alpha preserves this preview.' : 'This branch does not include ' + p.name + '.')
+      h += stop(state, envs[i], p.direct ? 'This tool publishes straight to production.' : 'This branch does not include ' + p.name + '.')
       continue
     }
     let body = '<div class="small">Branch · ' + shaLink('tools', head) + '</div>'
     if (run) {
-      const shared = p.level === 'Alpha' || !i
       const pr = 'tools#' + run.pr
       if (D.pulls[pr])
         body += `<div class="small">${action(pr, 'PR #' + run.pr)}${run.source ? ' · Source ' + shaLink('tools', run.source) : ''}</div>`
       body += run.link
-        ? logLink(run, (p.direct ? 'Publish' : shared ? 'Shared run' : 'Promotion') + ' · ' + label(run.state)) + errors(run)
+        ? logLink(run, (p.direct ? 'Publish' : i ? 'Promotion' : 'Shared run') + ' · ' + label(run.state)) + errors(run)
         : '<div class="small">No matching release run.</div>'
       if (run.reason) body += '<div class="small">' + esc(run.reason) + '</div>'
     }
@@ -488,11 +498,11 @@ function projectView(id) {
   h += '</div>'
   const work = p.work.flat()
   if (work.length) h += '<h3>Open work</h3>' + linkedList(work)
-  const path = p.id === 'portal' ? '' : p.id + '/'
+  const path = p.path ?? p.id + '/'
   h +=
     '<div class="links row wrap">' +
     ext(Bigboard.siteURL(2, path), 'Open site') +
-    ext(git('tools', '/tree/production/' + path), 'Source') +
+    ext(git('tools', '/tree/production/' + (p.path ? '' : path)), 'Source') +
     '</div>'
   show('Tools project', h, 'project:' + id)
 }
@@ -511,7 +521,7 @@ function repoView(r) {
     h += '<div class="note">Waiting for GitHub to provide pull requests and release evidence.</div>'
   if (x.projects) {
     h += '<h3>Project health</h3>'
-    for (const p of x.projects)
+    for (const p of x.projects.filter((p) => showAll || !p.hidden))
       h += `<button class="project-link between" data-project="${p.id}"><span>${esc(p.name)}</span>
         <span class="row">${tag(p.state, health(p.state))}${icon('right')}</span></button>`
   }
@@ -525,6 +535,11 @@ function repoView(r) {
   )
   for (const [i, g] of x.gates.entries()) {
     let body = `<div class="small">Branch · ${shaLink(r, g.head)} ${g.head ? action(r + '#' + g.head, 'Trace commit') : ''}</div>`
+    if (g.state === 'na') {
+      h += stop('na', envs[i], g.gate, '')
+      continue
+    }
+    if (g.note) body += '<div class="small">' + esc(g.note) + '</div>'
     if (g.sha && g.sha !== g.head) body += '<div class="small">Candidate · ' + shaLink(r, g.sha) + '</div>'
     if (g.state !== 'tool') body += logLink(g, g.link?.endsWith('/deployments') ? 'Deployments' : 'Evidence')
     if (g.marker) body += '<div class="small">' + ext(g.marker, 'Site revision') + '</div>'
@@ -541,7 +556,7 @@ function repoView(r) {
         )
       }
     }
-    for (const p of x.projects || []) {
+    for (const p of (x.projects || []).filter((p) => showAll || !p.hidden)) {
       const stage = p.stages[i]
       if (!['ok', 'na'].includes(stage.state) && stage.state !== stage.run?.state)
         body += line(
@@ -581,7 +596,7 @@ function repoView(r) {
 }
 
 const meanings = {
-  D: 'A successful deployment or site verification records this exact commit.',
+  D: 'A successful deployment or site verification covers this exact commit.',
   I: 'The commit is in the history of a successfully published revision. Later changes may have altered or reverted it.',
   A: 'The preview job uploaded a bundle for this commit. It does not establish a live deployment.',
   P: 'The commit is in the history of the preview bundle.',
@@ -608,7 +623,7 @@ function describe(r, s, flags) {
         record[2]?.endsWith('/deployments') ? 'Deployments' : 'Evidence',
       )
       if (f === 'T' && record[6] === 'direct') {
-        why = 'The Direct Alpha production job verified the selected Alpha paths, including Forecast and its redirect.'
+        why = 'The Direct Alpha production job verified the published Alpha tools.'
       } else if (f === 'T') {
         why =
           record[6] === 'source'
@@ -796,9 +811,9 @@ function problemView() {
 function help() {
   let h = `<h2 id="dtitle">Reading the tracker</h2>
  <p>Open Activity to follow public issues, pull requests, pushes, workflow jobs and deployments. A live connection shows signed GitHub deliveries as they arrive. The checked time marks the last data read. Select a repository for its release check time.</p>
- <h3>Repository pipelines</h3><p>Needs attention shows repositories with failed steps, publication differences or unverified project checks. Totals include all repositories. Issue and PR counts show open work. The named check is one release gate. Click a repository to inspect its triggers, specific runs, and branch tips. Stage results can refer to different commits.</p>
- <h3>Tools project health</h3><p>Choose a project to see its latest runs, promotion PRs and published files. Healthy means its available release checks passed and the scheduled file comparisons matched. A shared build or preview affects both projects. N/A marks a stage or check that does not apply.</p>
- <p>A failure takes priority over a running job, a file difference, a skipped step or an unverified result. A difference can occur while a release is catching up. Before the first shared snapshot, the board can only show workflow results. These checks cover releases and selected files. They cannot confirm service uptime or the freshness of weather data.</p>
+ <h3>Repository pipelines</h3><p>Needs attention shows repositories with failed steps, publication differences or unverified project checks. Totals cover the rows on screen. Use the link below the list to show every public repository. Issue and PR counts show open work. The named check is one release gate. Click a repository to inspect its triggers, specific runs, and branch tips. Stage results can refer to different commits.</p>
+ <h3>Tools project health</h3><p>Choose a project to see its latest runs, promotion PRs and published files. Healthy means its available release checks passed and the scheduled file comparisons matched. The Alpha tools share one publish job. N/A marks a stage or check that does not apply.</p>
+ <p>A failure takes priority over a running job, a file difference, a skipped step or an unverified result. A difference can occur while a release is catching up. Between scheduled comparisons, the board relies on the release job, which checks the live site itself. These checks cover releases and selected files. They cannot confirm service uptime or the freshness of weather data.</p>
  <p>Project rows show open work when a title prefix, label or branch path names the project. All open work counts toward the repository total. Issue and PR counts do not affect release health.</p>
  <h3>Tracing a change</h3><p>Search for a number such as <code>#222</code>, a full identifier such as <code>pierkeeper#817</code>, or a GitHub URL. All changes groups related work under its issue. Select an issue to switch between its PRs and commits. The list shows its most recent linked change.</p>
  <p>Links use references in PR titles, closing keywords and explicit references in PR or commit messages. Other mentions stay separate. Manually linked work without a text reference may be missing.</p>`
@@ -807,7 +822,7 @@ function help() {
   h += `<h3>Sources and limits</h3>
  <p>Commit ancestry comes from the history of development, staging and production. Bigboard checks the latest 40 Actions runs per repository, selected jobs, catalog preview runs, Railway deployment records and MacMillan’s published revisions. Older commits load gradually when GitHub permits more requests. An issue can stay open after a release. A published revision is not a current uptime check.</p>
  <p>Bigboard tracks release workflows. Scheduled data jobs, backups, editorial runs and manual test suites are available through the workflow links. GitHub search can lag behind a change.</p>
- <h3>Automatic updates</h3><p>GitHub Actions reconciles all public repositories on a ten-minute schedule. It saves changes immediately and reconfirms unchanged data hourly. Runs can start late. ${ext(GH + 'tools/actions/workflows/bigboard-sync.yml', 'Check sync runs')}</p>
+ <h3>Automatic updates</h3><p>GitHub Actions reconciles all public repositories on a schedule and after each Tools release. GitHub often runs the schedule hours apart. It saves changes immediately and reconfirms unchanged data hourly. Runs can start late. ${ext(GH + 'tools/actions/workflows/bigboard-sync.yml', 'Check sync runs')}</p>
  <p>While visible, the page also checks issues and PRs every two minutes and pushes every six minutes. It keeps the last good data locally if GitHub is unavailable. Public API limits are shared across your network.</p>
  <div class="links">${ext(GH.slice(0, -1), 'Town of Provincetown on GitHub')}</div>`
   show('About the data', h, 'about')
@@ -830,6 +845,11 @@ document.addEventListener('click', (e) => {
   if (!b) return
   const a = b.dataset
   if (a.view) filterPipelines(a.view)
+  else if (b.id === 'show-all') {
+    showAll = !showAll
+    overview()
+    $('show-all')?.focus({ preventScroll: true })
+  }
   else if (b.id === 'project-toggle') {
     const rows = $('tool-projects')
     rows.hidden = !rows.hidden

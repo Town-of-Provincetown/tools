@@ -12,40 +12,42 @@
 
 ## Compare projects in Tools
 
-Select **6 projects** beside **tools** to expand the project list. Choose a row to inspect its checks, promotion PRs, published files and open work. Copy the page address to share the project. The repository totals count each issue and PR once. A project shows open work with a matching title prefix such as `Harbormaster Forecast:` or `[Bigboard]`, an exact project label or a matching branch path segment.
+Select **8 projects** beside **tools** to expand the project list. Choose a row to inspect its checks, promotion PRs, published files and open work. Copy the page address to share the project. The repository totals count each issue and PR once. A project shows open work with a matching title prefix such as `Harbormaster Forecast:` or `[Bigboard]`, an exact project label or a matching branch path segment.
 
-| Project | Release evidence | Files compared with each branch |
+| Project | Release evidence | Files compared with production |
 | --- | --- | --- |
-| Bid Manager and Lex Lean · Alpha | Shared build and promotion jobs | Each project’s own `revision.txt` against its directory ID |
-| Harbormaster Forecast · Alpha | Direct Alpha production checks and publish job for the exact production revision | Forecast and Wind and Tide redirect entry pages |
-| Water Level · GA | Protected development tests, promotion PRs and production approval | Water Level entry page |
-| Bigboard · Alpha | Shared build and promotion jobs with Bid Manager and Lex Lean | Directory ID in `revision.txt`, entry page, scripts and stylesheet |
-| Harbor Tools portal | Published from each branch | Entry page and catalog pin |
+| Bid Manager, Lex Lean and Public Code · Alpha | Direct Alpha checks and publish job | Each project's own `revision.txt` against its directory ID |
+| Harbormaster Forecast · Alpha | Direct Alpha checks and publish job | Forecast and Wind and Tide redirect entry pages |
+| Weather Station and Agents · Alpha | Direct Alpha checks and publish job | Entry page and main script |
+| Bigboard · Alpha | Direct Alpha checks and publish job | Directory ID in `revision.txt`, entry page, scripts and stylesheet |
+| Water Level · GA | Protected development tests, promotion PRs and production approval | Water Level entry page, on all three branches |
 
-[Town release policy #5](https://github.com/Town-of-Provincetown/.github/pull/5) covers Forecast and its redirect. The [Direct Alpha workflow](../.github/workflows/pages.yml) preserves existing development and staging previews. Those environments show N/A for the current Forecast release. A branch build, a merge alone or an older promotion cannot verify publication. The production push must pass both the build and publish jobs. Scheduled sync also compares both published entry pages with the production revision.
+The [Direct Alpha workflow](../.github/workflows/pages.yml) runs for every production change to an Alpha tool, and its publish job checks the live site. Bigboard uses the newest production run that is in the history of the branch. A later Water Level promotion or maintenance change does not remove that proof. Development and staging show N/A for Alpha tools. A branch build or a merge alone cannot verify publication.
 
 **Healthy** means all applicable results passed. A failure takes priority over running, differing, skipped or unverified results, in that order. **Differs** can mean publication is still catching up. An HTTP 404 for an expected file is a failure. An unavailable comparison is unverified. **N/A** excludes an inapplicable check or environment from the comparison.
 
-The scheduled sync compares public Pages files with the exact Git trees for the three branch tips. No extra browser requests are required. Until the first snapshot with comparisons arrives, the five managed tools use their workflow records alone. A newer branch or release invalidates the corresponding file comparison until the next sync. Open work, service uptime and the freshness of external feeds do not determine release health.
+The scheduled sync compares public Pages files with the exact Git trees for the three branch tips. No extra browser requests are required. A newer branch or release invalidates the corresponding file comparison. Until the next sync, each tool uses its release job alone, because that job checks the live files. Open work, service uptime and the freshness of external feeds do not determine release health.
 
 ## How Bigboard identifies a release
 
 | Repository | Evidence |
 | --- | --- |
-| pierkeeper | Railway deployment statuses per environment and the development health check |
-| macmillan | Pages promotion jobs and the revision served by each environment |
-| design-system | Workshop tests and the individual Pages verification steps |
-| tools | Alpha jobs and successful tool-specific promotion runs matched to the corresponding PRs and source revisions |
-| lex | Reader tests and the three Railway deployment jobs, with the Pages reader shown separately |
+| pierkeeper | Railway deployment statuses per environment and the development health check. When Railway skips a commit, the changed files must all be documentation or workflows |
+| macmillan | The revision served by each environment |
+| design-system | Workshop checks and the production publish job. Development and staging keep their earlier Pages verification steps |
+| woodblock | Checks on the merged pull request and the production publish job |
+| .github | Procedure checks. It has nothing to publish, so its environments show N/A |
+| tools | The Direct Alpha publish job, and successful Water Level promotion runs matched to the corresponding PRs and source revisions |
+| lex | Checks and the Railway deployment jobs, with the Pages reader shown separately |
 | data-catalog | Development and staging preview artifacts and the production Pages workflow |
 
 **Deployed** means the exact commit has a successful publication record. **Included** means the commit is an ancestor of a verified revision. Later changes can revert its effects. **By tool** applies only to the selected paths. **Preview** identifies a bundle. **Branch only** confirms commit ancestry without a matching publication record. A dash means there is insufficient evidence.
 
-Bigboard discovers public repositories in the organization. Newly discovered repositories show their branch history until their workflows are mapped in `assets/github.js`. The board considers the 40 most recent Actions runs per repository, selected jobs, additional catalog preview runs and recent deployment records. It fills in older commit history as the request allowance permits. Environment results can refer to different commits. They describe deployment attempts and history. Service uptime requires a separate check.
+Bigboard discovers public repositories in the organization. The board first shows the finished public tools listed in `shown` in `assets/github.js`. **Show more repositories** below the list adds the rest, including new repositories and the old Harbor Tools portal. Search covers every public repository, and the failed step count includes them. To add a new tool to the first view, map its workflow and add its name to `shown`. Until its workflow is mapped, a repository shows its branch history. Hiding a row does not change who can see the repository on GitHub. The board considers the 40 most recent Actions runs per repository, selected jobs, additional catalog preview runs and recent deployment records. It fills in older commit history as the request allowance permits. Environment results can refer to different commits. They describe deployment attempts and history. Service uptime requires a separate check.
 
 ## Automatic refresh and recovery
 
-The [Sync Bigboard workflow](https://github.com/Town-of-Provincetown/tools/actions/workflows/bigboard-sync.yml) runs on the production branch every ten minutes, even when no browser is open. GitHub can delay scheduled starts. The job reconciles public issues, PRs and release records, including the tool workflows that might otherwise be crowded out by sync runs. It uses the job token, omits raw issue bodies and PR descriptions, and never writes credentials to the snapshot.
+The [Sync Bigboard workflow](https://github.com/Town-of-Provincetown/tools/actions/workflows/bigboard-sync.yml) runs on the production branch on a schedule and after each Tools release, even when no browser is open. The schedule asks for a run every ten minutes. GitHub often starts these runs hours apart. The job reconciles public issues, PRs and release records, including the tool workflows that might otherwise be crowded out by sync runs. It uses the job token, omits raw issue bodies and PR descriptions, and never writes credentials to the snapshot.
 
 Each successful change updates `snapshot.json` on the separate [bigboard-cache branch](https://github.com/Town-of-Provincetown/tools/tree/bigboard-cache). If nothing changes the workflow reconfirms the snapshot hourly. A failed read leaves the previous file intact. Check the workflow run log for errors and use **Run workflow** on production to retry. Cache publication never triggers a Pages deployment.
 
@@ -63,10 +65,6 @@ The receiver verifies the HMAC of the exact request bytes, filters out private r
 
 ## Maintenance
 
-Push dashboard changes to `development`. The Tools Alpha workflow checks Bigboard and publishes the same entry page, assets and revision marker to development, staging and production in order. It verifies each site before advancing. Pages excludes the receiver, sync command, tests and this README. The Railway receiver has its own deployment.
-
-To trace a protected branch update, open **Promote Alpha** and follow the controller link in the verification step. The Tools release app checks the pending commit against the approved Alpha directories and the matching staging or production check.
-
-If a check links back to itself, look up its `external_id` in the GitHub Checks API. The first part is the publisher run ID and the second is the previous branch commit. A successful check alone does not prove that the branch advanced.
+Start an `alpha/<topic>` branch from production and open a production PR. After the merge, Direct Alpha checks Bigboard and publishes the entry page, assets and revision marker to production. Pages excludes the receiver, sync command, tests and this README. The Railway receiver has its own deployment.
 
 Run `node --test bigboard/tests/*.test.cjs` from the repository root with Node 22 or newer to check evidence mapping, public API pagination, refresh and failure recovery using local fixtures.

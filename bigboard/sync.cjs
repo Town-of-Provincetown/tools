@@ -72,13 +72,14 @@ async function checkPages(api, gates, read = fetch) {
     if (tree.truncated) throw Error('Incomplete Tools tree')
     const ids = new Map(tree.tree.map(({ path, sha }) => [path, sha]))
     const checks = {}
-    for (const { id, files } of Bigboard.projects) {
-      if (id === 'bigboard' && !ids.has(id)) {
+    for (const { id, files, direct, sources = {} } of Bigboard.projects) {
+      // Direct Alpha tools have no release on the other branches.
+      if (direct && i !== 2) {
         checks[id] = { state: 'na' }
         continue
       }
       const matches = await Promise.all(
-        files.map((file) => compare(file, ids.get(file.replace(/\/revision\.txt$/, '')), i)),
+        files.map((file) => compare(file, ids.get(sources[file] || file.replace(/\/revision\.txt$/, '')), i)),
       )
       checks[id] = Bigboard.worst(matches)
     }

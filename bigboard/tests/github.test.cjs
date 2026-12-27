@@ -97,7 +97,6 @@ test('a successful scoped tools promotion only follows matching promotion PRs', 
     pulls,
     {},
     () => null,
-    () => null,
   )
   const locate = B.locator(p, {})
   assert.equal(locate(c), 'TTT')
@@ -128,6 +127,127 @@ test('Railway deployments are scoped to the right environment and retain the pre
   assert.equal(locate(c), 'R--')
   assert.equal(locate(a), 'IBB')
   assert.equal(locate(b), 'DBB')
+})
+
+test('a commit that Railway skips stays verified only when no application file changed', async () => {
+  const load = (files, extra = {}, previous = null) => {
+    const calls = []
+    const api = {
+      get: async (path) => {
+        calls.push(path)
+        if (path.includes('deployments?'))
+          return [
+            { id: 1, environment: 'pierkeeper / production', sha: c },
+            { id: 2, environment: 'pierkeeper / production', sha: b },
+          ]
+        if (path.includes('/1/statuses')) return [{ state: 'inactive', created_at: now }]
+        if (path.includes('/2/statuses')) return [{ state: 'success', created_at: now }]
+        if (path.endsWith(`compare/${b}...${c}`))
+          return { status: 'ahead', files: files.map((filename) => ({ filename })), ...extra }
+        assert.fail(path)
+      },
+    }
+    return B.pipeline(api, 'pierkeeper', [null, null, c], [], {}, {}, previous, {}).then((p) => ({ p, calls }))
+  }
+  const { p } = await load(['.github/workflows/alpha.yml', 'docs/a.txt', 'README.md'])
+  assert.equal(p.gates[2].state, 'ok')
+  assert.match(p.gates[2].note, new RegExp('still runs ' + b.slice(0, 7)))
+  // Later reads reuse the proof and keep the explanation.
+  const again = await load([], {}, p)
+  assert.equal(again.p.gates[2].state, 'ok')
+  assert.equal(again.p.gates[2].note, p.gates[2].note)
+  assert.equal(again.calls.length, 1)
+  for (const [files, extra] of [
+    [['README.md', 'web/src/app.ts']],
+    [[]],
+    [['README.md'], { status: 'diverged' }],
+    [[], { files: [{ filename: 'docs/a.go', previous_filename: 'backend/a.go' }] }],
+  ])
+    assert.equal((await load(files, extra)).p.gates[2].state, 'branch')
+})
+
+const merged = (head) => ({ 'x#1': { merged: now, sha: c, head } })
+const release = (id, file, event, head_sha, extra = {}) => ({
+  id,
+  file,
+  event,
+  head_sha,
+  name: 'Release',
+  head_branch: event === 'push' ? 'production' : 'alpha/topic',
+  status: 'completed',
+  conclusion: 'success',
+  ...extra,
+})
+const jobAPI = (rows) => ({
+  remaining: () => 60,
+  get: async (path) => ({
+    jobs: Object.entries(rows[path.match(/runs\/(\d+)\/jobs/)[1]] || {}).map(([name, conclusion], id) => ({
+      name,
+      id,
+      conclusion,
+      status: 'completed',
+      completed_at: now,
+    })),
+  }),
+})
+const label = 'Alpha production checks'
+
+test('WoodBlock is verified by its publish job and by the checks on the merged pull request', async () => {
+  const runs = [
+    release(1, 'alpha.yml', 'push', c),
+    // An automatic release note has an empty pull request run and a real one.
+    release(2, 'alpha.yml', 'pull_request', a, { conclusion: 'failure' }),
+    release(3, 'alpha.yml', 'workflow_dispatch', a),
+  ]
+  const read = (publish) =>
+    B.pipeline(
+      jobAPI({ 1: { publish, [label]: 'skipped' }, 3: { [label]: 'success', publish: 'skipped' } }),
+      'woodblock', [b, b, c], runs, merged(a), {}, null, {},
+    )
+  const p = await read('success')
+  assert.deepEqual(p.gates.map((g) => g.state), ['na', 'na', 'ok'])
+  assert.equal(p.gates[2].verified, c)
+  assert.equal(p.ci.state, 'ok')
+  assert.match(p.ci.link, /runs\/3\/job/)
+  assert.equal(B.locator(p, {})(c), '--D')
+  assert.equal((await read('failure')).gates[2].state, 'failed')
+  const unpublished = await B.pipeline(jobAPI({}), 'woodblock', [b, b, c], [], merged(a), {}, null, {})
+  assert.equal(unpublished.gates[2].state, 'branch')
+})
+
+test('direct production releases replace the older promoted revision', async () => {
+  const design = await B.pipeline(
+    jobAPI({ 1: { publish: 'success' }, 2: { [label]: 'success' } }),
+    'design-system', [b, b, c],
+    [release(1, 'alpha.yml', 'push', c), release(2, 'alpha.yml', 'pull_request', a)],
+    merged(a), {}, null, {},
+  )
+  assert.equal(design.gates[2].verified, c)
+  assert.equal(design.ci.sha, a)
+  const lex = await B.pipeline(
+    jobAPI({ 1: { [label]: 'success', 'deploy-production': 'failure' } }),
+    'lex', [b, b, c], [release(1, 'ci.yml', 'push', c)], {}, {}, null, {},
+  )
+  assert.equal(lex.ci.state, 'ok')
+  assert.equal(lex.gates[2].state, 'failed')
+})
+
+test('a quiet branch keeps its proof after its run leaves the recent list', async () => {
+  const api = jobAPI({ 1: { publish: 'success' } })
+  const previous = await B.pipeline(
+    api, 'design-system', [null, null, c], [release(1, 'alpha.yml', 'push', c)], {}, {}, null, {},
+  )
+  const read = (head) => B.pipeline(api, 'design-system', [null, null, head], [], {}, {}, previous, {})
+  assert.equal((await read(c)).gates[2].state, 'ok')
+  assert.equal((await read(b)).gates[2].state, 'branch')
+})
+
+test('the shared rules repository reports its checks and has nothing to publish', async () => {
+  const p = await B.pipeline(
+    jobAPI({}), '.github', [b, b, c], [release(1, 'procedure.yml', 'push', c)], {}, {}, null, {},
+  )
+  assert.equal(p.ci.state, 'ok')
+  assert.deepEqual(p.gates.map((g) => g.state), ['na', 'na', 'na'])
 })
 
 test('Lex records failed and skipped jobs independently from tests and the Pages reader', async () => {
