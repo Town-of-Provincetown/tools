@@ -14,7 +14,7 @@ PICTURE: the water-level line itself, observed solid, forecast dashed, tide pred
 COLOUR and TYPE: white plot, navy observed, violet forecast, teal prediction, NWS flood colours; Inter.
 LAYOUT: fills the window: title row, figures, chart, range navigator with zoom buttons, footnote.
 */
-:root{color-scheme:light dark;--bg:light-dark(#fff,#10141c);--ink:light-dark(#14181f,#e6e9ef);--mute:light-dark(#5b6472,#9aa3b2);--grid:light-dark(#e3e7ee,#262d3a);--obs:light-dark(#1d3fb8,#7fa2ff);--fc:light-dark(#8a2be2,#c79bff);--pr:light-dark(#0b7a75,#5eead4);--now:light-dark(#9aa3b2,#5b6472);--tu:light-dark(#b4530a,#f0883e)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10141c);--ink:light-dark(#14181f,#e6e9ef);--mute:light-dark(#5b6472,#9aa3b2);--grid:light-dark(#e3e7ee,#262d3a);--obs:light-dark(#1d3fb8,#7fa2ff);--fc:light-dark(#8a2be2,#c79bff);--pr:light-dark(#0b7a75,#5eead4);--now:light-dark(#9aa3b2,#5b6472);--tu:light-dark(#b4530a,#f0883e);--run-old:light-dark(#f0c987,#5c4526);--run-mid:light-dark(#e07a2c,#c0641f);--run-new:light-dark(#8a1a0c,#ffd18a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
@@ -60,7 +60,7 @@ html{scrollbar-color:var(--mute) var(--grid)}
 #runs :focus-visible{outline:2px solid var(--obs);outline-offset:1px}
 #runs .bar{gap:8px 10px}
 #runs svg .lab{font-size:11px;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:3px}
-.leg .ramp{height:3px;border:0;width:40px;background:linear-gradient(90deg,color-mix(in oklab,var(--fc) 30%,var(--bg)),var(--fc))}
+.leg .ramp{height:8px;border:0;border-radius:4px;width:110px;margin:0 8px;background:linear-gradient(90deg in oklab,var(--run-old),var(--run-mid),var(--run-new))}
 .scroll{overflow-x:auto;margin-top:8px}
 #runs table{border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
 #runs caption{text-align:left;color:var(--mute);padding-bottom:4px}

@@ -1,7 +1,7 @@
 // The "Every run" view: one high tide, every forecast run that covered it, and how far off each one was.
 import { FIRST_RUN, GAUGE_URL, TUNED_LABEL, nearestHigh, segments } from './forecast-runs.mjs';
 
-const HOUR = 3600e3, DAY = 24 * HOUR, SIDE = 9 * HOUR, SEARCH = 4 * DAY;
+const HOUR = 3600e3, DAY = 24 * HOUR, SIDE = 9 * HOUR, SEARCH = 4 * DAY, LONGEST = 72;
 const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const clamp = (v, a, b) => Math.min(Math.max(v, a), b);
 const feet = v => (v === null ? 'n/a' : v.toFixed(1) + ' ft');
@@ -29,12 +29,18 @@ export function createRunsView(root, source, cats, zone) {
   <h2 id="rhead" aria-live="polite">Loading forecast runs…</h2>
   <div class="bar"><span class="wb-choices" id="rkind" data-kind="range" role="group" aria-label="Forecast to show"><button type="button" data-k="official" aria-pressed="true">NWPS forecast</button><button type="button" data-k="tuned" aria-pressed="false">${TUNED_LABEL}</button></span></div>
   <div class="fig" id="rfig"><svg id="rs" role="img" aria-label="Every forecast run for this tide beside the observed level. The table below holds the same runs."></svg><div class="tip" id="rtip"></div></div>
-  <div class="leg"><span><i style="border-color:var(--obs);border-top-width:4px"></i>Observed at the pier</span><span><i class="ramp"></i>Forecast runs, older to newer</span><span><i style="border-color:var(--pr);border-top-style:dotted"></i>Tide table (no surge)</span></div>
+  <div class="leg"><span><i style="border-color:var(--obs);border-top-width:4px"></i>Observed at the pier</span><span class="rampkey">Forecast issued: 3 days before<i class="ramp"></i>just before high tide</span><span><i style="border-color:var(--pr);border-top-style:dotted"></i>Tide table (no surge)</span></div>
   <div class="scroll"><table id="rtable"></table></div>
   <div id="racc"></div>
   <div class="foot">Observed: <a href="${GAUGE_URL}" target="_blank" rel="noopener">USGS MacMillan Pier gauge</a>, converted to MLLW by the Town. Recent readings are provisional. Forecasts: NOAA National Water Prediction Service. Runs from before this page began saving them: <a href="https://mesonet.agron.iastate.edu/request/hml.php" target="_blank" rel="noopener">Iowa Environmental Mesonet</a>. Tide table: NOAA CO-OPS. The tuned forecast is Town guidance, not an official forecast. It takes out part of the average miss at the last four high tides.</div>`;
 
-  const shade = i => { const n = chart.runs.length; return `color-mix(in oklab,var(--fc) ${n < 2 ? 100 : Math.round(30 + 70 * i / (n - 1))}%,var(--bg))`; };
+  // Color and width follow the hours before this high tide, so they mean the same thing on every tide.
+  const age = issued => clamp((high.at - issued) / (LONGEST * HOUR), 0, 1);
+  const shade = issued => {
+    const part = 2 * age(issued), [from, to] = part < 1 ? ['new', 'mid'] : ['mid', 'old'];
+    return `color-mix(in oklab,var(--run-${to}) ${Math.round(100 * (part < 1 ? part : part - 1))}%,var(--run-${from}))`;
+  };
+  const thick = issued => (3.5 - 2 * age(issued)).toFixed(1);
 
   function fail(message) {
     high = null; chart = null; geo = null;
@@ -77,7 +83,7 @@ export function createRunsView(root, source, cats, zone) {
 
   function table() {
     const cell = f => `<td>${feet(f.ft)}</td><td>${missText(f.miss)}</td>`;
-    const rows = high.runs.map((r, i) => `<tr tabindex="0" data-i="${r.issued}"${r.issued === picked ? ' class="on"' : ''}><td>${chart ? `<i class="chip" style="background:${shade(Math.max(0, chart.runs.findIndex(x => x.issued === r.issued)))}"></i>` : ''}${esc(fRun.format(r.issued))}</td><td>${Math.round(r.hours)}</td>${cell(r.official)}${cell(r.tuned)}</tr>`).reverse();
+    const rows = high.runs.map((r, i) => `<tr tabindex="0" data-i="${r.issued}"${r.issued === picked ? ' class="on"' : ''}><td><i class="chip" style="background:${shade(r.issued)}"></i>${esc(fRun.format(r.issued))}</td><td>${Math.round(r.hours)}</td>${cell(r.official)}${cell(r.tuned)}</tr>`).reverse();
     el('rtable').innerHTML = `<caption>Each run's high for this tide, newest first</caption><thead><tr><th scope="col" rowspan="2">Issued (Eastern)</th><th scope="col" rowspan="2">Hours before</th><th scope="colgroup" colspan="2">NWPS forecast</th><th scope="colgroup" colspan="2">${TUNED_LABEL}</th></tr><tr><th scope="col">High</th><th scope="col">Miss</th><th scope="col">High</th><th scope="col">Miss</th></tr></thead><tbody>${rows.join('') || '<tr><td colspan="6">No run covered this tide.</td></tr>'}</tbody>`;
   }
 
@@ -100,9 +106,9 @@ export function createRunsView(root, source, cats, zone) {
     g += '<g clip-path="url(#rcp)" fill="none" stroke-linejoin="round">';
     if (tides.length) g += `<path d="${path(inside(tides))}" stroke="var(--pr)" stroke-width="2" stroke-dasharray="1.5 3.5" stroke-linecap="round"/>`;
     const on = runs.findIndex(r => r.issued === picked);
-    lines.forEach((a, i) => { if (a.length && i !== on) g += `<path d="${path(a)}" stroke="${shade(i)}" stroke-width="2"${on >= 0 ? ' opacity=".35"' : ''}/>`; });
+    lines.forEach((a, i) => { if (a.length && i !== on) g += `<path d="${path(a)}" stroke="${shade(runs[i].issued)}" stroke-width="${thick(runs[i].issued)}"${on >= 0 ? ' opacity=".35"' : ''}/>`; });
     for (const a of segments(inside(gauge), 30 * 60e3)) g += `<path d="${path(a)}" stroke="var(--bg)" stroke-width="7"/><path d="${path(a)}" stroke="var(--obs)" stroke-width="4"/>`;
-    if (on >= 0 && lines[on].length) g += `<path d="${path(lines[on])}" stroke="var(--bg)" stroke-width="6"/><path d="${path(lines[on])}" stroke="var(--fc)" stroke-width="3"/>`;
+    if (on >= 0 && lines[on].length) g += `<path d="${path(lines[on])}" stroke="var(--bg)" stroke-width="6"/><path d="${path(lines[on])}" stroke="${shade(picked)}" stroke-width="5"/>`;
     svg.innerHTML = g + `</g><rect x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${H - m.t - m.b}" fill="none" stroke="var(--mute)" stroke-width=".8"/>`;
   }
 
