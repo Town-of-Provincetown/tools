@@ -8,34 +8,16 @@
     {
       "id": "home",
       "name": "Timeline",
-      "description": "Measured and forecast wind, water level, temperature, rain and pressure",
+      "description": "Measured and forecast wind, water level, temperature, rain and pressure, from 30 days back to 7 days ahead",
       "keywords": [
         "forecast",
         "gusts",
         "storm",
         "tide",
         "rain",
-        "barometer"
-      ]
-    },
-    {
-      "id": "calendar",
-      "name": "Wind calendar",
-      "description": "Strongest gust each hour, past 30 days",
-      "keywords": [
-        "gusts",
-        "storms"
-      ]
-    },
-    {
-      "id": "history",
-      "name": "History",
-      "description": "Past readings, daily table and CSV download",
-      "keywords": [
-        "weather history",
-        "csv",
-        "daily",
-        "temperature"
+        "barometer",
+        "history",
+        "csv"
       ]
     }
   ]

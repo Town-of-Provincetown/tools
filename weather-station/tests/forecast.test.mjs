@@ -1,8 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DAY, HOUR } from '../weather.mjs';
-import { NAVD88_TO_MLLW, highs, hours, makeForecast, outlook, parseAlerts, parseGauge, parseGrid, parseModels, parseNoaa, parseTide, sun } from '../forecast.mjs';
-import { gustHours } from '../timeline.mjs';
+import { joinObserved, NAVD88_TO_MLLW, hours, makeForecast, matchTuned, outlook, parseAlerts, parseGauge, parseGrid, parseModels, parseNoaa, parseTide, parseTuned, sun, tideTurns, turns } from '../forecast.mjs';
 
 const T = s => Date.parse(s);
 const near = (a, b, d = 1e-6) => assert.ok(Math.abs(a - b) <= d, `${a} is not within ${d} of ${b}`);
@@ -46,15 +45,45 @@ test('water levels share one datum and skip missing values', () => {
   const rows = parseGauge({ features: [g('5.00'), g('9.00', 'another'), g(null)] });
   assert.equal(rows.length, 1);
   near(rows[0].level, 5 + NAVD88_TO_MLLW);
-  assert.deepEqual(parseNoaa({ data: [{ validTime: '2026-12-27T12:00:00Z', primary: -999 }, { validTime: '2026-12-27T13:00:00Z', primary: 7 }] }), [{ t: T('2026-12-27T13:00:00Z'), level: 7 }]);
+  assert.deepEqual(parseNoaa({ issuedTime: '2026-12-27T09:05:00Z', data: [{ validTime: '2026-12-27T12:00:00Z', primary: -999 }, { validTime: '2026-12-27T13:00:00Z', primary: 7 }] }), [{ t: T('2026-12-27T13:00:00Z'), level: 7, issued: T('2026-12-27T09:05:00Z') }]);
   assert.deepEqual(parseTide({ predictions: [{ t: '2026-12-27 12:15', v: '3.500' }] }), [{ t: T('2026-12-27T12:15:00Z'), level: 3.5 }]);
 });
 
-test('highs ignore the ends of the series and count a flat top once', () => {
-  const tide = Array.from({ length: 30 }, (_, i) => ({ t: i * HOUR, level: 5 + 5 * Math.cos((i - 12.5) / 12.4 * 2 * Math.PI) }));
-  assert.deepEqual(highs(tide).map(p => p.t / HOUR), [12, 25]);
-  assert.deepEqual(highs(tide.slice(12, 20)), []);
-  assert.deepEqual(highs([]), []);
+const wave = (from, to, step, peak, top = 10) => Array.from({ length: Math.round((to - from) / step) + 1 }, (_, i) => from + i * step).map(h => ({ t: h * HOUR, level: top / 2 + top / 2 * Math.cos((h - peak) / 12.4 * 2 * Math.PI) }));
+
+test('highs and lows ignore the ends of the series, and hourly points still give the time between them', () => {
+  const tide = wave(0, 30, 1, 12.4);
+  assert.deepEqual(turns(tide).map(p => p.t / HOUR).map(h => +h.toFixed(1)), [12.4, 24.8]);
+  assert.deepEqual(turns(tide, -1).map(p => p.t / HOUR).map(h => +h.toFixed(1)), [6.2, 18.6]);
+  assert.equal(turns(tide)[0].level, tide[12].level);
+  assert.deepEqual(turns(tide.slice(12, 20)), []);
+  assert.deepEqual(turns([]), []);
+  // A flat top in the gauge readings counts once, at its middle.
+  const flat = wave(0, 12, .1, 6).map(p => ({ ...p, level: Math.min(p.level, 9.9) }));
+  assert.equal(turns(flat).length, 1);
+  near(turns(flat)[0].t, 6 * HOUR, 5 * 60e3);
+});
+
+test('measured, forecast and tide-only water join into one set of highs', () => {
+  const observed = wave(0, 13, .1, 12.4, 12), forecast = wave(10, 34, 1, 12.4, 13), tide = wave(0, 60, .1, 12.4, 10);
+  const rows = tideTurns({ observed, forecast, tide });
+  assert.deepEqual(rows.map(p => [+(p.t / HOUR).toFixed(1), !!p.only]), [[12.4, false], [24.8, false], [37.2, true], [49.6, true]]);
+  near(rows[0].level, 12, .05); near(rows[1].level, 13, .1); near(rows[2].level, 10, .05);
+  assert.deepEqual(tideTurns({}), []);
+});
+
+test('the tuned forecast is the newest one, and shows only beside the NOAA forecast it came from', () => {
+  const doc = { version: 1, gauge: 'PVHM3', units: 'ft', datum: 'MLLW', runs: [
+    { issued_at: '2026-12-27T09:05:00Z', points: [['2026-12-28T20:00:00Z', 12.9, 12.96], ['2026-12-28T21:00:00Z', 12, null]] },
+    { issued_at: '2026-12-26T21:05:00Z', points: [['2026-12-28T20:00:00Z', 12.5, 12.6]] },
+  ] };
+  const tuned = parseTuned(doc), forecast = [{ t: T('2026-12-28T20:00:00Z'), level: 12.9, issued: T('2026-12-27T09:05:00Z') }];
+  assert.deepEqual(tuned, [{ t: T('2026-12-28T20:00:00Z'), level: 12.96, issued: T('2026-12-27T09:05:00Z') }]);
+  assert.equal(matchTuned(tuned, forecast).length, 1);
+  assert.deepEqual(matchTuned(tuned, [{ ...forecast[0], issued: T('2026-12-27T21:05:00Z') }]), []);
+  assert.deepEqual(matchTuned([], []), []);
+  assert.throws(() => parseTuned({ ...doc, datum: 'NAVD88' }), /unexpected form/);
+  near(outlook({ now: T('2026-12-27T19:00:00Z'), water: { forecast: [{ ...forecast[0], level: 13 }], tuned } }).tuned.level, 12.96);
 });
 
 test('the notice appears for alerts, strong wind or high water, and stays away otherwise', () => {
@@ -87,7 +116,7 @@ test('one failed source leaves the others working and keeps its last answer for 
     await f.refresh(start);
     assert.equal(f.get('tide', start).length, 1);
     assert.deepEqual(f.get('grid', start), []);
-    assert.equal(f.missing().length, 5);
+    assert.equal(f.missing().length, 7);
     up = false;
     await f.refresh(start + 7 * HOUR);
     assert.ok(f.missing().includes('the tide predictions'));
@@ -96,7 +125,19 @@ test('one failed source leaves the others working and keeps its last answer for 
   } finally { [console.error, console.warn] = log; }
 });
 
-test('the wind calendar keeps the strongest gust and gives midnight to the day that ended', () => {
-  const found = gustHours([{ t: T('2026-12-27T04:45:00Z'), gust: 20 }, { t: T('2026-12-27T05:00:00Z'), gust: 30 }, { t: T('2026-12-27T05:15:00Z'), gust: null }]);
-  assert.deepEqual([...found].map(([k, p]) => [k, p.gust]), [[`${T('2026-12-26T05:00:00Z')} 23`, 30]]);
+test('a gap in the gauge readings never passes for a high or a low', () => {
+  const rows = wave(0, 40, .1, 12.4).filter(p => p.t < 11 * HOUR || p.t > 17 * HOUR);
+  assert.deepEqual(turns(rows).map(p => +(p.t / HOUR).toFixed(1)), [24.8, 37.2]);
+});
+
+test('a month of gauge readings is quick to search for tides', () => {
+  const start = performance.now(), found = turns(wave(0, 24 * 31, .1, 6));
+  assert.equal(found.length, 60);
+  assert.ok(performance.now() - start < 250);
+});
+
+test('older water levels stop where the newest ones begin', () => {
+  const p = t => ({ t, level: t });
+  assert.deepEqual(joinObserved([p(1), p(2), p(3)], [p(2), p(4)]).map(q => q.t), [1, 2, 4]);
+  assert.deepEqual(joinObserved([p(1)], []).map(q => q.t), [1]);
 });
