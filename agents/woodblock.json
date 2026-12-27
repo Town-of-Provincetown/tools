@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "id": "agents",
+  "name": "Agents",
+  "description": "Connect an AI assistant to the Town's Data Catalog",
+  "entry": "./",
+  "sections": []
+}
