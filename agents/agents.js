@@ -19,7 +19,7 @@
     const button = e.target.closest('button')
     if (!button) return
     if (button.dataset.copy) copy(button, page.querySelector(button.dataset.copy).textContent)
-    else if (button.closest('.asks')) copy(button, button.closest('tr').querySelector('th').textContent)
+    else if (button.closest('#asks')) copy(button, button.closest('tr').querySelector('th').textContent)
     else if (button.closest('#apps')) {
       for (const b of button.parentElement.children) b.setAttribute('aria-pressed', b === button)
       for (const panel of page.querySelectorAll('[data-app]')) panel.hidden = panel.dataset.app !== button.value

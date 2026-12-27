@@ -6,7 +6,6 @@
 <title>Agents · Town of Provincetown</title>
 <link rel="stylesheet" href="/design-system/kit/v1/motion.css">
 <link rel="stylesheet" href="/design-system/kit/v1/kit.css">
-<link rel="stylesheet" href="agents.css">
 <script src="/design-system/system.js"></script>
 <script src="/design-system/kit/v1/tool.js" data-tool="agents"></script>
 <script defer src="/design-system/kit/v1/motion.js"></script>
@@ -18,23 +17,23 @@
   <div class="wb-heading"><div><h1>Connect your AI to Town data</h1>
     <p>Give your agent this address, or tell it to visit this webpage.</p></div></div>
 
-  <div class="ways">
-    <section>
+  <div class="wb-panels">
+    <section class="wb-panel">
       <h2>Server address</h2>
-      <code id="address">https://catalog-mcp-production-fe949265.up.railway.app/mcp</code>
+      <code class="wb-code" id="address">https://catalog-mcp-production-fe949265.up.railway.app/mcp</code>
       <button class="wb-button" data-kind="primary" data-copy="#address">Copy address</button>
-      <p>For Claude, ChatGPT, Gemini, Grok and Copilot. Steps are below.</p>
+      <p class="wb-muted">For Claude, ChatGPT, Gemini, Grok and Copilot. Steps are below.</p>
     </section>
-    <section>
+    <section class="wb-panel">
       <h2>This webpage</h2>
-      <code id="webpage">https://town-of-provincetown.github.io/tools/agents/</code>
+      <code class="wb-code" id="webpage">https://town-of-provincetown.github.io/tools/agents/</code>
       <button class="wb-button" data-kind="primary" data-copy="#webpage">Copy webpage link</button>
-      <p>For agents that can run commands, such as Claude Code.</p>
+      <p class="wb-muted">For agents that can run commands, such as Claude Code.</p>
     </section>
   </div>
 
   <div class="wb-split">
-    <section class="wb-stack connect">
+    <section class="wb-stack">
       <h2>Add it to your app</h2>
       <div class="wb-choices" id="apps" data-wb-slide role="group" aria-label="Your AI app">
         <button aria-pressed="true" value="claude">Claude</button>
@@ -43,34 +42,36 @@
         <button aria-pressed="false" value="grok">Grok</button>
         <button aria-pressed="false" value="copilot">Microsoft Copilot</button>
       </div>
+      <div class="wb-panes">
       <div data-app="claude">
         <a class="wb-button" href="https://claude.ai/customize/connectors" target="_blank" rel="noopener">Open Claude connectors <span aria-hidden="true">↗</span></a>
-        <ol><li>Choose <b>Add</b>, then <b>Add custom connector</b>.</li><li>Paste the server address and choose <b>Continue</b>.</li><li>Under Sign-in method, choose <b>No sign-in</b>. Then choose <b>Add</b>.</li></ol>
+        <ol class="wb-instructions"><li>Choose <b>Add</b>, then <b>Add custom connector</b>.</li><li>Paste the server address and choose <b>Continue</b>.</li><li>Under Sign-in method, choose <b>No sign-in</b>. Then choose <b>Add</b>.</li></ol>
         <p class="wb-muted">On a Team or Enterprise plan, an owner adds it once in Organization settings. Everyone else then chooses Connect.</p>
       </div>
       <div data-app="chatgpt" hidden>
         <a class="wb-button" href="https://chatgpt.com/plugins" target="_blank" rel="noopener">Open ChatGPT plugins <span aria-hidden="true">↗</span></a>
-        <ol><li>Choose the plus button, then <b>Add custom MCP server</b>.</li><li>Name it Provincetown Data Catalog and paste the server address.</li><li>For authentication, choose <b>No authentication</b>.</li><li>Accept the notice and choose <b>Create as a plugin</b>, then install it.</li><li>In a chat, type <b>@</b> and pick it.</li></ol>
+        <ol class="wb-instructions"><li>Choose the plus button, then <b>Add custom MCP server</b>.</li><li>Name it Provincetown Data Catalog and paste the server address.</li><li>For authentication, choose <b>No authentication</b>.</li><li>Accept the notice and choose <b>Create as a plugin</b>, then install it.</li><li>In a chat, type <b>@</b> and pick it.</li></ol>
         <p class="wb-muted">Use ChatGPT on the web. OpenAI lists this for Business, Enterprise and Edu plans, where an admin may need to add it. Other plans may not show it.</p>
       </div>
       <div data-app="gemini" hidden>
         <a class="wb-button" href="https://gemini.google.com/app" target="_blank" rel="noopener">Open Gemini <span aria-hidden="true">↗</span></a>
-        <ol><li>Open <b>Settings</b>, then <b>Connected Apps</b>. It may be under Personal Intelligence.</li><li>Under Custom apps, choose <b>Add a custom app</b>.</li><li>Paste the server address, choose <b>Next</b> and follow the prompts.</li><li>In a chat, type <b>@</b> and pick it.</li></ol>
+        <ol class="wb-instructions"><li>Open <b>Settings</b>, then <b>Connected Apps</b>. It may be under Personal Intelligence.</li><li>Under Custom apps, choose <b>Add a custom app</b>.</li><li>Paste the server address, choose <b>Next</b> and follow the prompts.</li><li>In a chat, type <b>@</b> and pick it.</li></ol>
         <p class="wb-muted">Add it on a computer with a personal Google account and History turned on. Work and school accounts can’t add one yet.</p>
       </div>
       <div data-app="grok" hidden>
         <a class="wb-button" href="https://grok.com/connectors" target="_blank" rel="noopener">Open Grok connectors <span aria-hidden="true">↗</span></a>
-        <ol><li>Choose <b>New Connector</b>, then <b>Custom</b>.</li><li>Paste the server address. No sign-in is needed.</li></ol>
+        <ol class="wb-instructions"><li>Choose <b>New Connector</b>, then <b>Custom</b>.</li><li>Paste the server address. No sign-in is needed.</li></ol>
         <p class="wb-muted">On a Business or Enterprise plan, a team admin adds it first.</p>
       </div>
       <div data-app="copilot" hidden>
         <a class="wb-button" href="https://admin.microsoft.com/" target="_blank" rel="noopener">Open Microsoft 365 admin center <span aria-hidden="true">↗</span></a>
-        <ol><li>Go to <b>Copilot</b>, <b>Connectors</b>, then the <b>Gallery</b> tab.</li><li>On Create a new connector, choose <b>Add</b>. Under Connect to MCP server, choose <b>Add</b> again.</li><li>Name it Provincetown Data Catalog, describe it, and paste the server address as the Base URL.</li><li>Leave the sign-in registration empty and choose <b>Save</b>.</li></ol>
+        <ol class="wb-instructions"><li>Go to <b>Copilot</b>, <b>Connectors</b>, then the <b>Gallery</b> tab.</li><li>On Create a new connector, choose <b>Add</b>. Under Connect to MCP server, choose <b>Add</b> again.</li><li>Name it Provincetown Data Catalog, describe it, and paste the server address as the Base URL.</li><li>Leave the sign-in registration empty and choose <b>Save</b>.</li></ol>
         <p class="wb-muted">This is for Microsoft 365 Copilot at work, and an IT admin has to do it. The personal Copilot app can’t add a server.</p>
+      </div>
       </div>
     </section>
 
-    <section class="wb-stack covers">
+    <section class="wb-stack">
       <h2>What it can look up</h2>
       <dl class="wb-facts">
         <dt>Harbor weather</dt><dd>Since July 2026</dd>
@@ -86,21 +87,21 @@
 
   <section class="wb-stack">
     <h2>Try asking</h2>
-    <table class="wb-table asks">
-      <thead><tr><th scope="col">Question</th><th scope="col">What the data says</th><th scope="col"><span class="hide">Copy</span></th></tr></thead>
+    <table class="wb-table" id="asks">
+      <thead><tr><th scope="col">Question</th><th scope="col">What the data says</th><th scope="col" aria-label="Copy"></th></tr></thead>
       <tbody>
-        <tr><th scope="row">What was the strongest gust at the harbor on Christmas Eve 2026?</th><td><b>59 knots</b> at 10:45 PM. Measured by the harbor station.</td><td><button class="wb-link">Copy</button></td></tr>
-        <tr><th scope="row">How high did the water get at MacMillan Pier on January 4, 2018?</th><td><b>9.77 ft NAVD88</b> at 12:45 PM. Measured by the USGS gauge.</td><td><button class="wb-link">Copy</button></td></tr>
-        <tr><th scope="row">When is low tide on the morning of July 4, 2027?</th><td><b>5:52 AM</b>, at 1.1 ft below MLLW. Predicted by NOAA.</td><td><button class="wb-link">Copy</button></td></tr>
-        <tr><th scope="row">How much do the wind forecasts for tomorrow disagree?</th><td>Each weather model’s number, and the gap between them.</td><td><button class="wb-link">Copy</button></td></tr>
+        <tr><th scope="row">What was the strongest gust at the harbor on Christmas Eve 2026?</th><td><span><b>59 knots</b> at 10:45 PM. Measured by the harbor station.</span></td><td class="wb-number"><button class="wb-link">Copy</button></td></tr>
+        <tr><th scope="row">How high did the water get at MacMillan Pier on January 4, 2018?</th><td><span><b>9.77 ft NAVD88</b> at 12:45 PM. Measured by the USGS gauge.</span></td><td class="wb-number"><button class="wb-link">Copy</button></td></tr>
+        <tr><th scope="row">When is low tide on the morning of July 4, 2027?</th><td><span><b>5:52 AM</b>, at 1.1 ft below MLLW. Predicted by NOAA.</span></td><td class="wb-number"><button class="wb-link">Copy</button></td></tr>
+        <tr><th scope="row">How much do the wind forecasts for tomorrow disagree?</th><td><span>Each weather model’s number, and the gap between them.</span></td><td class="wb-number"><button class="wb-link">Copy</button></td></tr>
       </tbody>
     </table>
     <p class="wb-muted">No key or sign-in. It reads public data and cannot change anything. Assistants can make mistakes. Ask yours for the time and source of any number you plan to use. Past the forecast range, an answer is the assistant’s own estimate.</p>
   </section>
 
-  <details class="reads">
-    <summary>Instructions for agents</summary>
-    <pre>Read-only MCP server for Provincetown Harbor: past weather and water levels, forecasts, tides,
+  <details class="wb-disclosure">
+    <summary><b>Instructions for agents</b></summary>
+    <div><pre class="wb-code">Read-only MCP server for Provincetown Harbor: past weather and water levels, forecasts, tides,
 and the Town's public datasets. No key and no sign-in.
 
 Address: https://catalog-mcp-production-fe949265.up.railway.app/mcp
@@ -140,7 +141,7 @@ If you can do neither, give the user the address and tell them to add it as a cu
 - Never mix NAVD88 and MLLW water levels.
 - Beyond the forecasts, any number is your own estimate. Say so, name the period you used, give a range.
 - Never fill a gap with a guess.
-- Times are Eastern.</pre>
+- Times are Eastern.</pre></div>
   </details>
 </main>
 </body>
