@@ -132,8 +132,11 @@ export function turns(points, side = 1, wait = 4 * HOUR) {
   const first = points[0].t, last = points.at(-1).t, found = [];
   points.forEach((p, i) => {
     if (p.t - first <= HOUR || last - p.t <= HOUR) return;
-    if (points.some(q => Math.abs(q.t - p.t) <= wait && (side * q.level > side * p.level || (q.level === p.level && q.t < p.t)))) return;
     const a = points[i - 1], b = points[i + 1];
+    // Beside a gap the real turn may be missing. Then look outward, which stops at once on a slope.
+    if (p.t - a.t > 1.5 * HOUR || b.t - p.t > 1.5 * HOUR) return;
+    for (let j = i - 1; j >= 0 && p.t - points[j].t <= wait; j--) if (side * points[j].level >= side * p.level) return;
+    for (let j = i + 1; j < points.length && points[j].t - p.t <= wait; j++) if (side * points[j].level > side * p.level) return;
     let at = p.t;
     if (b.t - p.t >= HOUR / 2 && p.t - a.t >= HOUR / 2) {
       // The top of the curve through this hour and its neighbors.
@@ -141,13 +144,17 @@ export function turns(points, side = 1, wait = 4 * HOUR) {
       const curve = (y2 / x2 - y0 / x0) / (x2 - x0), slope = y2 / x2 - curve * x2;
       if (curve * side < 0) at += Math.min(Math.max(-slope / (2 * curve), -HOUR), HOUR);
     } else {
-      const flat = points.filter(q => Math.abs(q.t - p.t) <= HOUR && Math.abs(q.level - p.level) <= .05);
+      const flat = [];
+      for (let j = i; j >= 0 && p.t - points[j].t <= HOUR; j--) if (Math.abs(points[j].level - p.level) <= .05) flat.push(points[j]);
+      for (let j = i + 1; j < points.length && points[j].t - p.t <= HOUR; j++) if (Math.abs(points[j].level - p.level) <= .05) flat.push(points[j]);
       at = flat.reduce((s, q) => s + q.t, 0) / flat.length;
     }
     found.push({ t: Math.round(at / (5 * MIN)) * 5 * MIN, level: p.level });
   });
   return found;
 }
+/** The older readings, then the newest ones where they begin. */
+export const joinObserved = (older, observed) => [...older.filter(p => !observed.length || p.t < observed[0].t), ...observed];
 /** Measured, then forecast, then tide only, as the highs or lows of one line. */
 export function tideTurns({ observed = [], forecast = [], tide = [] }, side = 1) {
   const from = observed.at(-1)?.t ?? -Infinity, joined = [...observed, ...forecast.filter(p => p.t > from)], end = joined.at(-1)?.t ?? -Infinity;
@@ -191,6 +198,8 @@ export const SOURCES = {
   alerts: { name: 'Weather Service alerts', every: 4 * MIN, load: async f => parseAlerts(await Promise.all(['point=42.0525,-70.1862', 'zone=ANZ231'].map(q => json(f, `https://api.weather.gov/alerts/active?${q}`)))) },
   models: { name: 'the weather models', every: 15 * MIN, load: loadModels },
   observed: { name: 'the measured water level', every: 6 * MIN, load: loadObserved },
+  // The slider's older days. They change little, so they load apart from the newest readings.
+  older: { name: 'the older water levels', every: 6 * HOUR, load: async (f, now) => some(parseGauge(await json(f, gauge(now - 31 * DAY, now))), 'The pier gauge') },
   forecast: { name: 'the water level forecast', every: 10 * MIN, load: async f => some(parseNoaa(await json(f, `${NWPS}/forecast`)), 'The water level forecast') },
   tuned: { name: 'the Provincetown-tuned forecast', every: 10 * MIN, load: async (f, now) => some(parseTuned(await json(f, `${RUNS}?start=${utc(now)}&end=${utc(now + DAY)}`)), 'The tuned forecast') },
   tide: { name: 'the tide predictions', every: 6 * HOUR, load: loadTide },
@@ -201,10 +210,10 @@ async function loadModels(f, now) {
   const files = await Promise.allSettled(wanted.map(d => json(f, `${MODELS}/runs/${d.dataset}/${d.current_run}/${d.layer}/harbor.json`)));
   return some(parseModels(files.filter(r => r.status === 'fulfilled').map(r => r.value), now), 'The weather models');
 }
+const gauge = (from, to) => `https://api.waterdata.usgs.gov/ogcapi/v1/collections/continuous/items?${new URLSearchParams({ monitoring_location_id: 'USGS-420259070105600', parameter_code: '00065', statistic_id: '00011', datetime: `${utc(from)}/${utc(to)}`, limit: '10000', skipGeometry: 'true', properties: 'time_series_id,time,value', f: 'json' })}`;
 async function loadObserved(f, now) {
   try {
-    const q = new URLSearchParams({ monitoring_location_id: 'USGS-420259070105600', parameter_code: '00065', statistic_id: '00011', datetime: `${utc(now - 26 * HOUR)}/${utc(now)}`, limit: '5000', skipGeometry: 'true', properties: 'time_series_id,time,value', f: 'json' });
-    return some(parseGauge(await json(f, `https://api.waterdata.usgs.gov/ogcapi/v1/collections/continuous/items?${q}`)), 'The pier gauge');
+    return some(parseGauge(await json(f, gauge(now - 26 * HOUR, now))), 'The pier gauge');
   } catch (e) {
     // NOAA republishes the same gauge, so it can stand in.
     console.warn(e);
@@ -213,7 +222,7 @@ async function loadObserved(f, now) {
 }
 async function loadTide(f, now) {
   const day = t => utc(t).slice(0, 10).replaceAll('-', '');
-  const q = new URLSearchParams({ product: 'predictions', station: '8446121', datum: 'MLLW', units: 'english', time_zone: 'gmt', format: 'json', interval: '15', begin_date: day(now - 2 * DAY), end_date: day(now + 7 * DAY) });
+  const q = new URLSearchParams({ product: 'predictions', station: '8446121', datum: 'MLLW', units: 'english', time_zone: 'gmt', format: 'json', interval: '15', begin_date: day(now - 31 * DAY), end_date: day(now + 8 * DAY) });
   return some(parseTide(await json(f, `https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?${q}`)), 'The tide predictions');
 }
 

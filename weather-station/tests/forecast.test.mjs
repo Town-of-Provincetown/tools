@@ -1,8 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DAY, HOUR } from '../weather.mjs';
-import { NAVD88_TO_MLLW, hours, makeForecast, matchTuned, outlook, parseAlerts, parseGauge, parseGrid, parseModels, parseNoaa, parseTide, parseTuned, sun, tideTurns, turns } from '../forecast.mjs';
-import { gustHours } from '../timeline.mjs';
+import { joinObserved, NAVD88_TO_MLLW, hours, makeForecast, matchTuned, outlook, parseAlerts, parseGauge, parseGrid, parseModels, parseNoaa, parseTide, parseTuned, sun, tideTurns, turns } from '../forecast.mjs';
 
 const T = s => Date.parse(s);
 const near = (a, b, d = 1e-6) => assert.ok(Math.abs(a - b) <= d, `${a} is not within ${d} of ${b}`);
@@ -117,7 +116,7 @@ test('one failed source leaves the others working and keeps its last answer for 
     await f.refresh(start);
     assert.equal(f.get('tide', start).length, 1);
     assert.deepEqual(f.get('grid', start), []);
-    assert.equal(f.missing().length, 6);
+    assert.equal(f.missing().length, 7);
     up = false;
     await f.refresh(start + 7 * HOUR);
     assert.ok(f.missing().includes('the tide predictions'));
@@ -126,7 +125,19 @@ test('one failed source leaves the others working and keeps its last answer for 
   } finally { [console.error, console.warn] = log; }
 });
 
-test('the wind calendar keeps the strongest gust and gives midnight to the day that ended', () => {
-  const found = gustHours([{ t: T('2026-12-27T04:45:00Z'), gust: 20 }, { t: T('2026-12-27T05:00:00Z'), gust: 30 }, { t: T('2026-12-27T05:15:00Z'), gust: null }]);
-  assert.deepEqual([...found].map(([k, p]) => [k, p.gust]), [[`${T('2026-12-26T05:00:00Z')} 23`, 30]]);
+test('a gap in the gauge readings never passes for a high or a low', () => {
+  const rows = wave(0, 40, .1, 12.4).filter(p => p.t < 11 * HOUR || p.t > 17 * HOUR);
+  assert.deepEqual(turns(rows).map(p => +(p.t / HOUR).toFixed(1)), [24.8, 37.2]);
+});
+
+test('a month of gauge readings is quick to search for tides', () => {
+  const start = performance.now(), found = turns(wave(0, 24 * 31, .1, 6));
+  assert.equal(found.length, 60);
+  assert.ok(performance.now() - start < 250);
+});
+
+test('older water levels stop where the newest ones begin', () => {
+  const p = t => ({ t, level: t });
+  assert.deepEqual(joinObserved([p(1), p(2), p(3)], [p(2), p(4)]).map(q => q.t), [1, 2, 4]);
+  assert.deepEqual(joinObserved([p(1)], []).map(q => q.t), [1]);
 });

@@ -48,13 +48,18 @@ a{color:inherit;text-underline-offset:2px}
 #outlook b{margin-right:8px}
 [hidden]{display:none!important}
 .wb-choices{display:flex;flex-wrap:wrap;gap:3px}
-#tabs{width:fit-content;margin-bottom:18px}
 .wb-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 24px;margin-bottom:8px}
 .wb-heading h2{font-size:16px}
 /* The readings, days and hours stay in view while the charts scroll. The height is fixed so nothing jumps. */
+.zoom{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
+#shown{margin:0}
+.range{height:60px;margin:0 0 6px;touch-action:pan-y;user-select:none;-webkit-user-select:none;background:var(--bg);border-radius:4px}
+.range svg{display:block;width:100%;height:60px}
+.range text{font-size:11px}
+#measured{margin-top:18px}
+summary{cursor:pointer;font-weight:650;width:fit-content;padding:6px 0}
 .pin{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--grid)}
-.read{display:grid;grid-template-columns:minmax(186px,1.7fr) repeat(7,1fr);gap:4px 12px;height:50px;padding:8px 0 6px;font-variant-numeric:tabular-nums}
-#timeline-view .read{grid-template-columns:repeat(7,1fr)}
+.read{display:grid;grid-template-columns:repeat(7,1fr);gap:4px 12px;height:50px;padding:8px 0 6px;font-variant-numeric:tabular-nums}
 .unseen{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
 .read>div{white-space:nowrap;overflow:hidden}
 .read span{display:block;font-size:12px;line-height:16px;color:var(--mute)}
@@ -72,44 +77,30 @@ a{color:inherit;text-underline-offset:2px}
 .units button::after{content:'';position:absolute;inset:-6px 0}
 .units button[aria-pressed=true]{background:var(--wb-tint);color:var(--ink);font-weight:650}
 .speed{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
-.head .units{margin-left:auto}
 .view .note{margin-top:12px;max-width:82ch}
 .view .late{color:var(--warn);font-weight:550}
-.bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:12px}
 button{font:inherit;font-size:13px;color:var(--ink);background:var(--bg);border:1px solid var(--grid);border-radius:6px;padding:4px 12px;min-height:34px;min-width:44px;cursor:pointer}
 button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-button:focus-visible,.plot:focus-visible,.tall:focus-visible,a:focus-visible{outline:2px solid var(--wind);outline-offset:2px}
-#csv{margin-left:auto}
-#charts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 22px;transition:opacity .15s}
-#charts.busy{opacity:.45}
-.chart:first-child{grid-column:1/-1}
-.head{display:flex;flex-wrap:wrap;gap:0 14px;align-items:baseline;min-height:21px}
-.key{color:var(--mute);font-size:13px;white-space:nowrap}
-.key i{display:inline-block;width:16px;border-top:2.5px solid;vertical-align:middle;margin-right:5px}
-.plot{position:relative;height:178px;touch-action:pan-y;border-radius:4px}
-.chart:first-child .plot{height:clamp(250px,38vh,380px)}
-.plot svg{position:absolute;inset:0;width:100%;height:100%}
+button:focus-visible,.range:focus-visible,summary:focus-visible,.tall:focus-visible,a:focus-visible{outline:2px solid var(--wind);outline-offset:2px}
+.range:focus-visible{outline-offset:-2px}
 svg text{font:12px Inter,system-ui,sans-serif;fill:var(--mute)}
 svg .halo{paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
 svg .name{fill:var(--ink);font-weight:550}
 svg .t{fill:var(--ink);font-weight:660;font-size:13px}
-.tip{position:absolute;top:4px;pointer-events:none;background:var(--bg);border:1px solid var(--grid);border-radius:6px;padding:5px 9px;font-size:13px;color:var(--mute);white-space:nowrap;box-shadow:0 2px 8px #0002;z-index:3}
-.tip[hidden]{display:none}
-.tip b{color:var(--ink);font-weight:650}
 .scroll{overflow-x:auto;margin-top:6px}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 th,td{text-align:right;padding:6px 10px;border-bottom:1px solid var(--grid);white-space:nowrap}
 th{font-weight:550;color:var(--mute);font-size:13px}
 th:first-child,td:first-child{text-align:left;padding-left:0}
-section section{margin-top:24px}
 td em{font-style:normal;color:var(--mute)}
 footer{color:var(--mute);font-size:13px;margin-top:14px;max-width:100ch}
 /* Inside WoodBlock the shell supplies the title and the page margins. */
 html[data-embed] .wrap{padding:0}
 html[data-embed] .now{margin-top:12px}
-@media(max-width:700px){.read{grid-template-columns:1.35fr repeat(3,1fr);gap:4px 8px;height:90px}.read b{font-size:14px}#timeline-view .read{grid-template-columns:repeat(4,1fr)}#calendar-view .read{height:50px}}
+@media(max-width:700px){.read{grid-template-columns:repeat(4,1fr);gap:4px 8px;height:90px}.read b{font-size:14px}}
+/* Where there is room, the slider stays in view above the readings. */
+@media(min-width:701px) and (min-height:760px){.range{position:sticky;top:0;z-index:2;margin:0;padding-bottom:6px;height:66px}.pin{top:66px}}
 @media(max-width:800px){.stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:860px){#charts{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:520px){
   .home{width:44px;height:44px;padding:0;justify-content:center}.home span{display:none}
   .wrap{padding:10px 10px 16px}
@@ -132,10 +123,9 @@ html[data-embed] .now{margin-top:12px}
     <div class="stats" id="stats"></div>
   </div>
   <div id="outlook" hidden></div>
-  <div class="wb-choices" id="tabs" role="group" aria-label="View" data-wb-slide><button type="button" data-view="timeline" aria-pressed="true">Timeline</button><button type="button" data-view="calendar" aria-pressed="false">Wind calendar</button><button type="button" data-view="history" aria-pressed="false">History</button></div>
-
   <section class="view" id="timeline-view">
-    <div class="wb-heading"><h2>Measured and forecast on one timeline</h2><div class="wb-choices" id="ahead" role="group" aria-label="Forecast length" data-wb-slide><button type="button" data-d="2" aria-pressed="true">Next 2 days</button><button type="button" data-d="5" aria-pressed="false">Next 5 days</button></div></div>
+    <div class="wb-heading"><h2>Measured and forecast on one timeline</h2><div class="zoom"><span class="sub" id="shown" role="status"></span><div class="wb-choices" id="zoom" role="group" aria-label="Zoom" data-wb-slide></div></div></div>
+    <div class="range" id="range" role="slider" tabindex="0" aria-label="Time shown. Use the left and right arrow keys to move it."></div>
     <div class="pin"><div class="read"></div><svg class="top" aria-hidden="true"></svg></div>
     <div class="lanes"><div class="tall busy" tabindex="0" role="img" aria-label="Wind, water level with flood levels, temperature, rain, pressure and cloud, measured for the past day and forecast ahead. Use the left and right arrow keys to read values."><svg></svg></div><div class="units" data-units="wind"></div><div class="units" data-units="temp"></div><div class="units" data-units="rain"></div><div class="units" data-units="pressure"></div></div>
     <div class="legend"></div>
@@ -143,30 +133,22 @@ html[data-embed] .now{margin-top:12px}
     <p class="note">Solid lines are measured and dashed lines are forecast. Wind, temperature, rain and cloud forecasts are from the National Weather Service. The orange band is how far apart the weather models are on gusts, so a wide band means less certainty. The pressure forecast is the middle of the same models.</p>
     <p class="note">Water level is not from our station. Measured levels are from the tide gauge on MacMillan Pier, read from USGS and converted to feet above mean lower low water. The shaded levels are the Weather Service's for this gauge: action 11.5 ft, minor flood 13, moderate 14 and major 15. The Surge Forecast and the Normal Prediction are from NOAA. The Normal Prediction is the tide alone, without the weather. The Provincetown-tuned forecast (beta) is the NOAA forecast with part of its recent miss at the pier gauge taken out. It is Town guidance, not an official forecast.</p>
     <p class="note" id="issued" hidden></p>
-    <p class="note">For every forecast run, the past 30 days and tides out to 10 days, open <a href="../water-level/">Water Level</a>.</p>
+    <p class="note">For every water level forecast run, and tides out to 10 days, open <a href="../water-level/">Water Level</a>.</p>
   </section>
 
-  <section class="view" id="calendar-view" hidden>
-    <div class="wb-heading"><h2>Strongest gust each hour, past 30 days</h2><div class="units" data-units="wind"></div></div>
-    <div class="pin"><div class="read"></div><svg class="top" aria-hidden="true"></svg></div>
-    <div class="tall busy" tabindex="0" role="img" aria-label="Strongest gust in each hour of the past 30 days. Use the arrow keys to read values."><svg></svg></div>
-    <div class="legend"></div>
-    <p class="note">Each row is a day and each square is an hour. The dashed lines are sunrise and sunset.</p>
-  </section>
-
-  <section class="view" id="history-view" hidden>
-  <div class="bar" role="group" aria-label="Time shown"><div class="wb-choices" id="ranges" data-wb-slide></div><button type="button" class="wb-button" data-size="compact" id="csv" disabled>Download CSV</button></div>
-  <div id="charts" class="busy"></div>
-  <section><h2>Day by day</h2><div class="scroll"><table>
+  <details id="measured"><summary>Measured days, and download</summary>
+    <div class="scroll"><table>
     <thead><tr><th scope="col">Day</th><th scope="col">Peak gust</th><th scope="col">Top average</th><th scope="col">High / low</th><th scope="col">Rain</th><th scope="col">Lowest pressure</th></tr></thead>
-    <tbody id="days"></tbody></table></div></section>
-  </section>
-  <footer>All times Eastern. The station reports every 5 minutes. Older readings are 15-minute records. Lines across the wind charts mark the speeds the National Weather Service uses for marine warnings. Pressure is as measured at the station, not adjusted to sea level. Station readings: Town of Provincetown via Davis WeatherLink, through the <a href="https://town-of-provincetown.github.io/data-catalog/" target="_blank" rel="noopener">Data Catalog</a>.</footer>
+    <tbody id="days"></tbody></table></div>
+    <p class="note"><button type="button" class="wb-button" data-size="compact" id="csv" disabled>Download CSV</button> Both cover the days in the slider's box.</p>
+  </details>
+  <footer>All times Eastern. The station reports every 5 minutes. Older readings are 15-minute records. Lines across the wind chart mark the speeds the National Weather Service uses for marine warnings. Pressure is as measured at the station, not adjusted to sea level. Station readings: Town of Provincetown via Davis WeatherLink, through the <a href="https://town-of-provincetown.github.io/data-catalog/" target="_blank" rel="noopener">Data Catalog</a>.</footer>
 </div>
 <script type="module">
-import { STATION, WIND_MARKS, MIN, HOUR, DAY, midnight, addDays, compass, parseLatest, buildSeries, runs, meanDirection, byDay, rainBars, toCsv, loadArchive, loadRows } from './weather.mjs';
-import { FORECAST_LATE, TUNED, makeForecast, outlook, tideTurns } from './forecast.mjs';
-import { drawTimeline, drawCalendar, legend } from './timeline.mjs';
+import { STATION, MIN, HOUR, DAY, midnight, addDays, compass, parseLatest, buildSeries, byDay, toCsv, loadArchive, loadRows } from './weather.mjs';
+import { FORECAST_LATE, TUNED, makeForecast, joinObserved, outlook, tideTurns } from './forecast.mjs';
+import { drawTimeline, fill, legend } from './timeline.mjs';
+import { ZOOMS, fit, limits, makeRange, zoomed } from './range.mjs';
 import { UNITS, pick } from './units.mjs';
 
 const $ = id => document.getElementById(id);
@@ -174,19 +156,15 @@ const fmt = o => new Intl.DateTimeFormat('en-US', { timeZone: STATION.timezone, 
 const fTime = fmt({ hour: 'numeric', minute: '2-digit' });
 const fFull = fmt({ weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const fDay = fmt({ weekday: 'short', month: 'short', day: 'numeric' });
-const fWeekday = fmt({ weekday: 'short' }), fDayNum = fmt({ day: 'numeric' });
-const fDate = fmt({ month: 'numeric', day: 'numeric' });
-const fHour = fmt({ hour: 'numeric' });
+const fWeekday = fmt({ weekday: 'short' }), fMonthDay = fmt({ month: 'short', day: 'numeric' });
 const f0 = v => Math.round(v).toString(), f1 = v => v.toFixed(1);
 const show = (v, f, unit = '') => (v === null || v === undefined ? 'No reading' : f(v) + unit);
-const clamp = (v, a, b) => Math.min(Math.max(v, a), b);
 
 // The chosen units apply to the whole page and stay for the next visit, if the browser allows it.
 const saved = { get: () => { try { return JSON.parse(localStorage.getItem('weather-station.units')); } catch { return null; } }, set: v => { try { localStorage.setItem('weather-station.units', JSON.stringify(v)); } catch { /* Keep the choice for this visit only. */ } } };
 let units = pick(saved.get());
 
-const RANGES = [['24 hours', 1], ['3 days', 3], ['7 days', 7], ['30 days', 30]];
-let days = 1, latest = null, series = null, loadedFrom = null, view = null, hover = null;
+let latest = null, series = null, loadedFrom = null;
 
 /* ---------- Right now ---------- */
 function drawNow() {
@@ -239,146 +217,24 @@ function dial(dir) {
   $('dial').setAttribute('aria-label', dir === null ? 'No wind direction' : `Wind from the ${compass(dir)}, ${f0(dir)} degrees`);
 }
 
-/* ---------- Charts ---------- */
-const CHARTS = [
-  { id: 'wind', title: 'Wind', unit: 'wind', keys: [['Average', 'wind', '--wind'], ['Gusts', 'gust', '--gust']], floor: 0, arrows: true },
-  { id: 'temp', title: 'Temperature', unit: 'temp', digits: 1, keys: [['Air', 'temp', '--temp'], ['Dew point', 'dew', '--dew']] },
-  { id: 'pressure', title: 'Station pressure', unit: 'pressure', keys: [['Pressure', 'pressure', '--wind']], source: 'barometer' },
-  { id: 'rain', title: 'Rain', unit: 'rain', keys: [], floor: 0, bars: true },
-];
-for (const c of CHARTS) {
-  const el = document.createElement('div');
-  el.className = 'chart';
-  el.innerHTML = `<div class="head"><h2></h2>${c.keys.length > 1 ? c.keys.map(k => `<span class="key"><i style="border-color:var(${k[2]})"></i>${k[0]}</span>`).join('') : ''}<span class="key" data-extra></span><div class="units" data-units="${c.unit}"></div></div><div class="plot" tabindex="0" role="img"><svg></svg><div class="tip" hidden></div></div>`;
-  $('charts').append(el);
-  Object.assign(c, { fmt: v => units[c.unit].show(v, c.digits), name: el.querySelector('h2'), plot: el.querySelector('.plot'), svg: el.querySelector('svg'), tip: el.querySelector('.tip'), extra: el.querySelector('[data-extra]') });
-  const at = e => { const r = c.plot.getBoundingClientRect(); if (c.geo) setHover(c.geo.T(e.clientX - r.left), c); };
-  c.plot.addEventListener('pointermove', at);
-  c.plot.addEventListener('pointerdown', at);
-  c.plot.addEventListener('pointerleave', () => setHover(null));
-  c.plot.addEventListener('blur', () => setHover(null));
-  c.plot.addEventListener('keydown', e => {
-    const dir = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
-    if (e.key === 'Escape') setHover(null);
-    if (!dir || !view) return;
-    e.preventDefault();
-    setHover(clamp((hover ?? view.to) + dir * (view.to - view.from) / 48, view.from, view.to), c);
-  });
-  new ResizeObserver(() => draw(c)).observe(c.plot);
-}
-
-function niceStep(raw) { const p = 10 ** Math.floor(Math.log10(raw)); return [1, 2, 2.5, 5, 10].find(m => m * p >= raw - 1e-9) * p; }
-function draw(c) {
-  const unit = units[c.unit], title = `${c.title}, ${unit.name}`;
-  c.name.textContent = title;
-  if (!view) return;
-  const W = c.plot.clientWidth, H = c.plot.clientHeight, { from, to } = view;
-  if (!W || !H) return;
-  const pts = view[c.source ?? 'outdoor'], narrow = W < 520;
-  const m = { l: c.id === 'pressure' ? 42 : 34, r: c.arrows ? (narrow ? 66 : 96) : 10, t: 10, b: c.arrows ? 52 : 24 };
-  const all = c.bars ? view.bars.map(b => b.rain).filter(v => v !== null) : c.keys.flatMap(k => pts.map(p => p[k[1]]).filter(v => v !== null));
-  const vals = all.map(unit.to);
-  if (!vals.length) { c.geo = null; c.svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle">No readings in this period</text>`; return; }
-  let lo = c.floor ?? Math.min(...vals), hi = Math.max(...vals);
-  const span = unit.axis.span;
-  if (hi - lo < span) { if (c.floor === undefined) lo -= (span - (hi - lo)) / 2; hi = lo + span; }
-  const step = niceStep((hi - lo) / Math.max(2, Math.floor((H - m.t - m.b) / 38)));
-  lo = Math.floor(lo / step + 1e-9) * step; hi = Math.ceil(hi / step - 1e-9) * step;
-  const X = t => m.l + (t - from) / (to - from) * (W - m.l - m.r), at = v => H - m.b - (v - lo) / (hi - lo) * (H - m.t - m.b), Y = v => at(unit.to(v));
-  c.geo = { X, Y, m, W, H, T: x => clamp(from + (x - m.l) / (W - m.l - m.r) * (to - from), from, to) };
-  const digits = Math.max(0, -Math.floor(Math.log10(step) + 1e-9) + (Math.abs(step / 10 ** Math.floor(Math.log10(step) + 1e-9) - 2.5) < 1e-6 ? 1 : 0));
-  let g = '';
-  for (let i = 0; lo + i * step <= hi + step / 1e3; i++) { const v = lo + i * step; g += `<line x1="${m.l}" x2="${W - m.r}" y1="${at(v)}" y2="${at(v)}" stroke="var(--grid)"/><text x="${m.l - 6}" y="${at(v) + 4}" text-anchor="end">${v.toFixed(digits)}</text>`; }
-  g += timeAxis(c.geo, from, to, H - m.b + 16);
-  if (c.arrows) for (const w of WIND_MARKS) if (unit.to(w.kt) < hi) g += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(w.kt)}" y2="${Y(w.kt)}" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${W - m.r + 5}" y="${Y(w.kt) + 4}">${narrow && w.kt === 25 ? 'Sm. craft' : w.name} ${narrow ? '' : unit.text(w.kt)}</text>`;
-  const line = (run, k) => run.map((p, i) => (i ? 'L' : 'M') + X(p.t).toFixed(1) + ' ' + Y(p[k]).toFixed(1)).join('');
-  for (const [, k, color] of [...c.keys].reverse()) for (const run of runs(pts, k))
-    g += run.length > 1 ? `<path d="${line(run, k)}" fill="none" stroke="var(${color})" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` : `<circle cx="${X(run[0].t)}" cy="${Y(run[0][k])}" r="2" fill="var(${color})"/>`;
-  if (c.arrows) {
-    const n = Math.max(6, Math.floor((W - m.l - m.r) / 40)), w = (to - from) / n;
-    for (let i = 0; i < n; i++) {
-      const d = meanDirection(pts.filter(p => p.t > from + i * w && p.t <= from + (i + 1) * w));
-      if (d !== null) g += `<g transform="translate(${X(from + (i + .5) * w)} ${H - 13}) rotate(${d})"><path d="M0-8V5M-4 1 0 7 4 1" fill="none" stroke="var(--wind)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>`;
-    }
-  }
-  if (c.bars) {
-    for (const b of view.bars) if (b.rain > 0) {
-      const a = Math.max(X(b.a), m.l), z = Math.min(X(b.b), W - m.r), w = Math.min(24, Math.max(1, z - a - 2)), x = (a + z - w) / 2, y = Y(b.rain), r = Math.min(4, w / 2, Y(0) - y);
-      g += `<path d="M${x} ${Y(0)}V${y + r}q0 ${-r} ${r} ${-r}h${w - 2 * r}q${r} 0 ${r} ${r}V${Y(0)}z" fill="var(--wind)"/>`;
-    }
-    c.extra.textContent = `${view.daily ? 'Each day' : 'Each hour'}, ${c.fmt(all.reduce((a, b) => a + b, 0))} in total`;
-  }
-  c.svg.innerHTML = g + '<g class="hov"></g>';
-  const last = c.bars ? null : pts.at(-1);
-  c.plot.setAttribute('aria-label', `${title}, ${fFull.format(from)} to ${fFull.format(to)}. ` + (last ? 'Latest: ' + c.keys.map(k => `${k[0]} ${show(last[k[1]], c.fmt)}`).join(', ') : c.extra.textContent) + '. Use the left and right arrow keys to read values.');
-}
-function timeAxis({ X, W, m, H }, from, to, y) {
-  const perDay = (X(to) - X(from)) / ((to - from) / DAY), hours = [1, 2, 3, 6, 12].find(h => perDay * h / 24 >= 46) ?? 24;
-  const every = Math.max(1, Math.ceil(52 / perDay));
-  let g = '', n = 0;
-  for (let d = midnight(from); d < to; d = addDays(d, 1), n++) {
-    if (d >= from && n % every === 0) g += tick(d, perDay >= 60 ? `${fWeekday.format(d)} ${fDayNum.format(d)}` : fDate.format(d), true);
-    for (let t = d + hours * HOUR; t < addDays(d, 1); t += hours * HOUR) {
-      if (t >= from && t <= to) g += tick(t, fHour.format(t).replace(' AM', 'a').replace(' PM', 'p'));
-    }
-  }
-  return g;
-  function tick(t, label, strong) {
-    const x = X(t), fits = x > m.l + 8 && x < W - m.r - 2;
-    return `<line x1="${x}" x2="${x}" y1="${m.t}" y2="${H - m.b}" stroke="var(--grid)"${strong ? ' stroke-width="2"' : ''}/>` + (fits ? `<text x="${Math.min(x, W - 18)}" y="${y}" text-anchor="middle"${strong ? ' style="fill:var(--ink);font-weight:600"' : ''}>${label}</text>` : '');
-  }
-}
-const nearest = (pts, t) => pts.reduce((a, p) => (a && Math.abs(a.t - t) <= Math.abs(p.t - t) ? a : p), null);
-function setHover(t, source) {
-  hover = t;
-  for (const c of CHARTS) {
-    const layer = c.svg.querySelector('.hov');
-    if (!layer || !c.geo) continue;
-    layer.innerHTML = '';
-    if (c !== source) c.tip.hidden = true;
-    if (t === null) continue;
-    const { X, Y, m, H, W } = c.geo;
-    let x = X(t), body = '', dots = '';
-    if (c.bars) {
-      const b = view.bars.find(b => t > b.a && t <= b.b) ?? view.bars[0];
-      x = clamp((X(b.a) + X(b.b)) / 2, m.l, W - m.r);
-      body = `${view.daily ? fDay.format(b.a) : fFull.format(b.a) + ' to ' + fTime.format(b.b)}<br><b>${show(b.rain, c.fmt)}</b>`;
-    } else {
-      const p = nearest(view[c.source ?? 'outdoor'], t);
-      if (!p || Math.abs(p.t - t) > Math.max(40 * MIN, (view.to - view.from) / 60)) body = `${fFull.format(t)}<br>No reading`;
-      else {
-        x = X(p.t);
-        for (const k of c.keys) if (p[k[1]] !== null) dots += `<circle cx="${x}" cy="${Y(p[k[1]])}" r="4" fill="var(${k[2]})" stroke="var(--bg)" stroke-width="2"/>`;
-        body = fFull.format(p.t) + c.keys.map(k => `<br><b>${show(p[k[1]], c.fmt)}</b> ${k[0].toLowerCase()}`).join('') + (c.arrows && p.dir !== null ? `<br><b>${compass(p.dir)}</b> ${f0(p.dir)}°` : '');
-      }
-    }
-    layer.innerHTML = `<line x1="${x}" x2="${x}" y1="${m.t}" y2="${H - m.b}" stroke="var(--mute)"/>${dots}`;
-    if (c === source) {
-      c.tip.innerHTML = body;
-      c.tip.hidden = false;
-      const w = c.tip.offsetWidth;
-      c.tip.style.left = clamp(x + 12 + w > W ? x - 12 - w : x + 12, 0, Math.max(0, W - w)) + 'px';
-    }
-  }
-}
-
-function drawHistory() {
-  const to = Date.now(), from = to - days * DAY, inView = a => a.filter(p => p.t >= from && p.t <= to), daily = days > 3;
-  view = { from, to, daily, outdoor: inView(series.outdoor), barometer: inView(series.barometer), bars: rainBars(series.outdoor, from, to, daily) };
-  CHARTS.forEach(draw);
-  const dash = '<em>No reading</em>';
-  $('days').innerHTML = byDay(series).slice(0, Math.max(7, days)).map(d => `<tr><td>${d.day === midnight(to) ? 'Today' : fDay.format(d.day)}</td>` +
+/** The measured days inside the slider's box, newest first. */
+function drawDays() {
+  const now = Date.now(), dash = '<em>No reading</em>', rows = byDay(series).filter(d => d.day < win.b && addDays(d.day, 1) > win.a);
+  $('days').innerHTML = rows.map(d => `<tr><td>${d.day === midnight(now) ? 'Today' : fDay.format(d.day)}</td>` +
     `<td>${d.gust === null ? dash : `<b>${units.wind.show(d.gust)}</b> <em>${compass(d.gustDir) ?? ''} ${d.gustAt === addDays(d.day, 1) ? 'by midnight' : fTime.format(d.gustAt)}</em>`}</td><td>${d.wind === null ? dash : units.wind.show(d.wind)}</td>` +
     `<td>${d.hi === null ? dash : `${units.temp.text(d.hi)}° / ${units.temp.text(d.lo)}°`}</td><td>${d.rain === null ? dash : units.rain.show(d.rain)}</td><td>${d.low === null ? dash : units.pressure.show(d.low)}</td></tr>`).join('');
-  $('csv').disabled = false;
+  $('csv').disabled = !rows.length;
 }
 
-/* ---------- Timeline and wind calendar ---------- */
+/* ---------- Timeline ---------- */
 const fSoon = fmt({ weekday: 'short', hour: 'numeric' });
-const parts = id => { const el = $(id + '-view'); return { el, read: el.querySelector('.read'), head: el.querySelector('.top'), plot: el.querySelector('.tall'), body: el.querySelector('.tall svg'), units: Object.fromEntries([...el.querySelectorAll('.lanes .units')].map(x => [x.dataset.units, x])) }; };
-const timeline = parts('timeline'), calendar = parts('calendar');
-const forecast = makeForecast(() => { drawViews(); drawOutlook(); if (latest) drawNow(); });
-let tab = 'timeline', ahead = 2, chosen = null, cell = null, line = null, grid = null;
+const view = $('timeline-view');
+const timeline = { read: view.querySelector('.read'), head: view.querySelector('.top'), plot: view.querySelector('.tall'), body: view.querySelector('.tall svg'), units: Object.fromEntries([...view.querySelectorAll('.lanes .units')].map(x => [x.dataset.units, x])) };
+const forecast = makeForecast(() => { drawAll(); drawOutlook(); if (latest) drawNow(); });
+// zoom is the button in use, whose window moves with the clock. It is null once the slider is moved by hand.
+let zoom = '2d', win = null, chosen = null, line = null, frame = 0;
+const narrow = () => view.clientWidth < 620, words = w => { const a = fMonthDay.format(w.a), b = fMonthDay.format(w.b); return a === b ? a : `${a} to ${b}`; };
+const range = makeRange($('range'), { color: gust => fill(Math.max(gust, 10)), dates: t => fMonthDay.format(t), words, onMove: next => { win = next; zoom = null; schedule(); } });
 for (const el of document.querySelectorAll('[data-units]')) {
   const kind = el.dataset.units;
   el.setAttribute('role', 'group');
@@ -396,29 +252,39 @@ const ids = () => Object.fromEntries(Object.entries(units).map(([kind, u]) => [k
 function showUnits() {
   for (const b of document.querySelectorAll('[data-unit]')) b.setAttribute('aria-pressed', b.dataset.unit === units[b.parentElement.dataset.units].id);
   for (const el of document.querySelectorAll('.legend')) el.innerHTML = legend(units.wind);
-  drawViews();
+  drawAll();
   drawOutlook();
   if (latest) drawNow();
-  if (view) drawHistory();
 }
 
-function drawViews() {
-  const now = Date.now(), measured = series ?? { outdoor: [], barometer: [] };
-  if (tab === 'timeline') {
-    line = drawTimeline(timeline, { now, units, ...measured, ...Object.fromEntries(Object.keys(forecast.state).map(k => [k, forecast.get(k, now)])) }, ahead, chosen);
-    timeline.plot.classList.toggle('busy', !series);
-    const issued = forecast.get('forecast', now)[0]?.issued, late = now - issued > FORECAST_LATE;
-    $('issued').hidden = !issued;
-    $('issued').textContent = issued ? `NOAA issued this water level forecast ${fFull.format(issued)}, ${ago(now - issued)}. ${late ? 'A newer one is late, so use this one with care.' : 'A new one normally comes every 12 hours.'}` : '';
-    $('issued').classList.toggle('late', late);
-    const missing = forecast.missing();
-    $('missing').hidden = !missing.length;
-    $('missing').textContent = missing.length ? `Could not update ${new Intl.ListFormat('en-US').format(missing)}. Trying again in 2 minutes.` : '';
-  }
-  if (tab === 'calendar') {
-    grid = drawCalendar(calendar, { now, units, ...measured }, cell);
-    calendar.plot.classList.toggle('busy', loadedFrom === null || loadedFrom > addDays(now, -29));
-  }
+const readings = now => {
+  const water = Object.fromEntries(Object.keys(forecast.state).map(k => [k, forecast.get(k, now)]));
+  return { now, units, ...(series ?? { outdoor: [], barometer: [] }), ...water, observed: joinObserved(water.older, water.observed) };
+};
+/** Everything that follows the data: the slider, then the window. */
+function drawAll() {
+  const now = Date.now();
+  win = zoom ? zoomed(zoom, now, narrow()) : fit(win.a, win.b, limits(now));
+  range.draw(readings(now), win);
+  drawWindow();
+}
+/** Everything that follows the slider's box. A drag asks for this many times, so it runs once a frame. */
+const schedule = () => { frame ||= requestAnimationFrame(() => { frame = 0; drawWindow(); }); };
+function drawWindow() {
+  const now = Date.now();
+  line = drawTimeline(timeline, readings(now), win, chosen);
+  const loading = loadedFrom === null || (loadedFrom > win.a && loadedFrom > limits(now).a);
+  timeline.plot.classList.toggle('busy', !series);
+  $('shown').textContent = words(win) + (loading ? '. Loading older readings…' : '');
+  for (const b of $('zoom').children) b.setAttribute('aria-pressed', b.dataset.zoom === zoom);
+  if (series) drawDays();
+  const issued = forecast.get('forecast', now)[0]?.issued, late = now - issued > FORECAST_LATE;
+  $('issued').hidden = !issued;
+  $('issued').textContent = issued ? `NOAA issued this water level forecast ${fFull.format(issued)}, ${ago(now - issued)}. ${late ? 'A newer one is late, so use this one with care.' : 'A new one normally comes every 12 hours.'}` : '';
+  $('issued').classList.toggle('late', late);
+  const missing = forecast.missing();
+  $('missing').hidden = !missing.length;
+  $('missing').textContent = missing.length ? `Could not update ${new Intl.ListFormat('en-US').format(missing)}. Trying again in 2 minutes.` : '';
 }
 function drawOutlook() {
   const now = Date.now(), o = outlook({ now, grid: forecast.get('grid'), alerts: forecast.get('alerts'), water: { forecast: forecast.get('forecast'), tuned: forecast.get('tuned') } });
@@ -431,53 +297,21 @@ function drawOutlook() {
   if (o.high) text.push(`Highest water ${f1(o.high.level)} ft around ${fSoon.format(o.high.t)}${o.tuned ? `, or ${f1(o.tuned.level)} ft in the ${TUNED}` : ''}.`);
   $('outlook').replaceChildren(title, ' ' + text.join(' '));
 }
-const press = (group, b) => { for (const x of group.children) x.setAttribute('aria-pressed', x === b); };
-// Each view has its own address: none for the Timeline, then #calendar and #history.
-// The element IDs differ from the addresses, so the browser does not scroll to them.
-// Inside WoodBlock the shell keeps the address and the Back button, and names the view in its header.
-function showTab() {
-  const id = location.hash.slice(1), next = ['calendar', 'history'].includes(id) ? id : 'timeline';
-  if (next === tab) return;
-  tab = next;
-  press($('tabs'), $('tabs').querySelector(`[data-view=${tab}]`));
-  for (const v of ['timeline', 'calendar', 'history']) $(v + '-view').hidden = v !== tab;
-  drawViews();
-  if (tab === 'calendar' && loadedFrom !== null && loadedFrom > addDays(Date.now(), -30)) refresh();
-}
-addEventListener('hashchange', showTab);
-addEventListener('popstate', showTab);
-$('tabs').onclick = e => {
-  const view = e.target.closest('button')?.dataset.view;
-  if (!view || view === tab) return;
-  if (window.woodblock) window.woodblock.visit(view === 'timeline' ? 'home' : view);
-  else {
-    history.pushState(null, '', location.pathname + location.search + (view === 'timeline' ? '' : '#' + view));
-    showTab();
-  }
+// Older links to the Wind calendar and History end in #calendar and #history. They open this page as it is.
+$('zoom').innerHTML = ZOOMS.map(([name]) => `<button type="button" data-zoom="${name}">${name}</button>`).join('');
+$('zoom').onclick = e => {
+  const name = e.target.closest('button')?.dataset.zoom;
+  if (!name) return;
+  zoom = name;
+  chosen = null;
+  drawAll();
 };
-$('ahead').onclick = e => {
-  const b = e.target.closest('button');
-  if (!b) return;
-  ahead = +b.dataset.d;
-  press($('ahead'), b);
-  drawViews();
-};
-const pointer = (v, move) => {
-  const at = e => { const r = v.plot.getBoundingClientRect(); move(e.clientX - r.left, e.clientY - r.top); };
-  v.plot.addEventListener('pointermove', at);
-  v.plot.addEventListener('pointerdown', at);
-  new ResizeObserver(drawViews).observe(v.el);
-};
-pointer(timeline, x => { if (line) chosen = line.read(line.at(x)); });
-pointer(calendar, (x, y) => { if (grid) cell = grid.read(...grid.at(x, y)); });
+for (const type of ['pointermove', 'pointerdown']) timeline.plot.addEventListener(type, e => { if (line) chosen = line.read(line.at(e.clientX - timeline.plot.getBoundingClientRect().left)); });
 timeline.plot.addEventListener('keydown', e => {
   const n = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
   if (n && line) { e.preventDefault(); chosen = line.step(n); }
 });
-calendar.plot.addEventListener('keydown', e => {
-  const n = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[e.key];
-  if (n && grid) { e.preventDefault(); cell = grid.step(...n); }
-});
+new ResizeObserver(drawAll).observe(view);
 
 /* ---------- Loading ---------- */
 // Keep every record already fetched, so a refresh asks only for what is new.
@@ -486,10 +320,7 @@ let queue = Promise.resolve();
 const keep = rows => { for (const r of rows) store.set(`${r.sensor} ${r.kind} ${r.observed_at}`, r); };
 function showHistory() {
   series = buildSeries([...store.values()]);
-  drawViews();
-  if (Date.now() - days * DAY < loadedFrom) return;
-  drawHistory();
-  $('charts').classList.remove('busy');
+  drawAll();
   if (latest) drawNow();
 }
 async function syncHistory() {
@@ -501,8 +332,8 @@ async function syncHistory() {
   keep(await loadRows(from, now));
   loadedFrom ??= from;
   showHistory();
-  const want = addDays(now, -Math.max(7, days, tab === 'calendar' ? 30 : 0));
-  if (want < loadedFrom) {
+  // Then the last week, then the rest of the slider, so the newest days are never kept waiting.
+  for (const want of [addDays(now, -8), limits(now).a]) if (want < loadedFrom) {
     keep(await loadArchive(want, loadedFrom));
     loadedFrom = want;
     showHistory();
@@ -514,26 +345,15 @@ async function refresh() {
   const [h, c] = await Promise.allSettled([history, current]);
   if (h.status === 'fulfilled' && c.status === 'fulfilled') return;
   console.error(h.reason ?? c.reason);
-  $('charts').classList.remove('busy');
   timeline.plot.classList.remove('busy');
   $('alert').hidden = false;
   $('alert').textContent = c.status === 'rejected' ? 'Could not reach the weather station feed. Trying again in 2 minutes.' : 'Could not load the history. Trying again in 2 minutes.';
   if (!latest) $('when').textContent = 'Harbormaster Office';
 }
-$('ranges').innerHTML = RANGES.map(([l, d]) => `<button type="button" data-d="${d}" aria-pressed="${d === days}">${l}</button>`).join('');
-$('ranges').onclick = e => {
-  const b = e.target.closest('button');
-  if (!b) return;
-  days = +b.dataset.d;
-  for (const x of $('ranges').children) x.setAttribute('aria-pressed', x === b);
-  setHover(null);
-  if (loadedFrom !== null && Date.now() - days * DAY >= loadedFrom) drawHistory();
-  else { $('charts').classList.add('busy'); refresh(); }
-};
 $('csv').onclick = () => {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([toCsv(series, view.from, view.to)], { type: 'text/csv' }));
-  a.download = `harbor-weather-${new Date(view.to).toISOString().slice(0, 10)}-${days}d.csv`;
+  a.href = URL.createObjectURL(new Blob([toCsv(series, win.a, win.b)], { type: 'text/csv' }));
+  a.download = `harbor-weather-${[win.a, Math.min(win.b, Date.now())].map(t => new Date(t).toISOString().slice(0, 10)).join('-to-')}.csv`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
@@ -543,7 +363,6 @@ const tickNow = () => { if (!document.hidden && Date.now() >= due) { due = Date.
 document.addEventListener('visibilitychange', tickNow);
 setInterval(tickNow, 5000);
 showUnits();
-showTab();
 tickNow();
 </script>
 </body>

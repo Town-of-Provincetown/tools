@@ -11,14 +11,6 @@ export const STATION = Object.freeze({
 
 export const MIN = 60e3, HOUR = 3600e3, DAY = 864e5;
 
-// Wind speeds, in knots, at which the National Weather Service issues marine warnings.
-export const WIND_MARKS = Object.freeze([
-  { kt: 25, name: 'Small craft' },
-  { kt: 34, name: 'Gale' },
-  { kt: 48, name: 'Storm' },
-  { kt: 64, name: 'Hurricane' },
-]);
-
 const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const iso = t => new Date(t).toISOString().replace(/\.\d+Z$/, 'Z');
 
