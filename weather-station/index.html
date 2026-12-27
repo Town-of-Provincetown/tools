@@ -90,7 +90,7 @@ footer{color:var(--mute);font-size:13px;margin-top:14px;max-width:100ch}
 /* Inside WoodBlock the shell supplies the title and the page margins. */
 html[data-embed] .wrap{padding:0}
 html[data-embed] .now{margin-top:12px}
-@media(max-width:700px){.read{grid-template-columns:1.35fr repeat(3,1fr);gap:4px 8px;height:90px}.read b{font-size:14px}#calendar .read{height:50px}}
+@media(max-width:700px){.read{grid-template-columns:1.35fr repeat(3,1fr);gap:4px 8px;height:90px}.read b{font-size:14px}#calendar-view .read{height:50px}}
 @media(max-width:860px){#charts{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:520px){
   .wrap{padding:10px 10px 16px}
@@ -115,7 +115,7 @@ html[data-embed] .now{margin-top:12px}
   <div id="outlook" hidden></div>
   <div class="wb-choices" id="tabs" role="group" aria-label="View" data-wb-slide><button type="button" data-view="timeline" aria-pressed="true">Timeline</button><button type="button" data-view="calendar" aria-pressed="false">Wind calendar</button><button type="button" data-view="history" aria-pressed="false">History</button></div>
 
-  <section class="view" id="timeline">
+  <section class="view" id="timeline-view">
     <div class="wb-heading"><h2>Measured and forecast on one timeline</h2><div class="wb-choices" id="ahead" role="group" aria-label="Forecast length" data-wb-slide><button type="button" data-d="2" aria-pressed="true">Next 2 days</button><button type="button" data-d="5" aria-pressed="false">Next 5 days</button></div></div>
     <div class="pin"><div class="read"></div><svg class="top" aria-hidden="true"></svg></div>
     <div class="tall busy" tabindex="0" role="img" aria-label="Wind, water level, temperature, rain, pressure and cloud, measured for the past day and forecast ahead. Use the left and right arrow keys to read values."><svg></svg></div>
@@ -125,7 +125,7 @@ html[data-embed] .now{margin-top:12px}
     <p class="note">Water level is not from our station. Measured levels are from the tide gauge on MacMillan Pier, read from USGS and converted to feet above mean lower low water. The forecast with surge and the tide-only line are from NOAA. For more detail, open <a href="../water-level/">Water Level</a>.</p>
   </section>
 
-  <section class="view" id="calendar" hidden>
+  <section class="view" id="calendar-view" hidden>
     <div class="wb-heading"><h2>Strongest gust each hour, past 30 days</h2></div>
     <div class="pin"><div class="read"></div><svg class="top" aria-hidden="true"></svg></div>
     <div class="tall busy" tabindex="0" role="img" aria-label="Strongest gust in each hour of the past 30 days. Use the arrow keys to read values."><svg></svg></div>
@@ -133,7 +133,7 @@ html[data-embed] .now{margin-top:12px}
     <p class="note">Each row is a day and each square is an hour. The dashed lines are sunrise and sunset.</p>
   </section>
 
-  <section class="view" id="history" hidden>
+  <section class="view" id="history-view" hidden>
   <div class="bar" role="group" aria-label="Time shown"><div class="wb-choices" id="ranges" data-wb-slide></div><button type="button" class="wb-button" data-size="compact" id="csv" disabled>Download CSV</button></div>
   <div id="charts" class="busy"></div>
   <section><h2>Day by day</h2><div class="scroll"><table>
@@ -335,7 +335,7 @@ function drawHistory() {
 
 /* ---------- Timeline and wind calendar ---------- */
 const fSoon = fmt({ weekday: 'short', hour: 'numeric' });
-const parts = id => { const el = $(id); return { el, read: el.querySelector('.read'), head: el.querySelector('.top'), plot: el.querySelector('.tall'), body: el.querySelector('.tall svg') }; };
+const parts = id => { const el = $(id + '-view'); return { el, read: el.querySelector('.read'), head: el.querySelector('.top'), plot: el.querySelector('.tall'), body: el.querySelector('.tall svg') }; };
 const timeline = parts('timeline'), calendar = parts('calendar');
 const forecast = makeForecast(() => { drawViews(); drawOutlook(); });
 let tab = 'timeline', ahead = 2, chosen = null, cell = null, line = null, grid = null;
@@ -368,13 +368,14 @@ function drawOutlook() {
 }
 const press = (group, b) => { for (const x of group.children) x.setAttribute('aria-pressed', x === b); };
 // Each view has its own address: none for the Timeline, then #calendar and #history.
+// The element IDs differ from the addresses, so the browser does not scroll to them.
 // Inside WoodBlock the shell keeps the address and the Back button, and names the view in its header.
 function showTab() {
   const id = location.hash.slice(1), next = ['calendar', 'history'].includes(id) ? id : 'timeline';
   if (next === tab) return;
   tab = next;
   press($('tabs'), $('tabs').querySelector(`[data-view=${tab}]`));
-  for (const v of ['timeline', 'calendar', 'history']) $(v).hidden = v !== tab;
+  for (const v of ['timeline', 'calendar', 'history']) $(v + '-view').hidden = v !== tab;
   drawViews();
   if (tab === 'calendar' && loadedFrom !== null && loadedFrom > addDays(Date.now(), -30)) refresh();
 }
