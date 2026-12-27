@@ -2,10 +2,13 @@
 
 Small static web tools for the Provincetown Harbormaster office. GitHub Pages publishes the production site at the root and previews under `/development/` and `/staging/`.
 
-- [Harbormaster Forecast](harbormaster-forecast/) shows forecast guidance and simulated water levels in Provincetown Harbor. The previous `wind-and-tide/` address redirects here.
 - `weather-station/` shows live wind, weather and history from the Harbormaster Office station, read from the Town Data Catalog. Static page. No build step, no server.
 - `agents/` shows people how to connect an AI assistant to the Town Data Catalog, and gives agents the instructions to use it. Static page. No build step, no server.
 - `water-level/` Provincetown Harbor water level and surge forecast (NOAA NWPS gauge PVHM3) in Eastern Time. Static page; the browser fetches live data from `api.water.noaa.gov` and refreshes every 10 minutes. No build step, no server.
+
+## Retired tools
+
+Harbormaster Forecast was retired on December 27, 2026. `harbormaster-forecast/` and `wind-and-tide/` hold notices that link to Weather Station and Water Level. All three environments show the production notices. Follow [Retiring a tool](https://github.com/Town-of-Provincetown/.github/blob/production/CI-CD-standard.md#retiring-a-tool) for the next one.
 
 ## Landing page
 
@@ -13,7 +16,7 @@ When the selected Alpha revision contains `public-code/landing-page`, Pages serv
 
 ## Alpha promotion
 
-For Bid Manager, Lex Lean, Bigboard, Public Code, Harbormaster Forecast, Weather Station and Agents, start an `alpha/<topic>` branch at current production. Push it and open a production PR. Require **Tools verified production**. Rebase on production if the target moves. Check the live **Direct Alpha** publication after merging.
+For Bid Manager, Lex Lean, Bigboard, Public Code, Weather Station, Agents and the notices for retired tools, start an `alpha/<topic>` branch at current production. Push it and open a production PR. Require **Tools verified production**. Rebase on production if the target moves. Check the live **Direct Alpha** publication after merging.
 
 Only regular files under `bid-manager/`, `lex-lean/`, `bigboard/`, `public-code/`, `harbormaster-forecast/`, `wind-and-tide/`, `weather-station/` and `agents/` qualify. Split mixed changes. The publisher preserves the checked previews and protected tool versions. It verifies the previous and new tool revisions and protected entry points, and holds failed releases for review. Use a checked PR for code recovery after reconciling any hold. Run `bash scripts/test-direct-scope.sh` to test path isolation.
 
@@ -37,7 +40,7 @@ No public impact: Only test coverage changed.
 
 ## Water Level (GA)
 
-Push to development. The development checks run for Forecast, its legacy redirect and Water Level. The development preview still checks both tools. Promote only Water Level through staging. Run the following from the repository root with a signed-in GitHub CLI, waiting for the staging run to pass before starting production.
+Push to development. The development checks run for Water Level. Promote it through staging. Run the following from the repository root with a signed-in GitHub CLI, waiting for the staging run to pass before starting production.
 
 ```sh
 bash scripts/promote-tool.sh water-level staging
@@ -55,6 +58,6 @@ The publisher serializes writes with Alpha. The alpha-development and checked-de
 
 Follow the [Town CI/CD standard](https://github.com/Town-of-Provincetown/.github/blob/production/CI-CD-standard.md). Staging and production require a pull request and the matching Tools verified check. The [Town controller](https://github.com/Town-of-Provincetown/.github/tree/production/release) lets the Tools release app advance the original Alpha directories after checking the pending commit, target and verification result. Run `bash scripts/test-alpha-check.sh` against a disposable remote. Verify the live deployment separately.
 
-Bid Manager, Lex Lean, Bigboard and Public Code are Alpha experiments. Public Code is a static pilot directory. Each linked service remains available independently. Bigboard is a read-only tracker and GitHub remains available if the dashboard fails. Forecast and its Wind and Tide redirect use checked direct Alpha PRs. Water Level is GA because operational decisions depend on its readings. Only a human changes those levels. Maintenance must preserve the shared Pages lock and the production check. Never mix publisher edits into a tool promotion.
+Bid Manager, Lex Lean, Bigboard and Public Code are Alpha experiments. Public Code is a static pilot directory. Each linked service remains available independently. Bigboard is a read-only tracker and GitHub remains available if the dashboard fails. The notices for retired tools use checked direct Alpha PRs. Water Level is GA because operational decisions depend on its readings. Only a human changes those levels. Maintenance must preserve the shared Pages lock and the production check. Never mix publisher edits into a tool promotion.
 
 Branch from current production under maintenance/ for release scripts, workflows or release documentation. Open a PR to production. The maintenance workflow rejects application changes, runs the isolation and recovery drills and requires tools-release-maintenance review for the tested commit. Rebase after any production change. Wait for pending tool releases to finish before merging. Application promotions use their own workflows.

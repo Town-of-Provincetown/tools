@@ -3,7 +3,7 @@ set -euo pipefail
 source_branch=development
 case "$TOOL" in
   water-level) paths=(water-level) ;;
-  both) paths=(harbormaster-forecast wind-and-tide water-level) ;;
+  both) paths=(water-level) ;;
   *) exit 2 ;;
 esac
 case "$TARGET" in
@@ -21,7 +21,6 @@ check_live() {
   local env=$1 ref=$2 path
   for path in "${paths[@]}"; do
     for file in index.html catalog-pin.json catalog.mjs; do
-      if [[ $path == wind-and-tide && $file != index.html ]]; then continue; fi
       curl --fail --silent --show-error --retry 2 --max-time 15 "$(url "$env")$path/$file?run=$GITHUB_RUN_ID-$RANDOM" |
         cmp - <(git show "$ref:$path/$file")
     done
@@ -29,7 +28,7 @@ check_live() {
 }
 browser() {
   for path in "${paths[@]}"; do
-    if [[ $path != wind-and-tide ]]; then node scripts/check-tool.cjs "$(url "$1")" "$path"; fi
+    node scripts/check-tool.cjs "$(url "$1")" "$path"
   done
 }
 validate_pr() {
@@ -76,13 +75,12 @@ case "$1" in
     ;;
   check)
     for path in "${paths[@]}"; do
-      if [[ $path == wind-and-tide ]]; then continue; fi
       node --check "candidate/$path/catalog.mjs"
       node --test "candidate/$path/tests/"*.test.mjs
       node -e 'const html=require("fs").readFileSync(process.argv[1],"utf8");console.log(html.match(/<script type="module">([\s\S]*?)<\/script>/)[1])' "candidate/$path/index.html" | node --input-type=module --check
     done
     if [[ $TOOL == water-level ]]; then
-      node --test tests/*.test.mjs harbormaster-forecast/tests/*.test.mjs lex-lean/tests/*.test.mjs
+      node --test tests/*.test.mjs lex-lean/tests/*.test.mjs
       bash scripts/test-pages-recovery.sh
       bash scripts/test-tool-release.sh
     fi

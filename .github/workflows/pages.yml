@@ -25,12 +25,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Check Forecast and its redirect
+      - name: Check the notices for retired tools
         run: |
           test -s wind-and-tide/index.html
           test -s harbormaster-forecast/index.html
-          node --check harbormaster-forecast/app.js
-          node --test harbormaster-forecast/tests/*.test.mjs
+          test -s harbormaster-forecast/models.html
       - name: Check Weather Station
         run: |
           # Skip only until the first release adds the folder.
