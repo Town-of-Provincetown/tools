@@ -639,10 +639,13 @@ const Bigboard = (() => {
       // The Release workflow ignores the same paths as Railway. Its check of the
       // build that still runs covers the commits that Railway skipped.
       const { running, head } = out.gates[0]
-      const run = find(
-        'release.yml',
-        (x) => x.event === 'push' && x.head_branch === 'development' && x.head_sha === (running || head),
-      )
+      const build = running || head
+      const released = (x) => x.event === 'push' && x.head_branch === 'development'
+      let run = find('release.yml', (x) => released(x) && x.head_sha === build)
+      // Railway can rebuild a commit that the Release workflow ignored. The
+      // newest check covers it when only ignored files changed since then.
+      const last = run || !build ? null : find('release.yml', released)
+      if (validSHA(last?.head_sha) && (await skippedByRailway(api, path, last.head_sha, build))) run = last
       await getJobs(run)
       check(run, 'Verify development')
     }
@@ -846,6 +849,9 @@ const Bigboard = (() => {
         const { verified, verifiedLink, verifiedAt } = previous.gates[i]
         Object.assign(g, { verified, verifiedLink, verifiedAt })
       }
+      // A later run on the same commit does not undo the release unless it fails.
+      if (['job', 'running'].includes(g.state) && g.verified && g.verified === g.head)
+        record(out, i, { sha: g.head, state: 'ok', at: g.verifiedAt, link: g.verifiedLink })
       // Keep recent exact events available after the branch advances.
       const events = Object.entries(previous?.events[i] || {}).filter(
         ([sha, x]) =>

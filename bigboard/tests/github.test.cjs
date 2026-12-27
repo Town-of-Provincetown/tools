@@ -192,6 +192,54 @@ test('skipped commits are compared with the newest running build, not an older s
   assert.equal((await read(p)).ci.state, 'ok')
 })
 
+test('a rebuilt documentation commit uses the last Release check, but an application change does not', async () => {
+  const read = (files) =>
+    B.pipeline(
+      {
+        get: async (path) => {
+          if (path.includes('deployments?')) return [{ id: 1, environment: 'pierkeeper / dev', sha: c }]
+          if (path.includes('/1/statuses')) return [{ state: 'success', created_at: now }]
+          if (path.endsWith(`compare/${b}...${c}`))
+            return { status: 'ahead', files: files.map((filename) => ({ filename })) }
+          if (path.includes('/runs/7/'))
+            return { jobs: [{ id: 1, name: 'Verify development', conclusion: 'success', completed_at: now }] }
+          assert.fail(path)
+        },
+      },
+      'pierkeeper',
+      [c, null, null],
+      [{ id: 7, name: 'Release', file: 'release.yml', event: 'push', head_branch: 'development', head_sha: b, status: 'completed', conclusion: 'success' }],
+      {},
+      {},
+      null,
+      {},
+    )
+  assert.equal((await read(['AGENTS.md', '.github/CODEOWNERS'])).ci.state, 'ok')
+  assert.equal((await read(['AGENTS.md', 'backend/main.go'])).ci.state, 'unknown')
+})
+
+test('a catalog run with nothing to publish keeps the verified release of the same commit only', async () => {
+  const run = { id: 9, name: 'Catalog Pages', file: 'catalog-pages.yml', event: 'workflow_dispatch', head_branch: 'production', head_sha: c, status: 'completed', conclusion: 'success' }
+  const api = {
+    get: async (path) => {
+      assert.match(path, /runs\/9\/jobs/)
+      return { jobs: [{ id: 1, name: 'publish', conclusion: 'skipped', completed_at: now }] }
+    },
+  }
+  const read = (sha, status = 'completed', conclusion = 'success') => {
+    const previous = B.gateModel('data-catalog', [null, null, sha])
+    B.record(previous, 2, { sha, state: 'ok', at: '2026-01-01T00:00:00Z', link: 'https://github.com/x' })
+    return B.pipeline(api, 'data-catalog', [null, null, c], [{ ...run, status, conclusion }], {}, {}, previous, {})
+  }
+  const same = (await read(c)).gates[2]
+  assert.equal(same.state, 'ok')
+  assert.equal(same.at, '2026-01-01T00:00:00Z')
+  assert.equal((await read(b)).gates[2].state, 'job')
+  assert.equal((await read(c, 'in_progress', null)).gates[2].state, 'ok')
+  assert.equal((await read(b, 'in_progress', null)).gates[2].state, 'running')
+  assert.equal((await read(c, 'completed', 'failure')).gates[2].state, 'failed')
+})
+
 const merged = (head) => ({ 'x#1': { merged: now, sha: c, head } })
 const release = (id, file, event, head_sha, extra = {}) => ({
   id,
