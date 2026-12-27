@@ -23,6 +23,13 @@ verify() {
         cmp - "$dir/harbormaster-forecast/$file"
     fi
   done
+  # The first release has no earlier Weather Station to compare.
+  for file in index.html weather.mjs woodblock.json; do
+    if [[ -f "$dir/weather-station/$file" ]]; then
+      curl -fsS --retry 2 --max-time 20 "$url/weather-station/$file?check=$RANDOM" |
+        cmp - "$dir/weather-station/$file"
+    fi
+  done
   test "$(marker)" = "$expected"
 }
 case "$1" in
