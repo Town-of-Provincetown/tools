@@ -444,13 +444,14 @@ const Bigboard = (() => {
         g.verifiedLink = last.verifiedLink
       }
       let inactive
-      for (const d of matches.slice(0, 3)) {
+      // Several skipped commits can follow the build that still runs.
+      for (const d of matches.slice(0, 8)) {
         // A successful historical deployment already proves publication.
         if (previous?.events[i][d.sha]?.[3] === d.id && previous.events[i][d.sha][0] === 'ok') {
           const [, at, link] = previous.events[i][d.sha]
           if (d.sha === g.head && !g.sha) {
-            const note = last?.sha === d.sha ? last.note : undefined
-            record(out, i, { sha: d.sha, id: d.id, state: 'ok', at, link, note })
+            const { note, running } = last?.sha === d.sha ? last : {}
+            record(out, i, { sha: d.sha, id: d.id, state: 'ok', at, link, note, running })
           }
           break
         }
@@ -471,6 +472,7 @@ const Bigboard = (() => {
           out.events[i][d.sha] = ['ok', info.at, info.link, d.id]
           break
         }
+        if (inactive && recent.state === 'inactive') continue
         if (g.verified) break
       }
       const running = g.verified
@@ -479,6 +481,7 @@ const Bigboard = (() => {
           record(out, i, {
             ...inactive,
             state: 'ok',
+            running,
             note: `Railway still runs ${running.slice(0, 7)}. Later commits only changed documentation or workflows.`,
           })
         }
@@ -632,10 +635,16 @@ const Bigboard = (() => {
       }
     }
     if (name === 'pierkeeper') {
-      const run = onHead('release.yml', 0)
+      await railway(api, path, out, previous)
+      // The Release workflow ignores the same paths as Railway. Its check of the
+      // build that still runs covers the commits that Railway skipped.
+      const { running, head } = out.gates[0]
+      const run = find(
+        'release.yml',
+        (x) => x.event === 'push' && x.head_branch === 'development' && x.head_sha === (running || head),
+      )
       await getJobs(run)
       check(run, 'Verify development')
-      await railway(api, path, out, previous)
     }
     if (name === 'lex') {
       const run = onHead('ci.yml', 0)
@@ -848,8 +857,8 @@ const Bigboard = (() => {
       const proof = out.events[i][g.head]
       if (g.state === 'branch' && !out.parts.length && ['ok', 'artifact'].includes(proof?.[0])) {
         const [kind, at, link, id] = proof
-        const note = previous?.gates[i]?.sha === g.head ? previous.gates[i].note : undefined
-        record(out, i, { sha: g.head, state: 'ok', at, link, id, note }, kind)
+        const { note, running } = previous?.gates[i]?.sha === g.head ? previous.gates[i] : {}
+        record(out, i, { sha: g.head, state: 'ok', at, link, id, note, running }, kind)
       }
     }
     return out
