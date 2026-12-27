@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "id": "weather-station",
+  "name": "Weather Station",
+  "description": "Check live wind, weather and history from the Harbormaster Office station",
+  "entry": "./",
+  "sections": []
+}
