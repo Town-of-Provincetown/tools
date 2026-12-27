@@ -14,14 +14,8 @@ verify() {
   done
   test "$(marker)" = "$expected"
   bash scripts/verify-alpha.sh production "$sha" "$sha"
-  for path in water-level/index.html harbormaster-forecast/index.html wind-and-tide/index.html; do
+  for path in water-level/index.html harbormaster-forecast/index.html harbormaster-forecast/models.html wind-and-tide/index.html; do
     curl -fsS --max-time 15 "$url/$path?check=$RANDOM" | cmp - "$dir/$path"
-  done
-  for file in app.js live.mjs; do
-    if [[ -f "$dir/harbormaster-forecast/$file" ]]; then
-      curl -fsS --retry 2 --max-time 20 "$url/harbormaster-forecast/$file?check=$RANDOM" |
-        cmp - "$dir/harbormaster-forecast/$file"
-    fi
   done
   # The first release has no earlier Weather Station to compare.
   for file in index.html weather.mjs woodblock.json; do

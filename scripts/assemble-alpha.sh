@@ -18,17 +18,20 @@ for env in production staging development; do
   git archive "$protected" water-level | tar -xf - -C "$dir"
   # Direct Alpha assembles the old production commit as its recovery archive.
   # Keep both previews on their checked revisions even when serving that archive.
-  forecast=$protected
-  if [[ $env == production && $stage == production ]]; then forecast=$candidate; fi
-  git archive "$forecast" harbormaster-forecast wind-and-tide | tar -xf - -C "$dir"
+  direct=$protected
+  if [[ $env == production && $stage == production ]]; then direct=$candidate; fi
+  # Every environment shows the production notices for retired tools.
+  notices=origin/production
+  if [[ $stage == production ]]; then notices=$candidate; fi
+  git archive "$notices" harbormaster-forecast wind-and-tide | tar -xf - -C "$dir"
   # Weather Station follows the same revision. Older revisions predate it.
-  if git cat-file -e "$forecast:weather-station" 2>/dev/null; then
-    git archive "$forecast" weather-station | tar -xf - -C "$dir"
+  if git cat-file -e "$direct:weather-station" 2>/dev/null; then
+    git archive "$direct" weather-station | tar -xf - -C "$dir"
     test -s "$dir/weather-station/index.html"
   fi
   # Agents does the same.
-  if git cat-file -e "$forecast:agents" 2>/dev/null; then
-    git archive "$forecast" agents | tar -xf - -C "$dir"
+  if git cat-file -e "$direct:agents" 2>/dev/null; then
+    git archive "$direct" agents | tar -xf - -C "$dir"
     test -s "$dir/agents/index.html"
   fi
   ref=origin/$env

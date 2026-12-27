@@ -12,12 +12,11 @@
 
 ## Compare projects in Tools
 
-Select **8 projects** beside **tools** to expand the project list. Choose a row to inspect its checks, promotion PRs, published files and open work. Copy the page address to share the project. The repository totals count each issue and PR once. A project shows open work with a matching title prefix such as `Harbormaster Forecast:` or `[Bigboard]`, an exact project label or a matching branch path segment.
+Select **7 projects** beside **tools** to expand the project list. Choose a row to inspect its checks, promotion PRs, published files and open work. Copy the page address to share the project. The repository totals count each issue and PR once. A project shows open work with a matching title prefix such as `Weather Station:` or `[Bigboard]`, an exact project label or a matching branch path segment.
 
 | Project | Release evidence | Files compared with production |
 | --- | --- | --- |
 | Bid Manager, Lex Lean and Public Code · Alpha | Direct Alpha checks and publish job | Each project's own `revision.txt` against its directory ID |
-| Harbormaster Forecast · Alpha | Direct Alpha checks and publish job | Forecast and Wind and Tide redirect entry pages |
 | Weather Station and Agents · Alpha | Direct Alpha checks and publish job | Entry page and main script |
 | Bigboard · Alpha | Direct Alpha checks and publish job | Directory ID in `revision.txt`, entry page, scripts and stylesheet |
 | Water Level · GA | Protected development tests, promotion PRs and production approval | Water Level entry page, on all three branches |

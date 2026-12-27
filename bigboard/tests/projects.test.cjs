@@ -94,7 +94,7 @@ test('Alpha tools share the Direct Alpha result before the first scheduled file 
     assert.equal(p[id].state, 'ok')
     assert.equal(p[id].level, 'Alpha')
     assert.deepEqual(p[id].stages.map((s) => s.state), ['na', 'na', 'ok'])
-    assert.equal(p[id].check.link, p['harbormaster-forecast'].check.link)
+    assert.equal(p[id].check.link, p['weather-station'].check.link)
   }
   assert.equal(p['water-level'].state, 'ok')
   assert.equal(p['water-level'].stages[2].run.pr, 8)
@@ -144,7 +144,7 @@ test('actual file checks distinguish individual Alpha projects', async () => {
     [
       ['tool', 1, 1],
       ['tool', 1, 1],
-      ['different', 7, 8],
+      ['different', 6, 7],
     ],
   )
 })
@@ -161,17 +161,17 @@ test('a stale Bigboard revision or asset affects only its own published site', a
   assert.equal(p['bid-manager'].state, 'ok')
 })
 
-test('missing and unreadable files are distinct and the legacy redirect affects only Forecast', async () => {
+test('missing and unreadable files are distinct and a missing script affects only its tool', async () => {
   const c = await fixture()
   await pages(c, {
-    'wind-and-tide/index.html': () => new Response('', { status: 404 }),
+    'weather-station/weather.mjs': () => new Response('', { status: 404 }),
     'bigboard/assets/board.js': () => {
       throw Error('offline')
     },
     'staging/catalog-pin.json': () => new Response('', { status: 503 }),
   })
   const p = projects(c)
-  assert.equal(p['harbormaster-forecast'].state, 'failed')
+  assert.equal(p['weather-station'].state, 'failed')
   assert.equal(p['water-level'].state, 'ok')
   assert.equal(p.bigboard.state, 'unknown')
   assert.equal(p.portal.state, 'unknown')
@@ -195,7 +195,7 @@ test('shared failures, active jobs, skipped jobs and unmatched promotions stay s
   assert.equal(p['lex-lean'].state, 'failed')
   assert.equal(p.bigboard.state, 'failed')
   assert.equal(p['water-level'].state, 'running')
-  assert.equal(p['harbormaster-forecast'].stages[2].state, 'ok')
+  assert.equal(p['weather-station'].stages[2].state, 'ok')
   assert.equal(B.model(c).repos.tools.ci.state, 'failed')
 })
 
@@ -212,7 +212,7 @@ test('a new branch head or run invalidates older comparisons without losing the 
   const water = projects(c)['water-level']
   assert.equal(water.stages[1].page, null)
   assert.equal(water.stages[1].state, 'ok') // The release job checked the live files.
-  assert.equal(projects(c)['harbormaster-forecast'].state, 'ok')
+  assert.equal(projects(c)['weather-station'].state, 'ok')
   assert.equal(B.model(c).pulls['tools#8'].flags, 'TTT')
 })
 
@@ -220,7 +220,7 @@ test('only explicitly scoped open work appears under a project and counts once a
   const c = await fixture()
   const tools = c.repos.tools
   tools.issues = {
-    'tools#10': { title: 'Harbormaster Forecast: Add a water level graph', state: 'OPEN' },
+    'tools#10': { title: 'Weather Station: Add a water level graph', state: 'OPEN' },
     'tools#11': { title: 'Update', labels: ['lex-lean'], state: 'OPEN' },
     'tools#12': { title: '[Bigboard] Add details', state: 'CLOSED' },
     'tools#13': { title: 'General maintenance', state: 'OPEN' },
@@ -231,33 +231,33 @@ test('only explicitly scoped open work appears under a project and counts once a
     state: 'DRAFT',
   }
   const p = projects(c)
-  assert.deepEqual(p['harbormaster-forecast'].work, [['tools#10'], []])
+  assert.deepEqual(p['weather-station'].work, [['tools#10'], []])
   assert.deepEqual(p['water-level'].work, [[], ['tools#14']])
   assert.deepEqual(p['lex-lean'].work, [['tools#11'], []])
   assert.deepEqual(p.bigboard.work, [[], []])
   assert.deepEqual(B.model(c).repos.tools.open, [3, 1])
 })
 
-test('Forecast uses the exact Direct Alpha production check and publish jobs, leaving Water Level GA', async () => {
+test('Weather Station uses the exact Direct Alpha production check and publish jobs, leaving Water Level GA', async () => {
   const c = await fixture()
   await pages(c)
   const p = projects(c)
-  const forecast = p['harbormaster-forecast']
-  assert.equal(forecast.level, 'Alpha')
-  assert.deepEqual(forecast.stages.map((s) => s.state), ['na', 'na', 'ok'])
-  assert.match(forecast.check.link, /runs\/9\/job\/90$/)
-  assert.match(forecast.stages[2].run.link, /runs\/9\/job\/91$/)
+  const station = p['weather-station']
+  assert.equal(station.level, 'Alpha')
+  assert.deepEqual(station.stages.map((s) => s.state), ['na', 'na', 'ok'])
+  assert.match(station.check.link, /runs\/9\/job\/90$/)
+  assert.match(station.stages[2].run.link, /runs\/9\/job\/91$/)
   assert.equal(p['water-level'].level, 'GA')
   assert.equal(p['water-level'].stages[2].run.pr, 8)
   const model = B.model(c).repos.tools
   assert.equal(B.locator(model, {})(heads[2]), '--T')
   const live = B.overlay(c, [{ repo: 'tools', type: 'push', at: later, branch: 'production', sha: 'd'.repeat(40) }])
-  assert.equal(projects(live)['harbormaster-forecast'].check.state, 'unknown')
+  assert.equal(projects(live)['weather-station'].check.state, 'unknown')
 })
 
-test('a merge, branch check, mismatched revision or unsuccessful publish cannot verify Forecast', async () => {
+test('a merge, branch check, mismatched revision or unsuccessful publish cannot verify Weather Station', async () => {
   for (const [options, state] of [
-    [{ direct: { head_branch: 'alpha/forecast' } }, 'unknown'],
+    [{ direct: { head_branch: 'alpha/station' } }, 'unknown'],
     [{ direct: { event: 'pull_request' } }, 'unknown'],
     [{ direct: { head_sha: heads[1] } }, 'unknown'],
     [{ publication: 'skipped' }, 'skipped'],
@@ -266,7 +266,7 @@ test('a merge, branch check, mismatched revision or unsuccessful publish cannot 
   ]) {
     const c = await fixture(options)
     await pages(c)
-    assert.equal(projects(c)['harbormaster-forecast'].state, state)
+    assert.equal(projects(c)['weather-station'].state, state)
     assert.equal(projects(c)['water-level'].state, 'ok')
     assert.equal(B.locator(B.model(c).repos.tools, {})(heads[2]), '--B')
   }
