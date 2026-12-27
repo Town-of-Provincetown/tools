@@ -6,7 +6,7 @@
 <title>Provincetown Harbor Water Level</title>
 <link rel="stylesheet" href="./town.css">
 <style>
-#zb{--wb-range-fg:var(--ink);--wb-range-bg:var(--bg);--wb-range-line:var(--grid);--wb-range-focus:var(--obs)}
+#zb,#vb,#rkind{--wb-range-fg:var(--ink);--wb-range-bg:var(--bg);--wb-range-line:var(--grid);--wb-range-focus:var(--obs)}
 /*
 VOICE: an operations graph, plain and exact, like the agency hydrograph it replaces.
 IDEA: the NWPS hydrograph, re-timed to Eastern Time, with its range navigator.
@@ -14,7 +14,7 @@ PICTURE: the water-level line itself, observed solid, forecast dashed, tide pred
 COLOUR and TYPE: white plot, navy observed, violet forecast, teal prediction, NWS flood colours; Inter.
 LAYOUT: fills the window: title row, figures, chart, range navigator with zoom buttons, footnote.
 */
-:root{color-scheme:light dark;--bg:light-dark(#fff,#10141c);--ink:light-dark(#14181f,#e6e9ef);--mute:light-dark(#5b6472,#9aa3b2);--grid:light-dark(#e3e7ee,#262d3a);--obs:light-dark(#1d3fb8,#7fa2ff);--fc:light-dark(#8a2be2,#c79bff);--pr:light-dark(#0b7a75,#5eead4);--now:light-dark(#9aa3b2,#5b6472)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10141c);--ink:light-dark(#14181f,#e6e9ef);--mute:light-dark(#5b6472,#9aa3b2);--grid:light-dark(#e3e7ee,#262d3a);--obs:light-dark(#1d3fb8,#7fa2ff);--fc:light-dark(#8a2be2,#c79bff);--pr:light-dark(#0b7a75,#5eead4);--now:light-dark(#9aa3b2,#5b6472);--tu:light-dark(#b4530a,#f0883e);--run-old:light-dark(#f0c987,#5c4526);--run-mid:light-dark(#e07a2c,#c0641f);--run-new:light-dark(#8a1a0c,#ffd18a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
@@ -25,7 +25,7 @@ h1{font-size:17px;line-height:1.2;margin:0;font-weight:650}
 .stat b{display:block;font-size:20px;font-weight:650;white-space:nowrap}
 .stat span{color:var(--mute);font-size:13px;white-space:nowrap}
 .fig{position:relative;height:var(--h)}
-.fig>#s{position:absolute;inset:0;width:100%;height:100%}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
 svg text{font:12px Inter,system-ui,sans-serif;fill:var(--mute)}
 .nav{position:relative;height:74px;margin-top:8px;touch-action:none;user-select:none;-webkit-user-select:none}
 .nav>svg{position:absolute;inset:0;width:100%;height:100%}
@@ -34,6 +34,8 @@ svg text{font:12px Inter,system-ui,sans-serif;fill:var(--mute)}
 .rng{margin-left:auto;color:var(--obs);font-weight:550;white-space:nowrap}
 .leg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mute);margin-top:8px}
 .past{opacity:.5}
+#legpast{margin-left:16px}#legpast:first-child,#legtuned[hidden]+#legpast{margin-left:0}
+.rampkey{white-space:nowrap}
 .leg i{display:inline-block;width:18px;height:0;border-top:2.5px solid;vertical-align:middle;margin-right:6px}
 .foot{font-size:13px;color:var(--mute);margin-top:6px}
 .foot a{color:inherit}
@@ -51,19 +53,40 @@ html{scrollbar-color:var(--mute) var(--grid)}
   .sub{font-size:12px}
 }
 #tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--grid);border-radius:6px;padding:4px 8px;font-size:13px;white-space:nowrap;display:none;box-shadow:0 2px 8px #0002;z-index:3}
+[hidden]{display:none!important}
+.top{display:flex;justify-content:space-between;align-items:start;gap:0 16px}.top #vb{flex:none}
+@media(max-width:700px){.top{display:block}.top #vb{margin-bottom:8px}.leg .ramp{width:80px!important}}
+#rdetails h2{font-size:15px;line-height:1.35;margin:12px 0 4px;font-weight:650}
+.step,#rcontrols input,#rcontrols select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--mute);border-radius:6px;min-height:36px;padding:4px 10px}
+.step{cursor:pointer;font-weight:600}
+:is(#rcontrols,#rdetails) :focus-visible{outline:2px solid var(--obs);outline-offset:1px}
+#rcontrols{gap:8px 10px;margin-top:8px}
+.leg .ramp{height:8px;border:0;border-radius:4px;width:110px;margin:0 8px;background:linear-gradient(90deg in oklab,var(--run-old),var(--run-mid),var(--run-new))}
+.scroll{overflow-x:auto;margin-top:8px}
+#rdetails table{border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+#rdetails caption{text-align:left;color:var(--mute);padding-bottom:4px}
+#rdetails :is(th,td){padding:5px 12px 5px 0;text-align:left;border-bottom:1px solid var(--grid);white-space:nowrap}
+#rdetails th{font-weight:600;color:var(--mute);vertical-align:bottom;white-space:normal}
+#rdetails tr.on{background:var(--grid)}
+.chip{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:7px;vertical-align:middle}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>Provincetown Harbor water level (ft MLLW)</h1>
-  <div class="sub">NWPS gauge PVHM3 · observed and forecast water level, then tide predictions out to 10 days · all times Eastern</div>
-  <div class="stats" id="stats"></div>
+  <div class="top"><div><h1>Provincetown Harbor water level (ft MLLW)</h1>
+  <div class="sub"><span data-only="live">NWPS gauge PVHM3 · observed and forecast water level, then tide predictions out to 10 days · all times Eastern</span><span data-only="runs" hidden>NWPS gauge PVHM3 · every saved forecast run beside the observed water level · all times Eastern</span></div></div>
+  <span id="vb" class="wb-choices" data-kind="range" role="group" aria-label="View"><button type="button" aria-pressed="true" data-v="live">Now</button><button type="button" aria-pressed="false" data-v="runs">Every forecast run</button></span></div>
+  <div class="stats" id="stats" data-only="live"></div><div class="stats" id="rstats" data-only="runs" hidden></div>
   <div class="fig" id="fig"><svg id="s" role="img" aria-label="Water level chart"></svg><div id="tip"></div></div>
   <div class="nav" id="nav" role="group" aria-label="Choose the time window to show. Drag the box to move it, drag its edges to resize it."><svg id="nv"></svg></div>
   <div class="bar"><span class="zl">Zoom</span><span id="zb" class="wb-choices" data-kind="range" role="group" aria-label="Time range"></span><span class="rng" id="rng"></span></div>
-  <div class="leg"><span><i style="border-color:var(--obs)"></i>Observed</span><span><i style="border-color:var(--fc);border-top-style:dashed"></i>NWPS forecast (with surge)</span><span id="legpast" hidden><i class="past" style="border-color:var(--fc)"></i>Forecast from a day earlier</span><span><i style="border-color:var(--pr);border-top-style:dotted"></i>Astronomical tide prediction (no surge)</span><span id="legcats"></span></div>
-  <div class="foot" id="foot">Loading NOAA data…</div>
+  <div class="bar" id="rcontrols" data-only="runs" hidden></div>
+  <div class="leg"><span><i style="border-color:var(--obs)"></i>Observed</span><span data-only="runs" class="rampkey" hidden>Forecast issued 3 days ahead<i class="ramp"></i>just before</span><span data-only="live"><i style="border-color:var(--fc);border-top-style:dashed"></i>NWPS forecast (with surge)</span><span data-only="live"><span id="legtuned" hidden><i style="border-color:var(--tu);border-top-width:5px"></i>Provincetown-tuned forecast (beta)</span><span id="legpast" hidden><i class="past" style="border-color:var(--fc)"></i>Forecast from a day earlier</span></span><span><i style="border-color:var(--pr);border-top-style:dotted"></i>Astronomical tide prediction (no surge)</span><span id="legcats"></span></div>
+  <div data-only="live"><div class="foot" id="foot">Loading NOAA data…</div>
+  <div class="foot" id="tunednote" hidden></div>
   <div class="foot" id="pastnote" hidden></div>
+  </div>
+  <div id="rdetails" data-only="runs" hidden></div>
 </div>
 <div class="more" id="more" aria-hidden="true"><span>Scroll for more ▾</span></div>
 <script type="module">
@@ -76,6 +99,8 @@ import {
   parseNwpsStageflow,
 } from './catalog.mjs';
 import {ARCHIVE_START,LEAD_MS,createPastForecasts,dayAheadForecast,dayAheadRuns,interpolate} from './past-forecasts.mjs';
+import {TUNED_LABEL,createForecastRuns,leadBands,nearestRun,segments,tunedFor} from './forecast-runs.mjs';
+import {createRunsView,missText,shade,thickness} from './runs-view.mjs';
 
 const { pin } = await loadCatalogPin();
 const TZ = pin.time.display_timezone;
@@ -92,8 +117,10 @@ const CAT={action:['Action','#f2c200'],minor:['Minor','#ff9900'],moderate:['Mode
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const DAY=DAY_MS,MINSPAN=6*3600e3;
 const s=document.getElementById('s'),fig=document.getElementById('fig'),tip=document.getElementById('tip'),nav=document.getElementById('nav'),nv=document.getElementById('nv');
-let M=null,win=null,active=null,raf=0,past=[],pastTimer=0;
-const archive=createPastForecasts(pin);
+// M is the model on the chart now. Each view keeps its own model, window and zoom choice.
+let M=null,win=null,active=null,raf=0,past=[],pastTimer=0,tuned=[],mode='live';
+const models={live:null,runs:null},frames={live:null,runs:null};
+const archive=createPastForecasts(pin),runs=createForecastRuns(pin);
 const ZOOMS=[['1d',1],['3d',3],['7d',7],['14d',14],['All',0]];
 document.getElementById('zb').innerHTML=ZOOMS.map(z=>`<button type="button" aria-pressed="false" data-z="${z[1]}">${z[0]}</button>`).join('');
 const clamp=(v,a,b)=>Math.min(Math.max(v,a),b);
@@ -104,6 +131,7 @@ function setWin(a,b,act){
 }
 function preset(days){
   if(!days){setWin(M.d0,M.d1,0);return}
+  if(mode==='runs'){const mid=runsView.high.at,half=days*DAY/2,a=Math.max(M.d0,Math.min(mid-half,M.d1-days*DAY));setWin(a,a+days*DAY,days);return}
   const now=Date.now();setWin(now-DAY,Math.min(now+days*DAY,M.d1),days);
 }
 document.getElementById('zb').onclick=e=>{const b=e.target.closest('button');if(b&&M)preset(+b.dataset.z)};
@@ -115,7 +143,7 @@ const slice=(a,t0,t1)=>a.slice(Math.max(0,lowerIdx(a,t0)-1),Math.min(a.length,lo
 // Past forecasts are extra. If the archive fails, the rest of the page works as before.
 function queuePast(){clearTimeout(pastTimer);pastTimer=setTimeout(loadPast,250)}
 async function loadPast(){
-  if(!M||!win)return;
+  if(!M||!win||mode!=='live')return;
   const t0=win.a,t1=Math.min(win.b,M.lastObs[0]),first=ARCHIVE_START+LEAD_MS,note=document.getElementById('pastnote');
   if(t1<=t0||t1<first)return;
   const had=past.map(f=>f.issued+':'+f.points.length).join(),failed=await archive.ensure(t0,t1);
@@ -123,7 +151,18 @@ async function loadPast(){
   document.getElementById('legpast').hidden=!past.length;
   note.hidden=!past.length&&!failed;
   note.innerHTML=(past.length?`The faint violet line is the newest NWPS forecast issued at least 24 hours before each moment. Saved forecasts start Dec 23, 2026.`:'')+(failed?' <b>Some past forecasts could not be loaded.</b>':'');
-  if(past.map(f=>f.issued+':'+f.points.length).join()!==had)draw();
+  if(past.map(f=>f.issued+':'+f.points.length).join()!==had)schedule();
+}
+
+// The tuned forecast is extra too. It shows only when it was worked out from the same run as the NWPS line.
+async function loadTuned(issued){
+  let next=[];
+  try{const now=Date.now();next=tunedFor((await runs.runs(now,now+DAY)).runs,issued,models.live.lastObs[0])}catch(e){console.warn('Tuned forecast unavailable',e)}
+  tuned=next;
+  const top=tuned.reduce((a,p)=>!a||p[1]>a[1]?p:a,null),note=document.getElementById('tunednote');
+  document.getElementById('legtuned').hidden=note.hidden=!top;
+  if(top)note.innerHTML=`<b>${TUNED_LABEL}:</b> high of ${top[1].toFixed(1)} ft, ${esc(fFull.format(top[0]))}. This is the NWPS forecast with part of its recent miss at the pier gauge taken out. It is Town guidance, not an official forecast.`;
+  schedule();
 }
 
 async function load(){
@@ -143,6 +182,7 @@ async function load(){
       preds=parseCoopsPredictions(pj,now,tEnd);
     }catch(e){predErr=String(e)}
     setup({obs:obsA,fc:fcA,preds,predErr,fcIssued,built:Date.now(),cats,obsStale,fcStale});
+    if(isFinite(fcIssued))loadTuned(fcIssued);
   }catch(e){document.getElementById('foot').textContent='Could not reach NOAA just now ('+e+'). Retrying in 10 minutes.'}
 }
 
@@ -163,9 +203,14 @@ function setup(D){
   if(D.obsStale)staleNotes.push('Observed feed may be stale (>'+Math.round(pin.services.observed_max_age_seconds/60)+' min)');
   if(D.fcStale)staleNotes.push('Forecast guidance may be stale (>'+Math.round(pin.services.forecast_max_age_seconds/3600)+'h)');
   document.getElementById('foot').innerHTML=`Forecast issued ${esc(isFinite(D.fcIssued)?fFull.format(D.fcIssued):'unavailable')}. Data loaded ${esc(fFull.format(D.built))}, refreshes every 10 minutes. Source: <a href="${esc(pin.services.nwps_web_url)}" target="_blank" rel="noopener">${esc(pin.attribution)}</a> (catalog ${esc(pin.release_version)} · ${esc(pin.canonical_edition)}). The dotted teal line is NOAA's astronomical tide prediction for ${esc(pin.station.station_name)} (station ${esc(pin.station.coops_station_id)}), shown from now on. Where the two lines are apart, that gap is the forecast surge. Past the forecast, only the astronomical prediction continues, and it does not include wind or storm surge, so real levels can differ.${staleNotes.length?' <b>'+esc(staleNotes.join('; '))+'.</b>':''}${D.predErr?' <b>Tide predictions could not be loaded ('+esc(D.predErr)+').</b>':''}`;
-  const d0=obs[0][0],d1=Math.max(fcEnd,lastObs[0],predsAll.length?predsAll[predsAll.length-1][0]:0);
-  const vals=obs.concat(fc,predsAll).map(p=>p[1]);
-  const yLo=Math.floor(Math.min(...vals))-2,yHi=Math.ceil(Math.max(Math.max(...vals),...Object.values(cats)))+1;
+  place('live',buildModel(D),7);
+}
+
+function buildModel({obs,fc,preds:predsAll,cats,d0:from,d1:to,spread=[]}){
+  const lastObs=obs[obs.length-1],fcFuture=fc.filter(p=>p[0]>lastObs[0]),fcEnd=fc.length?fc[fc.length-1][0]:lastObs[0],preds=predsAll.filter(p=>p[0]>fcEnd);
+  const d0=from??obs[0][0],d1=to??Math.max(fcEnd,lastObs[0],predsAll.length?predsAll[predsAll.length-1][0]:0);
+  const vals=obs.concat(fc,predsAll,spread).map(p=>p[1]);
+  const yLo=Math.floor(vals.reduce((a,v)=>Math.min(a,v),Infinity))-2,yHi=Math.ceil(Math.max(vals.reduce((a,v)=>Math.max(a,v),-Infinity),...Object.values(cats)))+1;
   // highs and lows
   const H2=2*3600e3,fcT=new Set(fcFuture.map(p=>p[0])),series=obs.concat(fcFuture,preds),ext=[];
   for(const kind of [1,-1])for(let i=1;i<series.length-1;i++){
@@ -191,16 +236,29 @@ function setup(D){
   }
   ext.sort((a,b)=>a.t-b.t);
   const navLine=(a,step)=>a.filter((_,i)=>i%step===0||i===a.length-1);
-  M={obs,fc,preds,predsAll,cats,lastObs,fcEnd,d0,d1,yLo,yHi,ext,navObs:navLine(obs,Math.max(1,Math.round(obs.length/1200))),fcPred:preds};
-  if(!win)preset(7);
-  else{win.a=Math.max(d0,win.a);win.b=Math.min(d1,win.b)}
-  draw();drawNav();queuePast();
+  return {obs,fc,preds,predsAll,cats,lastObs,fcEnd,d0,d1,yLo,yHi,ext,navObs:navLine(obs,Math.max(1,Math.round(obs.length/1200)))};
+}
+// Put a view's model on the chart. first is the zoom, in days, for a view with no window yet.
+function place(name,model,first){
+  models[name]=model;
+  if(mode!==name)return;
+  M=model;
+  if(!win)preset(first);
+  else{const len=Math.min(win.b-win.a,M.d1-M.d0);win.a=clamp(win.a,M.d0,M.d1-len);win.b=win.a+len}
+  schedule();
+}
+// The runs view uses the same model. The newest run is its forecast, and the pier gauge is its observed line.
+function runsModel(p){
+  const newest=p.runs[p.runs.length-1],obs=p.observed.length?p.observed:p.tides.filter(q=>q[0]<=Date.now());
+  const lastObs=obs.length?obs[obs.length-1]:newest.official[0],fc=p.latest?newest.official:[];
+  const m=buildModel({obs:obs.length?obs:[lastObs],fc,preds:p.tides,cats:pin.station.flood_categories,d0:p.from,d1:p.to,spread:p.runs.flatMap(r=>r.official)});
+  return {...m,obs:p.observed,navObs:p.observed.length?m.navObs:[],preds:[]};
 }
 
 let geo=null;
 function draw(){
   if(!M)return;
-  const {obs,fc,preds,cats,fcEnd,yLo,yHi,ext}=M;
+  const {obs,fc,preds,cats,fcEnd,yLo,yHi,ext}=M,showRuns=mode==='runs';
   const W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;
   const layout=getLayoutConfig(W);
   const w0=win.a,w1=win.b,m={l:36,r:layout.marginRight,t:70,b:40},plotW=W-m.l-m.r;
@@ -253,10 +311,20 @@ function draw(){
   const path=a=>a.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join('');
   g+=`<g clip-path="url(#cp)">`;
   const pp=slice(M.predsAll,w0,w1),fp=slice(fc,w0,w1),op=slice(obs,w0,w1);
-  for(const run of dayAheadRuns(past,w0,Math.min(w1,M.lastObs[0])))g+=`<path class="past" d="${path(run)}" fill="none" stroke="var(--fc)" stroke-width="2.5"/>`;
+  if(!showRuns)for(const run of dayAheadRuns(past,w0,Math.min(w1,M.lastObs[0])))g+=`<path class="past" d="${path(run)}" fill="none" stroke="var(--fc)" stroke-width="2.5"/>`;
   if(pp.length)g+=`<path d="${path(pp)}" fill="none" stroke="var(--pr)" stroke-width="2" stroke-dasharray="1.5 3.5" stroke-linecap="round"/>`;
-  if(fp.length)g+=`<path d="${path(fp)}" fill="none" stroke="var(--fc)" stroke-width="2" stroke-dasharray="6 4"/>`;
-  if(op.length)g+=`<path d="${path(op)}" fill="none" stroke="var(--obs)" stroke-width="2"/>`;
+  // The tuned line is wide and sits under the official one, so that both show where they are close.
+  if(tuned.length&&!showRuns)g+=`<path id="tuned" d="${path(slice(tuned,w0,w1))}" fill="none" stroke="var(--tu)" stroke-width="5"/>`;
+  if(fp.length&&!showRuns)g+=`<path d="${path(fp)}" fill="none" stroke="var(--fc)" stroke-width="2" stroke-dasharray="6 4"/>`;
+  if(showRuns){
+    const {runs,highs}=runsView.period,one=runs.filter(q=>q.issued===runsView.run),slim=pxDay<45?.6:1;
+    const band=(list,extra,dim)=>leadBands(list,runsView.kind,w0,w1).map(b=>`<path class="run" d="${b.lines.map(path).join('')}" fill="none" stroke="${shade(b.hours)}" stroke-width="${(thickness(b.hours)*slim+extra).toFixed(1)}" stroke-linejoin="round"${dim?' opacity=".3"':''}/>`).join('');
+    g+=band(runs,0,one.length>0);
+    for(const line of segments(op,30*60e3))g+=(pxDay>=85?`<path d="${path(line)}" fill="none" stroke="var(--bg)" stroke-width="5.5"/>`:'')+`<path d="${path(line)}" fill="none" stroke="var(--obs)" stroke-width="${pxDay>=85?3:2}"/>`;
+    g+=band(one,2,false);
+    const h=runsView.high,at=h.observed??h.runs.at(-1)?.[runsView.kind].ft??h.tide;
+    if(at!==null)g+=`<line x1="${X(h.at)}" x2="${X(h.at)}" y1="${m.t}" y2="${H-m.b}" stroke="var(--ink)" stroke-width="1" stroke-dasharray="2 3"/><circle id="chosen" cx="${X(h.at)}" cy="${Y(at)}" r="7" fill="none" stroke="var(--ink)" stroke-width="2"/>`;
+  }else if(op.length)g+=`<path d="${path(op)}" fill="none" stroke="var(--obs)" stroke-width="2"/>`;
   g+=`</g>`;
   // high and low labels, as many as fit
   const lvl=pxDay>=150?2:pxDay>=85?1:pxDay>=45?0:-1;
@@ -319,8 +387,9 @@ fig.onpointermove=e=>{
   if(!geo||!M)return;const r=fig.getBoundingClientRect(),x=e.clientX-r.left;
   const t=geo.w0+(x-geo.m.l)/(geo.W-geo.m.l-geo.m.r)*(geo.w1-geo.w0);
   if(x<geo.m.l||x>geo.W-geo.m.r){tip.style.display='none';return}
+  if(mode==='runs'){runsTip(t,e.clientY-r.top,x,r);return}
   const {obs,fc,predsAll,lastObs}=M;
-  const o=t<=lastObs[0]?near(obs,t):null,fv=o?interpolate(fc,o[0]):null,f=o?(fv===null?null:[o[0],fv]):fc.length?near(fc,t):null,q=predsAll.length?near(predsAll,t):null;
+  const o=t<=lastObs[0]?near(obs,t):null,fv=o?interpolate(fc,o[0]):null,f=o?(fv===null?null:[o[0],fv]):fc.length?near(fc,t):null,q=predsAll.length?near(predsAll,t):null,u=!o&&f&&tuned.find(p=>p[0]===f[0]);
   const fOk=f&&Math.abs(f[0]-t)<5400e3,qOk=q&&Math.abs(q[0]-t)<1800e3;
   const p=o||(fOk?f:null)||(qOk?q:null);if(!p){tip.style.display='none';return}
   const a=o?dayAheadForecast(past,o[0]):null,gap=a?Math.round((o[1]-a.value)*10)/10:0;
@@ -328,18 +397,58 @@ fig.onpointermove=e=>{
     (o?`<circle cx="${geo.X(o[0])}" cy="${geo.Y(o[1])}" r="4" fill="var(--obs)"/>`:'')+
     (a?`<circle class="past" cx="${geo.X(o[0])}" cy="${geo.Y(a.value)}" r="4" fill="var(--fc)"/>`:'')+
     (fOk?`<circle cx="${geo.X(f[0])}" cy="${geo.Y(f[1])}" r="4" fill="var(--fc)"/>`:'')+
+    (fOk&&u?`<circle cx="${geo.X(u[0])}" cy="${geo.Y(u[1])}" r="4" fill="var(--tu)"/>`:'')+
     (qOk?`<circle cx="${geo.X(q[0])}" cy="${geo.Y(q[1])}" r="4" fill="var(--pr)"/>`:'');
-  tip.innerHTML=`<b>${esc(fFull.format(p[0]))}</b><br>`+(o?`Observed ${esc(o[1].toFixed(2))} ft<br>`:'')+(a?`Day-ahead forecast ${esc(a.value.toFixed(1))} ft<br>Issued ${esc(fFull.format(a.issued))}<br><b>${gap?`Observed ${Math.abs(gap).toFixed(1)} ft ${gap>0?'above':'below'} forecast`:'Observed matched forecast'}</b><br>`:'')+(fOk?`${a?'Latest':'Surge'} forecast ${esc(f[1].toFixed(1))} ft<br>`:'')+(qOk?`Astronomical tide ${esc(q[1].toFixed(1))} ft`:'')+(fOk&&qOk&&Math.abs(f[0]-q[0])<1800e3?`<br><b>Surge ${(f[1]-q[1]>=0?'+':'')+(f[1]-q[1]).toFixed(1)} ft</b>`:'');
+  tip.innerHTML=`<b>${esc(fFull.format(p[0]))}</b><br>`+(o?`Observed ${esc(o[1].toFixed(2))} ft<br>`:'')+(a?`Day-ahead forecast ${esc(a.value.toFixed(1))} ft<br>Issued ${esc(fFull.format(a.issued))}<br><b>${gap?`Observed ${Math.abs(gap).toFixed(1)} ft ${gap>0?'above':'below'} forecast`:'Observed matched forecast'}</b><br>`:'')+(fOk?`${a?'Latest':'Surge'} forecast ${esc(f[1].toFixed(1))} ft<br>`:'')+(fOk&&u?`Tuned (beta) ${u[1].toFixed(1)} ft<br>`:'')+(qOk?`Astronomical tide ${esc(q[1].toFixed(1))} ft`:'')+(fOk&&qOk&&Math.abs(f[0]-q[0])<1800e3?`<br><b>Surge ${(f[1]-q[1]>=0?'+':'')+(f[1]-q[1]).toFixed(1)} ft</b>`:'');
   tip.style.display='block';
   tip.style.left=clamp(x+12,0,Math.max(0,r.width-tip.offsetWidth-4))+'px';tip.style.top='6px';
 };
-fig.onpointerleave=()=>{tip.style.display='none';const h=document.getElementById('hov');if(h)h.innerHTML=''};
+// The same tooltip, for the run whose line is nearest to the pointer.
+function runsTip(t,y,x,box){
+  const {Y,m,H}=geo,ft=M.yHi-(y-m.t)/(H-m.t-m.b)*(M.yHi-M.yLo),o=near(M.obs,t),q=near(M.predsAll,t),n=nearestRun(runsView.period.runs,runsView.kind,t,ft);
+  const seen=o&&Math.abs(o[0]-t)<20*60e3?o[1]:null,tide=q&&Math.abs(q[0]-t)<1800e3?q[1]:null;
+  runsView.mark(n?n.run.issued:null);
+  document.getElementById('hov').innerHTML=`<line x1="${geo.X(t)}" x2="${geo.X(t)}" y1="${m.t}" y2="${H-m.b}" stroke="var(--mute)"/>`+(seen===null?'':`<circle cx="${geo.X(t)}" cy="${Y(seen)}" r="4" fill="var(--obs)"/>`)+(n?`<circle cx="${geo.X(t)}" cy="${Y(n.value)}" r="4" fill="${shade((t-n.run.issued)/3600e3)}"/>`:'');
+  tip.innerHTML=`<b>${esc(fFull.format(t))}</b><br>`+(seen===null?'':`Observed ${seen.toFixed(2)} ft<br>`)+(n?`${runsView.kind==='tuned'?'Tuned (beta)':'NWPS forecast'} ${n.value.toFixed(1)} ft<br>Issued ${esc(fFull.format(n.run.issued))}, ${Math.max(0,Math.round((t-n.run.issued)/3600e3))} h before<br>`+(seen===null?'':`<b>${missText(n.value-seen)}</b><br>`):'')+(tide===null?'':`Astronomical tide ${tide.toFixed(1)} ft`);
+  tip.style.display='block';tip.style.left=clamp(x+12,0,Math.max(0,box.width-tip.offsetWidth-4))+'px';tip.style.top='6px';
+}
+fig.onclick=e=>{if(mode!=='runs'||!geo||!M)return;const x=e.clientX-fig.getBoundingClientRect().left;if(x>=geo.m.l&&x<=geo.W-geo.m.r)runsView.choose(geo.w0+(x-geo.m.l)/(geo.W-geo.m.l-geo.m.r)*(geo.w1-geo.w0))};
+fig.onpointerleave=()=>{if(mode==='runs')runsView.mark(null);tip.style.display='none';const h=document.getElementById('hov');if(h)h.innerHTML=''};
 new ResizeObserver(schedule).observe(fig);new ResizeObserver(schedule).observe(nav);
 const moreEl=document.getElementById('more');
 function moreHint(){const el=document.documentElement,over=el.scrollHeight-innerHeight>12,atEnd=(window.scrollY||el.scrollTop)+innerHeight>=el.scrollHeight-8;moreEl.style.opacity=(over&&!atEnd)?'1':'0'}
 addEventListener('scroll',moreHint,{passive:true});addEventListener('resize',moreHint);
 new ResizeObserver(moreHint).observe(document.body);
-load();setInterval(load,pin.services.poll_interval_ms);
+const byId=id=>document.getElementById(id);
+const runsView=createRunsView({controls:byId('rcontrols'),stats:byId('rstats'),details:byId('rdetails'),source:runs,zone:TZ,changed(why){
+  if(why==='failed'){models.runs=null;if(mode==='runs'){M=null;s.innerHTML=nv.innerHTML='';byId('rng').textContent=''}return}
+  if(why==='loaded'||why==='refreshed'){
+    tip.style.display='none';
+    const zoom=active||3;
+    if(why==='loaded'){if(mode==='runs')win=null;else frames.runs=null}
+    place('runs',runsModel(runsView.period),zoom);
+  }else if(why==='chosen'&&mode==='runs'&&M){
+    // Move the window only when the chosen tide is outside it.
+    const t=runsView.high.at,len=win.b-win.a;
+    if(t<win.a+len*.04||t>win.b-len*.04)setWin(t-len/2,t+len/2,active);
+  }
+  if(mode==='runs')schedule();
+}});
+function view(name){
+  if(name!==mode){
+    frames[mode]=win&&{win,active};mode=name;M=models[name];
+    win=frames[name]?.win??null;active=frames[name]?.active??null;
+    tip.style.display='none';s.innerHTML=nv.innerHTML='';byId('rng').textContent='';
+  }
+  document.querySelectorAll('[data-only]').forEach(x=>{x.hidden=x.dataset.only!==name});
+  document.querySelectorAll('#vb button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===name)));
+  if(name==='runs')runsView.start();
+  if(M){if(!win)preset(name==='runs'?3:7);schedule()}
+}
+byId('vb').onclick=e=>{const b=e.target.closest('button');if(b)view(b.dataset.v)};
+// The page opens on Now. Only a link that ends in #runs opens the other view.
+if(location.hash==='#runs')view('runs');
+load();setInterval(()=>{load();if(mode==='runs')runsView.refresh()},pin.services.poll_interval_ms);
 </script>
 </body>
 </html>
