@@ -108,7 +108,7 @@ export function drawTimeline(els, data, days, at = null) {
   const peak = highest(ahead, 'gust');
   if (peak) {
     const right = X(peak.t) - L < 90;
-    g += `<circle cx="${X(peak.t)}" cy="${Yw(peak.gust)}" r="4" fill="var(--gust)" stroke="var(--bg)" stroke-width="2"/><text class="t" x="${X(peak.t) + (right ? 9 : -9)}" y="${Yw(peak.gust) - 7}" text-anchor="${right ? 'start' : 'end'}">Gusts ${Math.round(peak.gust)} kt</text>`;
+    g += `<circle cx="${X(peak.t)}" cy="${Yw(peak.gust)}" r="4" fill="var(--gust)" stroke="var(--bg)" stroke-width="2"/><text class="t peak" x="${X(peak.t) + (right ? 9 : -9)}" y="${Yw(peak.gust) - 7}" text-anchor="${right ? 'start' : 'end'}">Gusts ${Math.round(peak.gust)} kt</text>`;
   }
   const block = ([1, 2, 3, 6].find(h => X(from + h * HOUR) - L >= 23) ?? 6) * HOUR;
   for (let a = Math.floor(from / block) * block; a < to; a += block) {
@@ -216,6 +216,22 @@ export function drawTimeline(els, data, days, at = null) {
   show(els.head, W, 0, 40, head + vertical(xn, 36, 40, 'var(--ink)', 1.5) + '<g class="hov"></g>');
 
   const no = '–', say = (v, f) => (has(v) ? f(v) : no);
+  // The wind arrow and speed ride on each wind line where the reading crosses it.
+  const label = els.body.querySelector('.peak');
+  const marks = (p, x) => {
+    const tall = 22, apart = tall + 2, low = wind.b - tall / 2;
+    let average = has(p.wind) ? Math.min(Yw(p.wind), low) : null, gust = has(p.gust) ? Math.min(Yw(p.gust), low) : null;
+    // In light wind the lines nearly touch, so the marks part just enough to stay readable.
+    if (has(average) && has(gust) && average - gust < apart) { average = Math.min((average + gust + apart) / 2, low); gust = average - apart; }
+    const mark = (y, kt, color) => {
+      if (!has(y)) return '';
+      const arrow = has(p.dir), w = arrow ? 50 : 32, cx = clamp(x, L + w / 2, W - R - w / 2);
+      return `<g class="mark" transform="translate(${cx.toFixed(1)} ${y.toFixed(1)})"><rect x="${-w / 2}" y="${-tall / 2}" width="${w}" height="${tall}" rx="${tall / 2}" fill="var(--bg)" stroke="var(${color})" stroke-width="2"/>` +
+        (arrow ? `<path transform="translate(-12 0) rotate(${p.dir})" d="M0-6.5V6.5M-4 2.5 0 6.5 4 2.5" fill="none" stroke="var(${color})" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>` : '') +
+        `<text class="t" x="${arrow ? 9 : 0}" y="4.5" text-anchor="middle" style="font-size:13px">${Math.round(kt)}</text></g>`;
+    };
+    return mark(average, p.wind, '--wind') + mark(gust, p.gust, '--gust');
+  };
   let current;
   const read = t => {
     current = clamp(t, from, to);
@@ -226,7 +242,8 @@ export function drawTimeline(els, data, days, at = null) {
     const town = W >= 1000 && later ? nearest(tuned, when, HOUR / 2) : null;
     const inches = later ? model?.pressure : nearest(pressure, when, 40 * MIN)?.pressure;
     els.head.querySelector('.hov').innerHTML = `<path d="M${x - 5} 34h10l-5 6z" fill="var(--ink)"/>`;
-    els.body.querySelector('.hov').innerHTML = `<line x1="${x}" x2="${x}" y1="${top}" y2="${end}" stroke="var(--mute)" stroke-dasharray="2 3"/>`;
+    els.body.querySelector('.hov').innerHTML = `<line x1="${x}" x2="${x}" y1="${top}" y2="${end}" stroke="var(--mute)" stroke-dasharray="2 3"/>` + (p ? marks(p, x) : '');
+    if (label) label.style.opacity = has(p?.gust) && Math.abs(x - X(peak.t)) < 115 && Math.abs(Yw(p.gust) - Yw(peak.gust)) < 34 ? 0 : 1;
     els.read.innerHTML = cells([
       [later ? 'Forecast' : 'Measured', (narrow ? fBrief : fFull)(when)],
       ['Gusts', say(p?.gust, v => Math.round(v) + ' kt')],
