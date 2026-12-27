@@ -6,32 +6,39 @@ const Bigboard = (() => {
   const branches = ['development', 'staging', 'production']
   const toolsSite = 'https://town-of-provincetown.github.io/tools/'
   const siteURL = (i, file) => toolsSite + (i === 2 ? '' : branches[i] + '/') + file
-  // Older v1 snapshots predate Bigboard's inclusion in the Alpha build.
-  const legacyAlphaGroup = 'Bid Manager + Lex Lean'
-  const alphaGroup = legacyAlphaGroup + ' + Bigboard'
+  // Direct Alpha tools publish together when a pull request reaches production.
+  const directTool = (id, name, files, note) => ({ id, name, level: 'Alpha', direct: true, files, note })
   const projects = [
-    {
-      id: 'bid-manager',
-      name: 'Bid Manager',
-      level: 'Alpha',
-      files: ['bid-manager/revision.txt'],
-      note: 'Bid Manager shares the Alpha build with Lex Lean and Bigboard. Its revision file identifies the Bid Manager source tree.',
-    },
-    {
-      id: 'lex-lean',
-      name: 'Lex Lean',
-      level: 'Alpha',
-      files: ['lex-lean/revision.txt'],
-      note: 'Lex Lean shares the Alpha build with Bid Manager and Bigboard. Its revision file identifies the Lex Lean source tree.',
-    },
-    {
-      id: 'harbormaster-forecast',
-      name: 'Harbormaster Forecast',
-      level: 'Alpha',
-      direct: true,
-      files: ['harbormaster-forecast/index.html', 'wind-and-tide/index.html'],
-      note: 'Direct Alpha checks Forecast and the Wind and Tide redirect together. The production publish job verifies the release. Development and staging retain their previous previews.',
-    },
+    directTool(
+      'bid-manager',
+      'Bid Manager',
+      ['bid-manager/revision.txt'],
+      'Its revision file identifies the published Bid Manager source tree.',
+    ),
+    directTool(
+      'lex-lean',
+      'Lex Lean',
+      ['lex-lean/revision.txt'],
+      'Its revision file identifies the published Lex Lean source tree.',
+    ),
+    directTool(
+      'harbormaster-forecast',
+      'Harbormaster Forecast',
+      ['harbormaster-forecast/index.html', 'wind-and-tide/index.html'],
+      'The scheduled check compares the Forecast page and its Wind and Tide redirect.',
+    ),
+    directTool(
+      'weather-station',
+      'Weather Station',
+      ['weather-station/index.html', 'weather-station/weather.mjs'],
+      'The scheduled check compares the page and its main script. It does not check the weather readings.',
+    ),
+    directTool(
+      'agents',
+      'Agents',
+      ['agents/index.html', 'agents/agents.js'],
+      'The scheduled check compares the page and its script. It does not check the Data Catalog server.',
+    ),
     {
       id: 'water-level',
       name: 'Water Level',
@@ -39,35 +46,47 @@ const Bigboard = (() => {
       files: ['water-level/index.html'],
       note: 'Water Level retains its protected promotion PRs and requires production approval.',
     },
-    {
-      id: 'bigboard',
-      name: 'Bigboard',
-      level: 'Alpha',
-      files: [
+    directTool(
+      'bigboard',
+      'Bigboard',
+      [
         'bigboard/revision.txt',
         'bigboard/index.html',
         'bigboard/assets/board.js',
         'bigboard/assets/github.js',
         'bigboard/assets/bigboard.css',
       ],
-      note: 'Bigboard shares the Alpha build with Bid Manager and Lex Lean. Each environment checks its revision, page, scripts and stylesheet.',
-    },
+      'The scheduled check compares its revision, page, scripts and stylesheet.',
+    ),
+    directTool(
+      'public-code',
+      'Public Code',
+      ['public-code/revision.txt'],
+      'Its revision file identifies the published source tree. The Tools home page shows the same document.',
+    ),
     {
       id: 'portal',
       name: 'Harbor Tools portal',
-      files: ['index.html', 'catalog-pin.json'],
-      note: 'The portal follows each branch. The scheduled check compares its home page and catalog pin.',
+      hidden: true,
+      path: 'harbor-tools.html',
+      files: ['harbor-tools.html', 'catalog-pin.json'],
+      // Public Code took over the home page. Pages serves the old portal here.
+      sources: { 'harbor-tools.html': 'index.html' },
+      note: 'Public Code replaced this page as the Tools home page. The old portal stays at its own address.',
     },
   ]
+  // The board shows finished public tools first. Every other public repository
+  // stays one click away. Add a name here when a repository has a public tool.
+  const shown = ['pierkeeper', 'macmillan', 'tools', 'lex', 'data-catalog', 'woodblock']
   const minute = 60_000
   const routes = {
     pierkeeper: [
       'Railway',
       'Dev health',
-      'Railway builds the development app. Promote Alpha checks the revision, database and PostGIS before advancing the same commit. Full CI and smoke tests run on demand.',
+      'Railway builds each environment from its branch. The Release workflow then checks the application, the database and PostGIS. People promote to staging and production.',
       'Railway build and health check',
-      'Advance and verify staging',
-      'Advance and verify production',
+      'Promoted by a person',
+      'Promoted by a person',
     ],
     macmillan: [
       'GitHub Pages',
@@ -104,10 +123,26 @@ const Bigboard = (() => {
     tools: [
       'GitHub Pages',
       'Tool tests',
-      'Bid Manager, Lex Lean and Bigboard advance together. Forecast and its redirect use Direct Alpha. Water Level requires approved promotion. The Harbor Tools portal follows each branch.',
-      'Build Alpha and test protected tools',
+      'Alpha tools publish straight to production from a checked pull request. Water Level requires approved promotion through staging.',
+      'Test protected tools',
       'Promote by tool and check the URL',
       'Publish selected paths with recovery checks',
+    ],
+    woodblock: [
+      'GitHub Pages',
+      'Pull request checks',
+      'A checked pull request publishes straight to production. The publish job checks the live site.',
+      'Not used',
+      'Not used',
+      'Publish and check production',
+    ],
+    '.github': [
+      'Shared rules',
+      'Procedure checks',
+      'This repository holds the shared rules for Town repositories. It has no site or application to publish.',
+      'Nothing to publish',
+      'Nothing to publish',
+      'Nothing to publish',
     ],
   }
 
@@ -392,6 +427,15 @@ const Bigboard = (() => {
     if (info.state === 'unknown') g.state = g.head ? 'branch' : 'unknown'
   }
 
+  // Railway marks a deployment inactive when a commit changes only the paths it
+  // ignores. Confirm that from the changed files before trusting the older build.
+  async function skippedByRailway(api, path, from, to) {
+    const { status, files } = await api.get(path + 'compare/' + from + '...' + to)
+    if (status !== 'ahead' || !Array.isArray(files) || !files.length || files.length >= 300) return false
+    const ignored = (file) => /^(?:docs|\.github)\/|\.md$/.test(file)
+    return files.every((f) => ignored(f.filename) && ignored(f.previous_filename || f.filename))
+  }
+
   async function railway(api, path, out, previous) {
     const deployments = await api.get(path + 'deployments?per_page=100')
     for (const [i, suffix] of ['dev', 'staging', 'production'].entries()) {
@@ -405,11 +449,15 @@ const Bigboard = (() => {
         g.verifiedAt = last.verifiedAt
         g.verifiedLink = last.verifiedLink
       }
+      let inactive
       for (const d of matches.slice(0, 3)) {
         // A successful historical deployment already proves publication.
         if (previous?.events[i][d.sha]?.[3] === d.id && previous.events[i][d.sha][0] === 'ok') {
           const [, at, link] = previous.events[i][d.sha]
-          if (d.sha === g.head && !g.sha) record(out, i, { sha: d.sha, id: d.id, state: 'ok', at, link })
+          if (d.sha === g.head && !g.sha) {
+            const note = last?.sha === d.sha ? last.note : undefined
+            record(out, i, { sha: d.sha, id: d.id, state: 'ok', at, link, note })
+          }
           break
         }
         const statuses = await api.get(path + 'deployments/' + d.id + '/statuses?per_page=10')
@@ -422,6 +470,7 @@ const Bigboard = (() => {
           state: outcome(recent.state),
           link: base + 'pierkeeper/deployments',
         }
+        if (d === matches[0] && d.sha === g.head && recent.state === 'inactive') inactive = info
         if (d.sha === g.head && !g.sha) record(out, i, info)
         if (info.state === 'ok') {
           Object.assign(g, { verified: d.sha, verifiedAt: info.at, verifiedLink: info.link })
@@ -429,6 +478,16 @@ const Bigboard = (() => {
           break
         }
         if (g.verified) break
+      }
+      const running = g.verified
+      if (inactive && running && running !== g.head) {
+        if (await skippedByRailway(api, path, running, g.head)) {
+          record(out, i, {
+            ...inactive,
+            state: 'ok',
+            note: `Railway still runs ${running.slice(0, 7)}. Later commits only changed documentation or workflows.`,
+          })
+        }
       }
     }
   }
@@ -441,9 +500,9 @@ const Bigboard = (() => {
     return { state: 'na' }
   }
 
-  function tools(out, runs, pulls, graph, find, jobs) {
+  function tools(out, runs, pulls, graph, find) {
     const lines = [
-      [alphaGroup, 'alpha'],
+      // Keep the evidence for Forecast promotions from before Direct Alpha.
       ['Harbormaster Forecast', 'harbormaster-forecast'],
       ['Water Level', 'water-level'],
     ]
@@ -489,34 +548,23 @@ const Bigboard = (() => {
       }
     }
     for (const [sha, item] of Object.entries(out.events[1])) out.events[0][sha] = [...item, 'source']
-    const alpha = find('pages.yml', (x) => x.name === 'Promote Alpha')
-    for (const [name, slug] of lines) {
-      const stages = branches.map((b, i) => {
-        if (slug === 'alpha') {
-          const j = jobs(alpha, b)
-          return j ? result('tools', alpha, j) : { state: 'unknown' }
-        }
-        const prefix = (i ? slug : 'both') + ' to ' + b
-        const pattern = new RegExp('^' + prefix + (i ? ' [1-9]\\d*' : '') + '$')
-        const x = find('release.yml', (r) => pattern.test(r.name.trim()) && r.head_branch === 'production')
-        const info = result('tools', x)
-        const number = Number(x?.name.trim().slice(prefix.length))
-        if (number) {
-          info.pr = number
-          info.source = pulls['tools#' + number]?.source
-        }
-        return info
-      })
-      out.parts.push({ name, stages })
-    }
+    const stages = branches.map((b, i) => {
+      const prefix = (i ? 'water-level' : 'both') + ' to ' + b
+      const pattern = new RegExp('^' + prefix + (i ? ' [1-9]\\d*' : '') + '$')
+      const x = find('release.yml', (r) => pattern.test(r.name.trim()) && r.head_branch === 'production')
+      const info = result('tools', x)
+      const number = Number(x?.name.trim().slice(prefix.length))
+      if (number) {
+        info.pr = number
+        info.source = pulls['tools#' + number]?.source
+      }
+      return info
+    })
+    out.parts.push({ name: 'Water Level', stages })
     for (const [i, g] of out.gates.entries()) {
-      const result = worst(out.parts.map((p) => p.stages[i]))
-      Object.assign(g, result.state === 'ok' ? { state: 'tool' } : result)
+      const { state } = stages[i]
+      Object.assign(g, state === 'ok' ? { state: 'tool' } : stages[i])
     }
-    out.evidence['Alpha build'] = result(
-      'tools',
-      find('alpha.yml', (r) => r.head_branch === 'development'),
-    )
     out.evidence['Maintenance review'] = result('tools', find('maintenance.yml'))
   }
 
@@ -557,6 +605,25 @@ const Bigboard = (() => {
     const info = (run, label) =>
       label && !job(run, label) ? { state: 'unknown' } : result(name, run, job(run, label))
     const check = (run, label) => Object.assign(out.ci, info(run, label))
+    // Direct Alpha repositories test a pull request, then publish the merge.
+    const direct = async (file, publish) => {
+      const run = onHead(file, 2)
+      await getJobs(run)
+      const label = 'Alpha production checks'
+      const passed = (r) => job(r, label) && job(r, label).conclusion !== 'skipped'
+      let tested = passed(run) ? run : null
+      const merged = Object.values(pulls).find((p) => p.merged && heads[2] && p.sha === heads[2])
+      for (const r of tested || !merged ? [] : runs) {
+        if (r.file !== file || r.head_sha !== merged.head) continue
+        await getJobs(r)
+        // An automatic release note also has an empty pull request run.
+        if (!passed(r)) continue
+        tested = r
+        break
+      }
+      if (tested) check(tested, label)
+      if (publish && job(run, publish)) record(out, 2, info(run, publish))
+    }
     const paths = new Set()
     for (const run of runs) {
       const i = branches.indexOf(run.head_branch)
@@ -571,10 +638,9 @@ const Bigboard = (() => {
       }
     }
     if (name === 'pierkeeper') {
-      const run = onHead('alpha.yml', 0)
+      const run = onHead('release.yml', 0)
       await getJobs(run)
-      check(run, 'PierKeeper verified development')
-      if (run) out.evidence['Promote Alpha'] = info(run)
+      check(run, 'Verify development')
       await railway(api, path, out, previous)
     }
     if (name === 'lex') {
@@ -605,6 +671,7 @@ const Bigboard = (() => {
             Object.assign(out.gates[i], { verified: p.sha, verifiedAt: p.at, verifiedLink: p.link })
         })
       }
+      await direct('ci.yml', 'deploy-production')
       const reader = onHead('alpha.yml', 2)
       if (reader) out.evidence['Pages reader'] = info(reader)
     }
@@ -612,6 +679,7 @@ const Bigboard = (() => {
       const run = find('deploy-pages.yml', (x) => x.name === 'Promote Alpha')
       await getJobs(run)
       check(onHead('alpha-build.yml', 0))
+      await direct('deploy-pages.yml')
       for (let i = 0; i < 3; i++) {
         const b = branches[i],
           g = out.gates[i]
@@ -627,12 +695,13 @@ const Bigboard = (() => {
         }
         if (validSHA(published)) {
           Object.assign(g, { verified: published, marker: url, verifiedLink: url })
-          if (published === g.head && g.state === 'job') {
+          // The published revision is the proof, even after the run ages out.
+          if (published === g.head && ['job', 'branch'].includes(g.state)) {
             record(out, i, {
-              ...result(name, run, j),
+              state: 'ok',
               sha: published,
               link: url,
-              at: run.head_sha === published ? j.completed_at : null,
+              at: j && run.head_sha === published ? j.completed_at : null,
             })
           }
         }
@@ -668,6 +737,15 @@ const Bigboard = (() => {
           record(out, i, x)
         }
       }
+      await direct('alpha.yml', 'publish')
+    }
+    if (name === 'woodblock') {
+      await direct('alpha.yml', 'publish')
+      for (const g of out.gates.slice(0, 2)) g.state = 'na'
+    }
+    if (name === '.github') {
+      check(onHead('procedure.yml', 2))
+      for (const g of out.gates) g.state = 'na'
     }
     if (name === 'data-catalog') {
       check(onHead('catalog-check.yml', 2))
@@ -730,10 +808,12 @@ const Bigboard = (() => {
     if (name === 'tools') {
       // A later Alpha-only change does not run the protected tools' tests.
       check(find('checked-dev.yml', (r) => r.head_branch === 'development' && r.event === 'push'))
-      await getJobs(find('pages.yml', (x) => x.name === 'Promote Alpha'))
-      tools(out, runs, pulls, graph, find, job)
+      tools(out, runs, pulls, graph, find)
       // Only the production push publishes. Branch checks also use pages.yml
-      // and may be newer than the actual release.
+      // and may be newer than the actual release. Every change to an Alpha tool
+      // starts this workflow, so the newest run still describes them after a
+      // Water Level promotion or a maintenance change moves the branch.
+      const released = history(graph, heads[2])
       const direct = find(
         'pages.yml',
         (r) =>
@@ -741,7 +821,7 @@ const Bigboard = (() => {
           r.event === 'push' &&
           r.head_branch === 'production' &&
           validSHA(r.head_sha) &&
-          r.head_sha === heads[2],
+          released.has(r.head_sha),
       )
       if (direct) {
         await getJobs(direct)
@@ -770,6 +850,13 @@ const Bigboard = (() => {
           ['ok', 'failed', 'skipped', 'artifact', 'tool'].includes(x[0]),
       )
       out.events[i] = { ...Object.fromEntries(events.slice(-120)), ...out.events[i] }
+      // A quiet branch keeps its proof after the run leaves the recent list.
+      const proof = out.events[i][g.head]
+      if (g.state === 'branch' && !out.parts.length && ['ok', 'artifact'].includes(proof?.[0])) {
+        const [kind, at, link, id] = proof
+        const note = previous?.gates[i]?.sha === g.head ? previous.gates[i].note : undefined
+        record(out, i, { sha: g.head, state: 'ok', at, link, id, note }, kind)
+      }
     }
     return out
   }
@@ -780,7 +867,7 @@ const Bigboard = (() => {
     return (sha) =>
       info.gates
         .map((g, i) => {
-          if (!sha) return '-'
+          if (!sha || g.state === 'na') return '-'
           const event = info.events[i][sha]
           const code = { ok: 'D', tool: 'T', artifact: 'A', failed: 'F', skipped: 'S', running: 'R' }[
             event?.[0]
@@ -895,40 +982,49 @@ const Bigboard = (() => {
     return [current.issues, current.pulls].map((items) => Object.keys(items).filter((k) => matches(items[k])))
   }
 
-  // Expand the existing group records at render time, including snapshots
-  // cached before per-project Pages comparisons were available.
+  // Combine each tool's release run with the scheduled file comparison.
   function toolModel(out, current, sharedAt) {
-    const builds = { alpha: out.evidence['Alpha build'] || { state: 'unknown' }, protected: out.ci }
-    // Older caches contain protected Forecast promotions. Keep those records
-    // in history, but never use them to certify the Direct Alpha route.
     out.summary = routes.tools[2]
-    const direct = out.direct?.sha === out.gates[2].head ? out.direct : null
-    builds.direct = direct?.check || { state: 'unknown' }
-    const forecast = projects.find((p) => p.direct)
-    out.parts = out.parts.filter((part) => part.name !== forecast.name)
-    out.parts.push({
-      name: forecast.name,
-      stages: [{ state: 'na' }, { state: 'na' }, direct?.publish || { state: 'unknown' }],
-    })
+    const lineage = out.gates.map(({ head }) => history(current.graph, head))
+    // A signed push has no known parents yet. Wait for the next read before
+    // applying an earlier release to it.
+    const direct = lineage[2].has(out.direct?.sha) ? out.direct : null
+    const builds = { direct: direct?.check || { state: 'unknown' }, protected: out.ci }
+    const water = out.parts.find((p) => p.name === 'Water Level')
+    out.parts = [
+      ...(water ? [water] : []),
+      {
+        name: 'Alpha tools',
+        stages: [{ state: 'na' }, { state: 'na' }, direct?.publish || { state: 'unknown' }],
+      },
+    ]
     out.projects = projects.map((project) => {
-      const alpha = project.level === 'Alpha'
-      const group = out.parts.find((p) =>
-        alpha && !project.direct
-          ? p.name === alphaGroup || (p.name === legacyAlphaGroup && project.id !== 'bigboard')
-          : p.name === project.name,
-      )
-      const build = project.direct ? builds.direct : alpha ? builds.alpha : builds.protected
-      const check = group ? build : { state: project.level ? 'unknown' : 'na' }
+      const group = project.direct ? out.parts.at(-1) : water
+      const check = !project.level
+        ? { state: 'na' }
+        : project.direct
+          ? builds.direct
+          : group
+            ? builds.protected
+            : { state: 'unknown' }
       const stages = out.gates.map(({ head }, i) => {
-        const run = project.level ? group?.stages[i] || { state: 'unknown' } : null
         if (project.direct && i !== 2) return { state: 'na', head }
-        // Require the corresponding promotion PR even for older snapshots.
-        if (run?.state === 'ok' && i && !alpha) {
+        const run = project.level ? { ...(group?.stages[i] || { state: 'unknown' }) } : null
+        if (run?.state === 'ok' && !project.direct) {
           const pull = current.pulls['tools#' + run.pr]
           const proof = out.events[i][pull?.sha]
-          if (!pull?.merged || proof?.[3] !== project.name || proof[4] !== run.pr || proof[2] !== run.link) {
+          // A promotion needs its merged PR. The development site has no PR, so
+          // its release must follow the newest checked change on that branch.
+          const matched = i
+            ? pull?.merged &&
+              lineage[i].has(pull.sha) &&
+              proof?.[3] === project.name &&
+              proof[4] === run.pr &&
+              proof[2] === run.link
+            : lineage[0].has(check.sha) && Date.parse(run.at) >= Date.parse(check.at)
+          if (!matched) {
             run.state = 'unknown'
-            run.reason = 'No matching merged promotion PR'
+            run.reason = i ? 'No matching merged promotion PR' : 'No release run for the newest change'
           }
         }
         const sample = current.pages?.[i]
@@ -937,8 +1033,9 @@ const Bigboard = (() => {
           sample?.head === head && !(Date.parse(run?.at) > Date.parse(sharedAt))
             ? sample?.checks[project.id]
             : null
-        let state = worst([run, page || { state: 'unknown' }]).state
-        if (!current.pages && run) state = run.state
+        // The release job checks the live files itself, so its result stands
+        // until the next scheduled comparison. The portal has no such job.
+        let { state } = worst([run, page || (run ? null : { state: 'unknown' })])
         if (page?.state === 'na') state = 'na'
         return { state, run, page, head }
       })
@@ -951,7 +1048,10 @@ const Bigboard = (() => {
     out.evidence['Protected development tests'] = builds.protected
     out.ci = { state: worst(Object.values(builds)).state, label: 'Shared checks' }
     out.gates = out.gates.map(({ head, gate }, i) => {
-      const results = out.projects.map((p) => p.stages[i]).filter((s) => s.state !== 'na')
+      const results = out.projects
+        .filter((p) => !p.hidden)
+        .map((p) => p.stages[i])
+        .filter((s) => s.state !== 'na')
       const { state } = worst(results)
       return {
         head,
@@ -1040,16 +1140,22 @@ const Bigboard = (() => {
     return res.ok ? (await res.text()).trim() : null
   }
 
+  // Busy workflows must not push the last release of a quiet tool out of view.
+  function keepRuns(rows) {
+    const counts = {}
+    return rows.sort(byNewest).filter((r) => (counts[r.file] = (counts[r.file] || 0) + 1) <= 40)
+  }
+
   async function recentRuns(api, path, name, heads, repo, scheduled) {
     // Scheduled syncs can fill the entire recent-runs page on a quiet tools
     // repository. Read the release workflows directly and retain them for tabs.
     if (name === 'tools' && scheduled) {
       const releases = []
-      for (const file of ['alpha.yml', 'pages.yml', 'checked-dev.yml', 'release.yml', 'maintenance.yml']) {
+      for (const file of ['pages.yml', 'checked-dev.yml', 'release.yml', 'maintenance.yml']) {
         const page = await api.get(path + 'actions/workflows/' + file + '/runs?per_page=40')
         releases.push(...page.workflow_runs.map(simplifyRun))
       }
-      repo.releaseRuns = releases.sort(byNewest).slice(0, 40)
+      repo.releaseRuns = keepRuns(releases)
       return repo.releaseRuns
     }
     const list = await api.get(path + 'actions/runs?per_page=40')
@@ -1057,7 +1163,7 @@ const Bigboard = (() => {
     if (name === 'tools') {
       const merged = new Map((repo.releaseRuns || []).map((r) => [r.id, r]))
       for (const run of runs) if (run.file !== 'bigboard-sync.yml') merged.set(run.id, run)
-      repo.releaseRuns = [...merged.values()].sort(byNewest).slice(0, 40)
+      repo.releaseRuns = keepRuns([...merged.values()])
       return repo.releaseRuns
     }
     // Production can see dozens of catalog checks between preview builds.
@@ -1302,6 +1408,7 @@ const Bigboard = (() => {
   }
   return {
     projects,
+    shown,
     siteURL,
     worst,
     isSnapshot,
