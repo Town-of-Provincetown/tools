@@ -1,7 +1,7 @@
 // Draws the charts. They keep their readings, days and
 // hours in a header that stays in view while the charts scroll beneath it.
 import { STATION, MIN, HOUR, DAY, midnight, addDays, compass, meanDirection, runs, rainBars } from './weather.mjs';
-import { FLOOD, TUNED, matchTuned, sun, tideTurns } from './forecast.mjs';
+import { FLOOD, TUNED, matchTuned, sun, tideTurns, strongest } from './forecast.mjs';
 
 // The Harbormaster's names for the water level lines.
 const SURGE = 'Surge Forecast', NORMAL = 'Normal Prediction';
@@ -119,18 +119,18 @@ export function drawTimeline(els, data, win, at = null) {
   const values = (rows, ...keys) => rows.flatMap(p => keys.map(k => p[k]).filter(has));
 
   // Wind, with the marine warning speeds and the spread between models.
-  const span = Math.max(U.wind.axis.span, ...[...values([...past, ...ahead], 'wind', 'gust'), ...values(models, 'gustHigh')].map(U.wind.to)), top1 = Math.ceil(span / 10) * 10;
+  const span = Math.max(U.wind.axis.span, ...[...values([...past, ...ahead], 'wind', 'gust'), ...values(ahead, 'gustHigh', 'windHigh')].map(U.wind.to)), top1 = Math.ceil(span / 10) * 10;
   g += title(wind, narrow ? 'Wind' : `Wind, ${U.wind.name}`);
   const Yw = inUnit(U.wind, scale(wind, 0, top1, list(0, top1, top1 > 80 ? 20 : 10), v => v));
   for (const [kt, name, color] of [[25, 'Small craft', 3], [34, 'Gale', 4], [48, 'Storm', 5], [64, 'Hurricane', 5]]) if (U.wind.to(kt) < top1) {
     g += `<line x1="${L}" x2="${W - R}" y1="${Yw(kt)}" y2="${Yw(kt)}" stroke="var(--w${color})" stroke-width="1.5"/>` + (narrow ? '' : `<text x="${W - R + 6}" y="${Yw(kt) + 4}">${name} ${U.wind.text(kt)}</text>`);
   }
-  g += between(models, 'gustLow', 'gustHigh', Yw, '--gust', .2) + line(past, 'wind', Yw, '--wind') + line(past, 'gust', Yw, '--gust') + line(ahead, 'wind', Yw, '--wind', true) + line(ahead, 'gust', Yw, '--gust', true);
+  g += between(ahead, 'gustLow', 'gustHigh', Yw, '--gust', .2) + between(ahead, 'windLow', 'windHigh', Yw, '--wind', .16) + line(past, 'wind', Yw, '--wind') + line(past, 'gust', Yw, '--gust') + line(ahead, 'wind', Yw, '--wind', true) + line(ahead, 'gust', Yw, '--gust', true);
   g += key(wind, W - R, [['--gust', 'Gusts'], ['--wind', 'Average']], 'end');
-  const peak = highest(ahead.filter(strict), 'gust') ?? highest(past.filter(strict), 'gust');
+  const top2 = strongest(ahead.filter(strict)), peak = (has(top2?.gust) ? top2 : null) ?? highest(past.filter(strict), 'gust');
   if (peak) {
     const right = X(peak.t) - L < 90;
-    g += `<circle cx="${X(peak.t)}" cy="${Yw(peak.gust)}" r="4" fill="var(--gust)" stroke="var(--bg)" stroke-width="2"/><text class="t dodge" x="${X(peak.t) + (right ? 9 : -9)}" y="${Yw(peak.gust) - 7}" text-anchor="${right ? 'start' : 'end'}">Gusts ${U.wind.show(peak.gust)}</text>`;
+    g += `<circle cx="${X(peak.t)}" cy="${Yw(peak.gust)}" r="4" fill="var(--gust)" stroke="var(--bg)" stroke-width="2"/><text class="t dodge" x="${X(peak.t) + (right ? 9 : -9)}" y="${Yw(peak.gust) - 7}" text-anchor="${right ? 'start' : 'end'}">Gusts ${peak.t > now ? U.wind.range(peak.gustLow, peak.gustHigh, peak.gust) + ' ' + U.wind.label : U.wind.show(peak.gust)}</text>`;
   }
   const hoursEach = [1, 2, 3, 6, 12].find(h => perDay * h / 24 >= 23) ?? 24, block = hoursEach * HOUR, starts = [];
   for (let a = hoursEach < 24 ? Math.floor(from / block) * block : midnight(from); a < to; a = hoursEach < 24 ? a + block : addDays(a, 1)) starts.push(a);
@@ -147,7 +147,7 @@ export function drawTimeline(els, data, win, at = null) {
 
   // Water level. The shaded part under the line is what the weather adds to the tide.
   const observed = inView(data.observed), coming = inView(data.forecast.filter(p => p.t >= now)), tide = inView(data.tide);
-  const tuned = inView(matchTuned(data.tuned, data.forecast).filter(p => p.t >= now));
+  const tuned = inView(matchTuned(data.tuned, data.forecast, now));
   const tideAt = t => { const i = after(data.tide, t), b = data.tide[i], a = data.tide[i - 1]; return !b ? null : !a || b.t === t ? b.level : a.level + (b.level - a.level) * (t - a.t) / (b.t - a.t); };
   const levels = values([...observed, ...coming, ...tuned, ...tide], 'level');
   let Ywater = null;
@@ -281,20 +281,21 @@ export function drawTimeline(els, data, win, at = null) {
     clock.innerHTML = `<path d="M${x - 5} 44h10l-5-6z" fill="var(--ink)"/>${vertical(x, 62, HEAD, 'var(--ink)', 1.5)}<rect y="43" height="21" rx="6" fill="var(--ink)"/><text y="58" text-anchor="middle" style="fill:var(--bg);font-size:13px;font-weight:660"><tspan style="font-weight:450">${kind}</tspan> ${time}</text>`;
     const words = clock.querySelector('text'), box = clock.querySelector('rect'), wide = words.getComputedTextLength() + 18, mid = clamp(x, wide / 2, W - wide / 2);
     words.setAttribute('x', mid); box.setAttribute('x', mid - wide / 2); box.setAttribute('width', wide);
+    // A forecast reads as the range of all the forecasts, never as one exact number.
+    const knots = k => (later ? U.wind.range(p[`${k}Low`], p[`${k}High`], p[k]) : U.wind.text(p[k]));
     const feet = v => `${v.toFixed(1)} ft`, predicted = tideAt(when), shown = [
-      ...marks(wind, x, [has(p?.gust) && { y: Yw(p.gust), text: U.wind.text(p.gust), dir: p.dir, color: '--gust' }, has(p?.wind) && { y: Yw(p.wind), text: U.wind.text(p.wind), dir: p.dir, color: '--wind' }]),
+      ...marks(wind, x, [has(p?.gust) && { y: Yw(p.gust), text: knots('gust'), dir: p.dir, color: '--gust' }, has(p?.wind) && { y: Yw(p.wind), text: knots('wind'), dir: p.dir, color: '--wind' }]),
       ...(Ywater ? marks(water, x, [surge && { y: Ywater(surge.level), text: feet(surge.level), color: '--wind', name: later ? SURGE : 'Measured' }, town && { y: Ywater(town.level), text: feet(town.level), color: '--tuned', name: narrow ? 'Tuned (beta)' : TUNED }, has(predicted) && { y: Ywater(predicted), text: feet(predicted), color: '--mute', name: NORMAL }]) : []),
     ];
     els.body.querySelector('.hov').innerHTML = `<line x1="${x}" x2="${x}" y1="${top}" y2="${end}" stroke="var(--mute)" stroke-dasharray="2 3"/>` + shown.map(drawMark).join('');
     for (const { el, box } of labels) el.style.opacity = shown.some(m => m.from < box.x + box.width + 2 && m.to > box.x - 2 && Math.abs(m.y - box.y - box.height / 2) < (TALL + box.height) / 2) ? 0 : 1;
     els.read.innerHTML = `<p class="unseen">${kind}, ${fFull(when)}</p>` + cells([
-      ['Gusts', say(p?.gust, v => U.wind.show(v))],
-      ['Average', say(p?.wind, v => (narrow ? U.wind.text(v) : U.wind.show(v)) + ' ' + (compass(p.dir) ?? ''))],
+      ['Gusts', say(p?.gust, () => `${knots('gust')} ${U.wind.label}`)],
+      ['Average', say(p?.wind, () => knots('wind') + (narrow ? ' ' : ` ${U.wind.label} `) + (compass(p.dir) ?? ''))],
       [surge || !has(level) ? (town && W >= 1000 ? `Water (tuned ${town.level.toFixed(1)})` : 'Water') : narrow ? 'Normal' : NORMAL, say(level, v => v.toFixed(1) + ' ft')],
       ['Air', say(p?.temp, v => U.temp.show(v))],
       [daily ? 'Rain, the day' : 'Rain, 1 hour', say(bar?.rain, v => U.rain.show(v))],
       ['Pressure', say(inches, v => U.pressure.text(v))],
-      ['Model gusts', has(model?.gustLow) ? `${U.wind.text(model.gustLow)} to ${U.wind.text(model.gustHigh)}` : no],
     ]);
     return current;
   };

@@ -5,6 +5,11 @@ const unit = (id, label, name, digits, to, more = {}) => Object.freeze({
   id, label, name, digits, to, ...more,
   /** The number alone, without a minus sign on zero. */
   text: (v, d = digits) => to(v).toFixed(d).replace(/^-(0(\.0+)?)$/, '$1'),
+  /** A forecast as a range. One forecast alone, or a range that rounds to one number, reads "about". */
+  range(low, high, only) {
+    const [a, b] = [low ?? only, high ?? only].map(v => this.text(v));
+    return a === b ? `~${a}` : `${a}–${b}`;
+  },
   show(v, d = digits) { return this.text(v, d) + (label[0] === '°' ? '' : ' ') + label; },
 });
 const same = v => v;

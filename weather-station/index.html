@@ -59,7 +59,7 @@ a{color:inherit;text-underline-offset:2px}
 #measured{margin-top:18px}
 summary{cursor:pointer;font-weight:650;width:fit-content;padding:6px 0}
 .pin{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--grid)}
-.read{display:grid;grid-template-columns:repeat(7,1fr);gap:4px 12px;height:50px;padding:8px 0 6px;font-variant-numeric:tabular-nums}
+.read{display:grid;grid-template-columns:repeat(6,1fr);gap:4px 12px;height:50px;padding:8px 0 6px;font-variant-numeric:tabular-nums}
 .unseen{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
 .read>div{white-space:nowrap;overflow:hidden}
 .read span{display:block;font-size:12px;line-height:16px;color:var(--mute)}
@@ -130,8 +130,8 @@ html[data-embed] .now{margin-top:12px}
     <div class="lanes"><div class="tall busy" tabindex="0" role="img" aria-label="Wind, water level with flood levels, temperature, rain, pressure and cloud, measured and forecast for the days chosen. Use the left and right arrow keys to read values."><svg></svg></div><div class="units" data-units="wind"></div><div class="units" data-units="temp"></div><div class="units" data-units="rain"></div><div class="units" data-units="pressure"></div></div>
     <div class="legend"></div>
     <p class="note" id="missing" role="status" hidden></p>
-    <p class="note">Solid lines are measured and dashed lines are forecast. Wind, temperature, rain and cloud forecasts are from the National Weather Service. The orange band is how far apart the weather models are on gusts, so a wide band means less certainty. The pressure forecast is the middle of the same models.</p>
-    <p class="note">Water level is not from our station. Measured levels are from the tide gauge on MacMillan Pier, read from USGS and converted to feet above mean lower low water. The shaded levels are the Weather Service's for this gauge: action 11.5 ft, minor flood 13, moderate 14 and major 15. The Surge Forecast and the Normal Prediction are from NOAA. The Normal Prediction is the tide alone, without the weather. The Provincetown-tuned forecast (beta) is the NOAA forecast with part of its recent miss at the pier gauge taken out. It is Town guidance, not an official forecast.</p>
+    <p class="note">Solid lines are measured and dashed lines are forecast. Wind, temperature, rain and cloud forecasts are from the National Weather Service. Forecast wind is shown as a range, from the lowest to the highest of the Weather Service forecast and up to four weather models: GFS, HRRR, ECMWF and ICON. The shaded bands show the same ranges, and a wide band means less certainty. The dashed lines and the colored blocks are the Weather Service forecast alone. The models reach about 2 days ahead. After that only the Weather Service forecast is left, marked with ~ for about. The pressure forecast is the middle of the models.</p>
+    <p class="note">Water level is not from our station. Measured levels are from the tide gauge on MacMillan Pier, read from USGS and converted to feet above mean lower low water. The shaded levels are the Weather Service's for this gauge: action 11.5 ft, minor flood 13, moderate 14 and major 15. The Surge Forecast and the Normal Prediction are from NOAA. The Normal Prediction is the tide alone, without the weather. The Provincetown-tuned forecast (beta) is the NOAA forecast with part of its recent miss at the pier gauge taken out. It appears only when it is more than 0.5 ft from the Surge Forecast at some hour ahead. It is Town guidance, not an official forecast.</p>
     <p class="note" id="issued" hidden></p>
     <p class="note">For every water level forecast run, and tides out to 10 days, open <a href="../water-level/">Water Level</a>.</p>
   </section>
@@ -146,7 +146,7 @@ html[data-embed] .now{margin-top:12px}
 </div>
 <script type="module">
 import { STATION, MIN, HOUR, DAY, midnight, addDays, compass, parseLatest, buildSeries, byDay, toCsv, loadArchive, loadRows } from './weather.mjs';
-import { FORECAST_LATE, TUNED, makeForecast, joinObserved, outlook, tideTurns } from './forecast.mjs';
+import { FORECAST_LATE, TUNED, makeForecast, joinObserved, outlook, tideTurns, withRange } from './forecast.mjs';
 import { drawTimeline, fill, legend } from './timeline.mjs';
 import { ZOOMS, fit, limits, makeRange, zoomed } from './range.mjs';
 import { UNITS, pick } from './units.mjs';
@@ -259,7 +259,7 @@ function showUnits() {
 
 const readings = now => {
   const water = Object.fromEntries(Object.keys(forecast.state).map(k => [k, forecast.get(k, now)]));
-  return { now, units, ...(series ?? { outdoor: [], barometer: [] }), ...water, observed: joinObserved(water.older, water.observed) };
+  return { now, units, ...(series ?? { outdoor: [], barometer: [] }), ...water, grid: withRange(water.grid, water.models), observed: joinObserved(water.older, water.observed) };
 };
 /** Everything that follows the data: the slider, then the window. */
 function drawAll() {
@@ -287,13 +287,14 @@ function drawWindow() {
   $('missing').textContent = missing.length ? `Could not update ${new Intl.ListFormat('en-US').format(missing)}. Trying again in 2 minutes.` : '';
 }
 function drawOutlook() {
-  const now = Date.now(), o = outlook({ now, grid: forecast.get('grid'), alerts: forecast.get('alerts'), water: { forecast: forecast.get('forecast'), tuned: forecast.get('tuned') } });
+  const now = Date.now(), o = outlook({ now, grid: withRange(forecast.get('grid'), forecast.get('models')), alerts: forecast.get('alerts'), water: { forecast: forecast.get('forecast'), tuned: forecast.get('tuned') } });
   $('outlook').hidden = !o;
   if (!o) return;
   $('outlook').dataset.kind = o.warning ? 'stop' : 'note';
   const title = document.createElement('b'), text = [];
   title.textContent = o.alert ? `${o.alert.event}, ${o.alert.from <= now ? 'until' : fSoon.format(o.alert.from) + ' to'} ${fSoon.format(o.alert.to)}` : o.title;
-  if (o.gust) text.push(`Forecast peak: gusts to ${units.wind.show(o.gust.gust)}${compass(o.gust.dir) ? ` from the ${compass(o.gust.dir)}` : ''} around ${fSoon.format(o.gust.t)}.`);
+  const gusts = o.gust && units.wind.range(o.gust.gustLow, o.gust.gustHigh, o.gust.gust).replace('~', 'about ').replace('–', ' to ');
+  if (o.gust) text.push(`Forecast peak: gusts ${gusts} ${units.wind.label}${compass(o.gust.dir) ? ` from the ${compass(o.gust.dir)}` : ''} around ${fSoon.format(o.gust.t)}.`);
   if (o.high) text.push(`Highest water ${f1(o.high.level)} ft around ${fSoon.format(o.high.t)}${o.tuned ? `, or ${f1(o.tuned.level)} ft in the ${TUNED}` : ''}.`);
   $('outlook').replaceChildren(title, ' ' + text.join(' '));
 }

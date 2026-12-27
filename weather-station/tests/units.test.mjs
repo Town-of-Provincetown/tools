@@ -25,3 +25,11 @@ test('warning speeds in the legend match the Weather Service speeds in mph', () 
   assert.match(legend(us.wind), /Gusts in knots.*Under 10<.*25 small craft.*34 gale.*48 storm/);
   assert.match(legend(other.wind), /Gusts in mph.*Under 12<.*29 small craft.*39 gale.*55 storm/);
 });
+
+test('a forecast range is short, and one forecast alone reads as about', () => {
+  const [kt, mph] = UNITS.wind;
+  assert.equal(kt.range(51.6, 63.2, 52), '52–63');
+  assert.equal(mph.range(52, 63, 52), '60–72');
+  assert.equal(kt.range(null, null, 28), '~28');
+  assert.equal(kt.range(6.6, 7.4, 7), '~7');
+});

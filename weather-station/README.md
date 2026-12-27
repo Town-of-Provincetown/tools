@@ -28,15 +28,16 @@ Every source is public and needs no key. Each one loads separately, so the page 
 | --- | --- |
 | Wind, temperature, rain and cloud | National Weather Service grid BOX/103,92 |
 | Alerts | National Weather Service, for the harbor and for Cape Cod Bay (ANZ231) |
-| Spread of gusts and pressure | The Data Catalog's weather models that have not expired, at MacMillan Pier. At least two must cover a time |
+| Range of wind and gusts, and pressure | The Data Catalog's weather models that have not expired, at MacMillan Pier. At least two must cover a time |
 | Measured water level | USGS pier gauge 420259070105600 plus 5.462 ft, the Data Catalog's approved step from NAVD88 to MLLW. NOAA gauge PVHM3 republishes it and stands in when USGS is down. Older days load every 6 hours |
 | Water level, "Surge Forecast" | NOAA forecast for PVHM3, about 3 days, issued every 12 hours. The page says when one is more than 13 hours old |
-| Provincetown-tuned forecast (beta) | The Data Catalog's stored forecast runs. It shows only when it was worked out from the NOAA forecast on the page |
+| Provincetown-tuned forecast (beta) | The Data Catalog's stored forecast runs. It shows only when it was worked out from the NOAA forecast on the page, and the two are more than 0.5 ft apart at some hour still ahead. Then all of it shows |
 | Water level, "Normal Prediction" (the tide alone) | NOAA predictions for station 8446121 |
 
 - The readings, days and hours stay in view while the charts scroll. Keep that header at a fixed height.
 - The bars in the slider are the strongest gusts, in the gust colors, so a storm is easy to find.
 - "Measured days, and download" lists the days in the slider's box and saves their readings as CSV.
+- Forecast wind and gusts read as a range, from the lowest to the highest of the Weather Service forecast and the models. One number would look more exact than the forecast is. Where the models do not reach, the Weather Service number has a ~. The dashed lines, colored blocks and slider bars are the Weather Service forecast alone.
 - A day's rain total shows only when the whole day is in view. Long spans show rain by the day.
 - Units: `units.mjs` converts what the page shows (knots or mph, °F or °C, inches or mm, inHg or mb). Readings, colors, warning speeds and the CSV stay in the station's units. Water level stays in feet, as in the flood levels and Water Level. The choice is kept in the browser.
 - Flood levels are the Weather Service's for PVHM3, in feet above mean lower low water: action 11.5, minor 13, moderate 14, major 15. The colors match Water Level.
