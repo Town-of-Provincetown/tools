@@ -90,7 +90,7 @@ test('Alpha tools share the Direct Alpha result before the first scheduled file 
   const c = await fixture()
   const original = structuredClone(c)
   const p = projects(c)
-  for (const id of ['bid-manager', 'lex-lean', 'weather-station', 'agents', 'bigboard', 'public-code']) {
+  for (const id of ['bid-manager', 'lex-lean', 'weather-station', 'agents', 'public-code']) {
     assert.equal(p[id].state, 'ok')
     assert.equal(p[id].level, 'Alpha')
     assert.deepEqual(p[id].stages.map((s) => s.state), ['na', 'na', 'ok'])
@@ -105,11 +105,11 @@ test('Alpha tools share the Direct Alpha result before the first scheduled file 
 test('a promotion or maintenance commit after a Direct Alpha release keeps its proof', async () => {
   const c = await fixture({ direct: { head_sha: '8'.repeat(40) } })
   const p = projects(c)
-  assert.equal(p.bigboard.state, 'ok')
-  assert.match(p.bigboard.stages[2].run.link, /runs\/9\/job\/91$/)
+  assert.equal(p.agents.state, 'ok')
+  assert.match(p.agents.stages[2].run.link, /runs\/9\/job\/91$/)
   // The branch is not newer than the release when history cannot confirm it.
   c.repos.tools.graph = {}
-  assert.equal(projects(c).bigboard.state, 'unknown')
+  assert.equal(projects(c).agents.state, 'unknown')
 })
 
 test('Water Level needs a development release newer than its last checked change', async () => {
@@ -130,13 +130,13 @@ test('actual file checks distinguish individual Alpha projects', async () => {
   assert.equal(p['lex-lean'].stages[2].run.state, 'ok')
   assert.equal(p['lex-lean'].stages[2].page.file, 'lex-lean/revision.txt')
   assert.deepEqual(
-    p.bigboard.stages.map((s) => s.state),
+    p.agents.stages.map((s) => s.state),
     ['na', 'na', 'ok'],
   )
-  assert.equal(p.bigboard.level, 'Alpha')
-  assert.equal(p.bigboard.check.link, p['bid-manager'].check.link)
-  assert.equal(p.bigboard.stages[2].run.link, p['lex-lean'].stages[2].run.link)
-  assert.equal(p.bigboard.state, 'ok')
+  assert.equal(p.agents.level, 'Alpha')
+  assert.equal(p.agents.check.link, p['bid-manager'].check.link)
+  assert.equal(p.agents.stages[2].run.link, p['lex-lean'].stages[2].run.link)
+  assert.equal(p.agents.state, 'ok')
   assert.equal(p.portal.state, 'ok')
   const { gates } = B.model(c).repos.tools
   assert.deepEqual(
@@ -144,19 +144,19 @@ test('actual file checks distinguish individual Alpha projects', async () => {
     [
       ['tool', 1, 1],
       ['tool', 1, 1],
-      ['different', 6, 7],
+      ['different', 5, 6],
     ],
   )
 })
 
-test('a stale Bigboard revision or asset affects only its own published site', async () => {
+test('a stale script affects only its own published site', async () => {
   const c = await fixture()
   await pages(c, {
-    'bigboard/assets/github.js': () => new Response('stale'),
+    'agents/agents.js': () => new Response('stale'),
   })
   const p = projects(c)
-  assert.equal(p.bigboard.stages[2].page.file, 'bigboard/assets/github.js')
-  assert.equal(p.bigboard.state, 'different')
+  assert.equal(p.agents.stages[2].page.file, 'agents/agents.js')
+  assert.equal(p.agents.state, 'different')
   assert.equal(p['lex-lean'].state, 'ok')
   assert.equal(p['bid-manager'].state, 'ok')
 })
@@ -165,7 +165,7 @@ test('missing and unreadable files are distinct and a missing script affects onl
   const c = await fixture()
   await pages(c, {
     'weather-station/weather.mjs': () => new Response('', { status: 404 }),
-    'bigboard/assets/board.js': () => {
+    'agents/agents.js': () => {
       throw Error('offline')
     },
     'staging/catalog-pin.json': () => new Response('', { status: 503 }),
@@ -173,7 +173,7 @@ test('missing and unreadable files are distinct and a missing script affects onl
   const p = projects(c)
   assert.equal(p['weather-station'].state, 'failed')
   assert.equal(p['water-level'].state, 'ok')
-  assert.equal(p.bigboard.state, 'unknown')
+  assert.equal(p.agents.state, 'unknown')
   assert.equal(p.portal.state, 'unknown')
   assert.equal(B.model(c).repos.tools.gates[2].state, 'failed')
   assert.ok(!JSON.stringify(c).includes(body))
@@ -193,7 +193,7 @@ test('shared failures, active jobs, skipped jobs and unmatched promotions stay s
   const p = projects(c)
   assert.equal(p['bid-manager'].state, 'failed')
   assert.equal(p['lex-lean'].state, 'failed')
-  assert.equal(p.bigboard.state, 'failed')
+  assert.equal(p.agents.state, 'failed')
   assert.equal(p['water-level'].state, 'running')
   assert.equal(p['weather-station'].stages[2].state, 'ok')
   assert.equal(B.model(c).repos.tools.ci.state, 'failed')
@@ -205,9 +205,9 @@ test('a new branch head or run invalidates older comparisons without losing the 
   const live = B.overlay(c, [
     { repo: 'tools', type: 'push', at: later, branch: 'production', sha: 'd'.repeat(40) },
   ])
-  assert.equal(projects(live).bigboard.state, 'unknown')
+  assert.equal(projects(live).agents.state, 'unknown')
   assert.equal(projects(live)['water-level'].stages[2].state, 'unknown')
-  assert.equal(projects(c).bigboard.state, 'ok')
+  assert.equal(projects(c).agents.state, 'ok')
   c.repos.tools.pipeline.parts[0].stages[1].at = later
   const water = projects(c)['water-level']
   assert.equal(water.stages[1].page, null)
@@ -222,7 +222,7 @@ test('only explicitly scoped open work appears under a project and counts once a
   tools.issues = {
     'tools#10': { title: 'Weather Station: Add a water level graph', state: 'OPEN' },
     'tools#11': { title: 'Update', labels: ['lex-lean'], state: 'OPEN' },
-    'tools#12': { title: '[Bigboard] Add details', state: 'CLOSED' },
+    'tools#12': { title: '[Agents] Add details', state: 'CLOSED' },
     'tools#13': { title: 'General maintenance', state: 'OPEN' },
   }
   tools.pulls['tools#14'] = {
@@ -234,7 +234,7 @@ test('only explicitly scoped open work appears under a project and counts once a
   assert.deepEqual(p['weather-station'].work, [['tools#10'], []])
   assert.deepEqual(p['water-level'].work, [[], ['tools#14']])
   assert.deepEqual(p['lex-lean'].work, [['tools#11'], []])
-  assert.deepEqual(p.bigboard.work, [[], []])
+  assert.deepEqual(p.agents.work, [[], []])
   assert.deepEqual(B.model(c).repos.tools.open, [3, 1])
 })
 

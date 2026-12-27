@@ -1,4 +1,4 @@
-/* Public GitHub reads only. This also runs in a local copy of bigboard/index.html. */
+/* Public GitHub reads only. WoodBlock's BigBoard page loads this file from this address. */
 const Bigboard = (() => {
   'use strict'
   const org = 'Town-of-Provincetown'
@@ -40,18 +40,6 @@ const Bigboard = (() => {
       files: ['water-level/index.html'],
       note: 'Water Level retains its protected promotion PRs and requires production approval.',
     },
-    directTool(
-      'bigboard',
-      'Bigboard',
-      [
-        'bigboard/revision.txt',
-        'bigboard/index.html',
-        'bigboard/assets/board.js',
-        'bigboard/assets/github.js',
-        'bigboard/assets/bigboard.css',
-      ],
-      'The scheduled check compares its revision, page, scripts and stylesheet.',
-    ),
     directTool(
       'public-code',
       'Public Code',
