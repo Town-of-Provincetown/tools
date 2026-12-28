@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
-const pre = html.match(/<details class="reads">[\s\S]*?<pre>([\s\S]*?)<\/pre>/)[1]
+const pre = html.match(/<details class="wb-disclosure">[\s\S]*?<pre[^>]*>([\s\S]*?)<\/pre>/)[1]
 
 test('every server address on the page is the same', () => {
   const found = html.match(/https:\/\/[a-z0-9.-]+\.railway\.app\/[a-z]*/g)
