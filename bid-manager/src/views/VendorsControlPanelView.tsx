@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useApp } from '../state/AppContext';
-import type { ParticipationStatus } from '../types/domain';
+import { routeHash } from '../utils/links';
 import { Button } from '../components/ui/Button';
 import { EmptyState } from '../components/ui/EmptyState';
-import { Pill } from '../components/ui/Pill';
+import { ParticipationSelect } from '../components/ui/ParticipationSelect';
+import { VerifiedPill } from '../components/ui/Pill';
 
 export function VendorsControlPanelView() {
   const {
@@ -40,7 +41,7 @@ export function VendorsControlPanelView() {
     return (
       <EmptyState
         title="Admin access required"
-        description="Switch to Bid Manager in preview controls to manage vendor organizations."
+        description="Choose Bid Manager (Admin) in the preview controls below to manage vendor organizations."
         action={
           <Button variant="primary" size="sm" onClick={() => navigate({ page: 'bids' })}>
             Back to Bids
@@ -51,30 +52,27 @@ export function VendorsControlPanelView() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+    <div className="wb-stack" data-gap="wide">
+      <div className="wb-heading">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[var(--ink)]">Vendors Directory</h1>
-          <p className="mt-1 text-sm text-[var(--mute)]">
+          <h1>Vendors Directory</h1>
+          <p>
             Organize vendor accounts, multiple associated user emails per vendor, and active bid participation.
           </p>
         </div>
-
-        <Button variant="primary" onClick={() => openModal({ type: 'vendor' })}>
-          + New Vendor
-        </Button>
-      </div>
-
-      <div className="flex justify-end">
-        <div className="w-full sm:w-80">
-          <input
-            type="search"
-            className="bm-input"
-            placeholder="Search vendor name, notes, or email..."
-            aria-label="Search vendors"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
+        <div className="wb-toolbar">
+          <div className="wb-field">
+            <input
+              type="search"
+              placeholder="Name, notes or email"
+              aria-label="Search vendors"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </div>
+          <Button variant="primary" onClick={() => openModal({ type: 'vendor' })}>
+            + New Vendor
+          </Button>
         </div>
       </div>
 
@@ -84,163 +82,103 @@ export function VendorsControlPanelView() {
           description="Clear the search input or create a new vendor organization."
           action={
             query ? (
-              <Button variant="secondary" size="sm" onClick={() => setQuery('')}>
-                Clear search
-              </Button>
+              <Button onClick={() => setQuery('')}>Clear search</Button>
             ) : (
-              <Button variant="primary" size="sm" onClick={() => openModal({ type: 'vendor' })}>
-                + New Vendor
-              </Button>
+              <Button onClick={() => openModal({ type: 'vendor' })}>+ New Vendor</Button>
             )
           }
         />
       ) : (
-        <div className="space-y-4">
-          {filteredVendors.map((vendor) => {
-            const users = getVendorUsers(vendor.id);
-            const participations = getVendorParticipations(vendor.id);
+        filteredVendors.map((vendor) => {
+          const users = getVendorUsers(vendor.id);
+          const participations = getVendorParticipations(vendor.id);
 
-            return (
-              <section
-                key={vendor.id}
-                className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-xs"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border)] pb-4">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-lg font-semibold text-[var(--ink)]">{vendor.name}</h2>
-                      <Pill tone="info">
-                        {users.length} {users.length === 1 ? 'email' : 'emails'}
-                      </Pill>
-                      <Pill tone="open">
-                        {participations.length} {participations.length === 1 ? 'bid' : 'bids'}
-                      </Pill>
+          return (
+            <section key={vendor.id} className="wb-card wb-stack">
+              <div className="wb-heading">
+                <div>
+                  <h2>{vendor.name}</h2>
+                  {vendor.notes && <p>{vendor.notes}</p>}
+                </div>
+                <div className="wb-row">
+                  <Button size="sm" onClick={() => openModal({ type: 'vendor', vendorId: vendor.id })}>
+                    Edit Vendor
+                  </Button>
+                  <Button size="sm" onClick={() => openModal({ type: 'user', presetVendorId: vendor.id })}>
+                    + Add User Email
+                  </Button>
+                  <Button size="sm" onClick={() => openModal({ type: 'vendor-bid', vendorId: vendor.id })}>
+                    + Associate to Bid
+                  </Button>
+                </div>
+              </div>
+
+              <div className="wb-equal">
+                <div>
+                  <h3>User Emails ({users.length})</h3>
+                  {users.length === 0 ? (
+                    <p className="wb-muted">No user emails associated yet.</p>
+                  ) : (
+                    <div className="wb-rows">
+                      {users.map((u) => (
+                        <div key={u.id} className="wb-row wb-between">
+                          <div>
+                            <div className="wb-row">
+                              <strong>{u.email}</strong>
+                              <VerifiedPill at={u.verifiedAt} />
+                            </div>
+                            {u.name && <p className="wb-muted wb-small">{u.name}</p>}
+                          </div>
+                          <div className="wb-row">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => openModal({ type: 'user', userId: u.id })}
+                            >
+                              Edit Email
+                            </Button>
+                            <Button
+                              variant="danger-ghost"
+                              size="sm"
+                              onClick={() => void assignUserVendor(u.id, null)}
+                            >
+                              Unlink
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
                     </div>
-                    {vendor.notes && <p className="mt-1 text-xs text-[var(--mute)]">{vendor.notes}</p>}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => openModal({ type: 'vendor', vendorId: vendor.id })}
-                    >
-                      Edit Vendor
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => openModal({ type: 'user', presetVendorId: vendor.id })}
-                    >
-                      + Add User Email
-                    </Button>
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      onClick={() => openModal({ type: 'vendor-bid', vendorId: vendor.id })}
-                    >
-                      + Associate to Bid
-                    </Button>
-                  </div>
+                  )}
                 </div>
 
-                <div className="mt-4 grid gap-5 md:grid-cols-2">
-                  <div>
-                    <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--mute)]">
-                      Associated User Emails
-                    </h3>
-                    {users.length === 0 ? (
-                      <p className="mt-2 text-xs text-[var(--mute)]">No user emails associated yet.</p>
-                    ) : (
-                      <ul className="mt-2 space-y-2">
-                        {users.map((u) => (
-                          <li
-                            key={u.id}
-                            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2"
-                          >
-                            <div className="min-w-0">
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="truncate text-xs font-medium text-[var(--ink)]">{u.email}</span>
-                                <Pill tone={u.verifiedAt ? 'open' : 'pending'}>
-                                  {u.verifiedAt ? 'Verified' : 'Invited'}
-                                </Pill>
-                              </div>
-                              {u.name && <p className="text-[11px] text-[var(--mute)]">{u.name}</p>}
-                            </div>
-                            <div className="flex items-center gap-1">
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => openModal({ type: 'user', userId: u.id })}
-                              >
-                                Edit Email
-                              </Button>
-                              <Button
-                                variant="danger-ghost"
-                                size="sm"
-                                onClick={() => void assignUserVendor(u.id, null)}
-                              >
-                                Unlink
-                              </Button>
-                            </div>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-
-                  <div>
-                    <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--mute)]">
-                      Associated Bids
-                    </h3>
-                    {participations.length === 0 ? (
-                      <p className="mt-2 text-xs text-[var(--mute)]">Not associated with any bids yet.</p>
-                    ) : (
-                      <ul className="mt-2 space-y-2">
-                        {participations.map(({ bid, participation }) => (
-                          <li
-                            key={bid.id}
-                            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2"
-                          >
-                            <div className="min-w-0 flex-1">
-                              <p className="font-mono text-[11px] font-semibold text-[var(--mute)]">{bid.refCode}</p>
-                              <p className="truncate text-xs font-medium text-[var(--ink)]">{bid.title}</p>
-                            </div>
-                            <div className="flex items-center gap-1.5">
-                              <select
-                                aria-label={`Bid ${bid.refCode} status for ${vendor.name}`}
-                                className="bm-select w-32 py-1 text-xs"
-                                value={participation.status}
-                                onChange={(e) =>
-                                  void updateParticipationStatus(
-                                    bid.id,
-                                    vendor.id,
-                                    e.target.value as ParticipationStatus
-                                  )
-                                }
-                              >
-                                <option value="interested">Participating</option>
-                                <option value="invited">Invited</option>
-                                <option value="withdrawn">Withdrawn</option>
-                              </select>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => navigate({ page: 'bid', bidId: bid.id, tab: 'vendors' })}
-                              >
-                                Open
-                              </Button>
-                            </div>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
+                <div>
+                  <h3>Bids ({participations.length})</h3>
+                  {participations.length === 0 ? (
+                    <p className="wb-muted">Not associated with any bids yet.</p>
+                  ) : (
+                    <div className="wb-rows">
+                      {participations.map(({ bid, participation }) => (
+                        <div key={bid.id} className="wb-row wb-between">
+                          <div>
+                            <a className="wb-link" href={routeHash({ page: 'bid', bidId: bid.id, tab: 'vendors' })}>
+                              {bid.title}
+                            </a>
+                            <p className="wb-muted wb-small">{bid.refCode}</p>
+                          </div>
+                          <ParticipationSelect
+                            label={`Bid ${bid.refCode} status for ${vendor.name}`}
+                            value={participation.status}
+                            onChange={(status) => void updateParticipationStatus(bid.id, vendor.id, status)}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              </section>
-            );
-          })}
-        </div>
+              </div>
+            </section>
+          );
+        })
       )}
     </div>
   );

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useApp } from '../../state/AppContext';
 import { Button } from '../ui/Button';
-import { ErrorShake } from '../ui/ErrorShake';
+import { FieldError } from '../ui/FieldError';
 import { Modal } from '../ui/Modal';
 
 export function ParticipateModal({
@@ -17,7 +17,6 @@ export function ParticipateModal({
   const [vendorName, setVendorName] = useState('');
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [shakeKey, setShakeKey] = useState(0);
   const [submitting, setSubmitting] = useState(false);
 
   const bid = useMemo(() => snapshot?.bids.find((b) => b.id === bidId) ?? null, [snapshot, bidId]);
@@ -29,7 +28,6 @@ export function ParticipateModal({
     e.preventDefault();
     if (!currentVendor && !vendorName.trim()) {
       setError('Enter your vendor or company name to participate.');
-      setShakeKey((k) => k + 1);
       return;
     }
     setError(null);
@@ -41,7 +39,6 @@ export function ParticipateModal({
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to confirm participation.');
-      setShakeKey((k) => k + 1);
     } finally {
       setSubmitting(false);
     }
@@ -64,28 +61,25 @@ export function ParticipateModal({
         </>
       }
     >
-      <form id="participate-form" onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+      <form id="participate-form" onSubmit={(e) => void handleSubmit(e)} className="wb-stack">
         {currentVendor ? (
-          <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5 text-sm">
-            <p className="text-xs font-medium uppercase tracking-wide text-[var(--mute)]">
-              Participating Organization
-            </p>
-            <p className="mt-1 font-semibold text-[var(--ink)]">{currentVendor.name}</p>
-            <p className="mt-0.5 text-xs text-[var(--mute)]">
+          <div className="wb-card">
+            <p className="wb-muted wb-small">Participating Organization</p>
+            <strong>{currentVendor.name}</strong>
+            <p className="wb-muted wb-small">
               Signed in as {currentUser?.email}. All {teamCount} team{' '}
               {teamCount === 1 ? 'email receives' : 'emails receive'} Q&amp;A notifications and addenda.
             </p>
           </div>
         ) : (
-          <div>
-            <label htmlFor="part-vendor-name" className="mb-1.5 block text-sm font-medium text-[var(--ink)]">
+          <div className="wb-field">
+            <label htmlFor="part-vendor-name">
               Vendor / Organization Name
             </label>
-            <ErrorShake error={error} shakeKey={shakeKey}>
+            <FieldError error={error}>
               <input
                 id="part-vendor-name"
                 type="text"
-                className="bm-input t-input"
                 placeholder="Outer Cape Contracting LLC"
                 value={vendorName}
                 onChange={(e) => {
@@ -93,18 +87,17 @@ export function ParticipateModal({
                   if (error) setError(null);
                 }}
               />
-            </ErrorShake>
+            </FieldError>
           </div>
         )}
 
-        <div>
-          <label htmlFor="part-note" className="mb-1.5 block text-sm font-medium text-[var(--ink)]">
-            Participation Note <span className="font-normal text-[var(--mute)]">(optional)</span>
+        <div className="wb-field">
+          <label htmlFor="part-note">
+            Participation Note <small>(optional)</small>
           </label>
           <textarea
             id="part-note"
             rows={3}
-            className="bm-textarea"
             placeholder="Primary estimator contact, relevant license numbers, or questions..."
             value={note}
             onChange={(e) => setNote(e.target.value)}

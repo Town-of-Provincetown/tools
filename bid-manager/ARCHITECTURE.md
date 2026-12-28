@@ -42,8 +42,9 @@ Supporting collections for production wiring:
 
 ## Frontend Architecture
 
-- **Stack:** React 19, TypeScript (strict), Vite 6 (`base: './'`), Tailwind CSS v4 (`@tailwindcss/vite`).
-- **Motion System ([`motion.css`](src/styles/motion.css)):** Pure CSS transitions aligned with `transitions.dev` recipes—modal scale open/close, sliding navigation pill, participation state swap, horizontal auth step slide, discreet bottom-left Dev drawer reveal, error input shake, SVG checkmark draw, rising/blurring toasts—all wrapped in `@media (prefers-reduced-motion: reduce)`.
+- **Stack:** React 19, TypeScript (strict), Vite 6 (`base: './'`).
+- **Design:** `index.html` loads the published Design System kit. Components in `src/components/ui/` only name its `wb-` classes.
+- **WoodBlock:** `kit/v1/tool.js` connects the page to the WoodBlock header. [`public/woodblock.json`](public/woodblock.json) lists the sections. [`src/utils/links.ts`](src/utils/links.ts) builds every address, such as `bid/<id>/qa`. `navigate` tells WoodBlock which screen is open, and WoodBlock owns the browser history.
 - **Swappable API Boundary ([`src/api/client.ts`](src/api/client.ts)):**
   - Every UI state transition and mutation goes through the `BidManagerApi` interface.
   - **`MockBidManagerApi`** ([`src/api/mockClient.ts`](src/api/mockClient.ts)) provides a deterministic client-side simulation backed by `localStorage` (`ptown_bid_manager_prod_v1`) plus a Simulated Inbox for end-to-end testing without a live server.
@@ -78,4 +79,4 @@ Supporting collections for production wiring:
 
 ## Static Deployment
 
-Built assets emit to `dist/` with relative paths (`base: './'`), allowing deployment to static hosts (such as GitHub Pages under `Town-of-Provincetown/tools/bid-manager/`) paired with stateless serverless functions or a lightweight Node/MongoDB API host.
+Built assets emit to `dist/` with relative paths (`base: './'`). GitHub Pages serves them at `/tools/bid-manager/`, beside `/design-system/` and `/woodblock/`. They can be paired with stateless serverless functions or a lightweight Node/MongoDB API host.

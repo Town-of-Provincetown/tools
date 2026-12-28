@@ -11,6 +11,7 @@ import type {
   Vendor,
   WorkspaceSnapshot
 } from '../types/domain';
+import { routeHash, routePath } from '../utils/links';
 import type { CreateBidInput, SaveRequirementInput, SaveUserInput, SaveVendorInput } from '../api/client';
 
 export type BidTab = 'requirements' | 'vendors' | 'qa' | 'announcements';
@@ -64,11 +65,6 @@ function parseHash(): Route {
   return { page: 'bids' };
 }
 
-function routeToHash(r: Route): string {
-  if (r.page === 'bid') return `#bid/${r.bidId}/${r.tab}`;
-  return `#${r.page}`;
-}
-
 interface AppContextValue {
   api: BidManagerApi;
   snapshot: WorkspaceSnapshot | null;
@@ -81,7 +77,6 @@ interface AppContextValue {
   clearAfterAuthBidId: () => void;
   toasts: ToastItem[];
   notify: (message: string, tone?: 'default' | 'success') => void;
-  dismissToast: (id: string) => void;
 
   // Derived helpers
   isManager: boolean;
@@ -149,23 +144,20 @@ export function AppProvider({ children, api = bidManagerApi }: { children: React
   useEffect(() => {
     const onHash = () => setRoute(parseHash());
     window.addEventListener('hashchange', onHash);
+    // WoodBlock can choose the screen after the first render and before this listener.
+    onHash();
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
 
   const navigate = useCallback((next: Route) => {
     setRoute(next);
-    const hash = routeToHash(next);
-    try {
-      if (window.location.hash !== hash) {
-        window.location.hash = hash;
-      }
-    } catch {
-      // Ignore hash restrictions inside sandboxed preview iframes
+    // WoodBlock owns the browser history, so tell it which screen is open.
+    if (window.woodblock) {
+      window.woodblock.visit(routePath(next));
+      return;
     }
-  }, []);
-
-  const dismissToast = useCallback((id: string) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
+    const hash = routeHash(next);
+    if (window.location.hash !== hash) window.location.hash = hash;
   }, []);
 
   const notify = useCallback((message: string, tone: 'default' | 'success' = 'default') => {
@@ -501,7 +493,6 @@ export function AppProvider({ children, api = bidManagerApi }: { children: React
     clearAfterAuthBidId,
     toasts,
     notify,
-    dismissToast,
     isManager: Boolean(isManager),
     currentUser,
     currentVendor,

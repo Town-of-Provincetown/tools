@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useApp } from '../../state/AppContext';
 import { Button } from '../ui/Button';
+import { Choices } from '../ui/Choices';
 import { EmailPackage } from '../ui/EmailPackage';
 import { EmptyState } from '../ui/EmptyState';
 import { Modal } from '../ui/Modal';
@@ -31,28 +32,18 @@ export function InboxModal({ open, onClose }: { open: boolean; onClose: () => vo
         </Button>
       }
     >
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant={filterMode === 'all' ? 'primary' : 'secondary'}
-            size="sm"
-            onClick={() => setFilterMode('all')}
-          >
-            All System Emails ({allEmails.length})
-          </Button>
-
-          {currentUser && (
-            <Button
-              type="button"
-              variant={filterMode === 'mine' ? 'primary' : 'secondary'}
-              size="sm"
-              onClick={() => setFilterMode('mine')}
-            >
-              For {currentUser.email} ({myEmails.length})
-            </Button>
-          )}
-        </div>
+      <div className="wb-stack">
+        <Choices
+          label="Filter emails"
+          value={filterMode}
+          onChange={setFilterMode}
+          items={[
+            { id: 'all', label: 'All System Emails', count: allEmails.length },
+            ...(currentUser
+              ? [{ id: 'mine' as const, label: `For ${currentUser.email}`, count: myEmails.length }]
+              : [])
+          ]}
+        />
 
         {displayed.length === 0 ? (
           <EmptyState
@@ -60,7 +51,7 @@ export function InboxModal({ open, onClose }: { open: boolean; onClose: () => vo
             description="Messages dispatched during sign-in, Q&A responses, invitations, or addenda appear here."
           />
         ) : (
-          <div className="space-y-3">
+          <div className="wb-stack">
             {displayed.map((email) => {
               const targetTab =
                 email.kind === 'qa_response'
@@ -70,10 +61,10 @@ export function InboxModal({ open, onClose }: { open: boolean; onClose: () => vo
                     : 'requirements';
 
               return (
-                <div key={email.id} className="space-y-2">
+                <div key={email.id} className="wb-stack">
                   <EmailPackage email={email} />
                   {email.bidId && (
-                    <div className="flex justify-end">
+                    <div className="wb-row">
                       <Button
                         type="button"
                         variant="ghost"

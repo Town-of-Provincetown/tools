@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { BidManagerApp } from '../App';
@@ -11,10 +11,15 @@ function renderFreshApp() {
 }
 
 async function switchToPersona(user: ReturnType<typeof userEvent.setup>, optionValue: string) {
-  await user.click(screen.getByRole('button', { name: /developer tools/i }));
-  const select = screen.getByLabelText(/view as/i);
-  await user.selectOptions(select, optionValue);
-  await user.click(screen.getByRole('button', { name: /^hide$/i }));
+  await user.selectOptions(screen.getByLabelText(/view as/i), optionValue);
+}
+
+// WoodBlock's header chooses the section, so a test sets the address.
+function openSection(hash: string) {
+  act(() => {
+    window.location.hash = hash;
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+  });
 }
 
 describe('Bid Manager production frontend', () => {
@@ -25,13 +30,11 @@ describe('Bid Manager production frontend', () => {
     await screen.findByText('PTWN-2026-014');
     await switchToPersona(user, 'vendor:guest');
 
-    const header = screen.getByRole('banner');
-    expect(within(header).queryByRole('button', { name: /sign in/i })).not.toBeInTheDocument();
-    expect(within(header).queryByText(/unverified visitor/i)).not.toBeInTheDocument();
-
+    // A visitor sees one way to sign in and no account line.
+    expect(screen.queryByRole('region', { name: /account/i })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /sign in with your email/i })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /macmillan pier floating dock piling replacement/i }));
+    await user.click(screen.getByRole('link', { name: /macmillan pier floating dock piling replacement/i }));
 
     const summary = await screen.findByRole('region', { name: /solicitation summary/i });
     expect(within(summary).queryByText(/sign in with your email/i)).not.toBeInTheDocument();
@@ -61,7 +64,7 @@ describe('Bid Manager production frontend', () => {
     expect(within(updatedSummary).getByRole('button', { name: /withdraw/i })).toBeInTheDocument();
     expect(within(updatedSummary).getByText(/Provincetown Crane LLC · 1 team member/i)).toBeInTheDocument();
 
-    await user.click(screen.getByRole('tab', { name: /q&a forum/i }));
+    await user.click(screen.getByRole('button', { name: /q&a forum/i }));
     const questionInput = await screen.findByLabelText(/ask a question/i);
     await user.type(questionInput, 'Can staging occur on the south float apron during off-peak hours?');
     await user.click(screen.getByRole('button', { name: /post question/i }));
@@ -82,13 +85,13 @@ describe('Bid Manager production frontend', () => {
     await screen.findByText('PTWN-2026-008');
     await switchToPersona(user, 'vendor:guest');
 
-    await user.click(screen.getByRole('button', { name: /commercial wharf shore power pedestal upgrade/i }));
+    await user.click(screen.getByRole('link', { name: /commercial wharf shore power pedestal upgrade/i }));
 
     const summary = await screen.findByRole('region', { name: /solicitation summary/i });
     const closedBtn = within(summary).getByRole('button', { name: /bid closed/i });
     expect(closedBtn).toBeDisabled();
 
-    await user.click(screen.getByRole('tab', { name: /q&a forum/i }));
+    await user.click(screen.getByRole('button', { name: /q&a forum/i }));
     expect(screen.getByText(/q&a forum is closed/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^participate$/i })).not.toBeInTheDocument();
   });
@@ -100,7 +103,7 @@ describe('Bid Manager production frontend', () => {
     await screen.findByText('PTWN-2026-014');
 
     // Open Users Control Panel and change an existing user's email
-    await user.click(screen.getByRole('tab', { name: /users control panel/i }));
+    openSection('#users');
     expect(await screen.findByRole('heading', { name: /users control panel/i })).toBeInTheDocument();
 
     const row = screen.getByText('elena@capemarine.com').closest('tr');
@@ -119,19 +122,19 @@ describe('Bid Manager production frontend', () => {
     expect(await screen.findByText('elena.updated@capemarine.com')).toBeInTheDocument();
 
     // Check Vendors directory reflects updated email under Cape Marine & Pile Co.
-    await user.click(screen.getByRole('tab', { name: /vendors/i }));
+    openSection('#vendors');
     expect(await screen.findByRole('heading', { name: /vendors directory/i })).toBeInTheDocument();
     expect(screen.getByText('elena.updated@capemarine.com')).toBeInTheDocument();
 
     // Navigate to PTWN-2026-014, verify Q-01 shows updated email, and send an Announcement
-    await user.click(screen.getByRole('tab', { name: /bids/i }));
-    await user.click(await screen.findByRole('button', { name: /macmillan pier floating dock piling replacement/i }));
-    await user.click(await screen.findByRole('tab', { name: /q&a forum/i }));
+    openSection('#bids');
+    await user.click(await screen.findByRole('link', { name: /macmillan pier floating dock piling replacement/i }));
+    await user.click(await screen.findByRole('button', { name: /q&a forum/i }));
     const q01Article = (await screen.findByText('Q-01')).closest('article');
     expect(q01Article).not.toBeNull();
     expect(within(q01Article as HTMLElement).getByText('elena.updated@capemarine.com')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('tab', { name: /announcements/i }));
+    await user.click(screen.getByRole('button', { name: /announcements/i }));
     await user.click(screen.getByRole('button', { name: /\+ new announcement/i }));
 
     const annDialog = await screen.findByRole('dialog', { name: /package announcement/i });
@@ -144,8 +147,7 @@ describe('Bid Manager production frontend', () => {
     });
     expect(await screen.findByText('Revised Ferry Window Hours')).toBeInTheDocument();
 
-    // Open Simulated Inbox via DevDrawer and confirm packaged email arrived with updated user email
-    await user.click(screen.getByRole('button', { name: /developer tools/i }));
+    // Open Simulated Inbox from the preview controls and confirm packaged email arrived with updated user email
     await user.click(screen.getByRole('button', { name: /simulated inbox/i }));
 
     const inboxDialog = await screen.findByRole('dialog', { name: /simulated email inbox/i });
@@ -185,5 +187,40 @@ describe('Bid Manager production frontend', () => {
       getSpy.mockRestore();
       setSpy.mockRestore();
     }
+  });
+
+  it('tells WoodBlock which screen is open and shares WoodBlock links', async () => {
+    const visit = vi.fn();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    window.woodblock = { visit };
+    try {
+      const user = userEvent.setup();
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+      renderFreshApp();
+      await screen.findByText('PTWN-2026-014');
+      openSection('#bid/bid-ptwn-2026-014/requirements');
+      await user.click(await screen.findByRole('button', { name: /q&a forum/i }));
+      expect(visit).toHaveBeenCalledWith('bid/bid-ptwn-2026-014/qa');
+      // WoodBlock accepts at most three parts of letters, digits and hyphens.
+      expect(visit.mock.calls[0][0]).toMatch(/^[a-z0-9-]+(\/[a-z0-9-]+){0,2}$/i);
+
+      await user.click(screen.getByRole('button', { name: /copy bid link/i }));
+      expect(writeText).toHaveBeenCalledWith(
+        `${window.location.origin}/woodblock/#/bid-manager/bid/bid-ptwn-2026-014`
+      );
+    } finally {
+      delete window.woodblock;
+    }
+  });
+
+  it('says what is wrong under the field', async () => {
+    const user = userEvent.setup();
+    renderFreshApp();
+    await user.click(await screen.findByRole('button', { name: /\+ new bid/i }));
+    const dialog = await screen.findByRole('dialog', { name: /create new solicitation/i });
+    await user.click(within(dialog).getByRole('button', { name: /create bid/i }));
+    const title = within(dialog).getByLabelText(/solicitation title/i);
+    expect(title).toHaveAttribute('aria-invalid', 'true');
+    expect(title).toHaveAccessibleDescription(/title are required/i);
   });
 });

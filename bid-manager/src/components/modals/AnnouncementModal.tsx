@@ -4,7 +4,7 @@ import { useApp } from '../../state/AppContext';
 import type { RecipientScope } from '../../types/domain';
 import { Button } from '../ui/Button';
 import { EmailPackage } from '../ui/EmailPackage';
-import { ErrorShake } from '../ui/ErrorShake';
+import { FieldError } from '../ui/FieldError';
 import { Modal } from '../ui/Modal';
 
 export function AnnouncementModal({
@@ -25,7 +25,6 @@ export function AnnouncementModal({
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [shakeKey, setShakeKey] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [previewIso] = useState(() => new Date().toISOString());
 
@@ -52,7 +51,6 @@ export function AnnouncementModal({
     e.preventDefault();
     if (!subject.trim() || !body.trim()) {
       setError('Subject line and announcement body are required.');
-      setShakeKey((k) => k + 1);
       return;
     }
     setError(null);
@@ -66,7 +64,6 @@ export function AnnouncementModal({
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to send announcement.');
-      setShakeKey((k) => k + 1);
     } finally {
       setSubmitting(false);
     }
@@ -90,29 +87,27 @@ export function AnnouncementModal({
         </>
       }
     >
-      <div className="grid gap-6 lg:grid-cols-2">
-        <form id="announcement-form" onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label htmlFor="ann-number" className="mb-1.5 block text-sm font-medium text-[var(--ink)]">
+      <div className="wb-equal">
+        <form id="announcement-form" onSubmit={(e) => void handleSubmit(e)} className="wb-stack">
+          <div className="wb-pair">
+            <div className="wb-field">
+              <label htmlFor="ann-number">
                 Addendum Label
               </label>
               <input
                 id="ann-number"
                 type="text"
-                className="bm-input"
                 value={number}
                 onChange={(e) => setNumber(e.target.value)}
               />
             </div>
 
-            <div>
-              <label htmlFor="ann-scope" className="mb-1.5 block text-sm font-medium text-[var(--ink)]">
+            <div className="wb-field">
+              <label htmlFor="ann-scope">
                 Recipient Scope
               </label>
               <select
                 id="ann-scope"
-                className="bm-select"
                 value={scope}
                 onChange={(e) => setScope(e.target.value as RecipientScope)}
               >
@@ -122,15 +117,14 @@ export function AnnouncementModal({
             </div>
           </div>
 
-          <div>
-            <label htmlFor="ann-subject" className="mb-1.5 block text-sm font-medium text-[var(--ink)]">
+          <div className="wb-field">
+            <label htmlFor="ann-subject">
               Subject
             </label>
-            <ErrorShake error={error} shakeKey={shakeKey}>
+            <FieldError error={error}>
               <input
                 id="ann-subject"
                 type="text"
-                className="bm-input t-input"
                 placeholder="Clarification on staging access and due date"
                 value={subject}
                 onChange={(e) => {
@@ -138,17 +132,16 @@ export function AnnouncementModal({
                   if (error) setError(null);
                 }}
               />
-            </ErrorShake>
+            </FieldError>
           </div>
 
-          <div>
-            <label htmlFor="ann-body" className="mb-1.5 block text-sm font-medium text-[var(--ink)]">
+          <div className="wb-field">
+            <label htmlFor="ann-body">
               Announcement Body
             </label>
             <textarea
               id="ann-body"
               rows={6}
-              className="bm-textarea"
               placeholder="Write the official notice to be archived on this bid and emailed to vendor teams..."
               value={body}
               onChange={(e) => {
@@ -158,7 +151,7 @@ export function AnnouncementModal({
             />
           </div>
 
-          <p className="text-xs text-[var(--mute)]">
+          <p className="wb-muted wb-small">
             Targets <strong>{targetVendorIds.length}</strong>{' '}
             {targetVendorIds.length === 1 ? 'vendor' : 'vendors'} across{' '}
             <strong>{recipientEmails.length}</strong> email{' '}
@@ -166,10 +159,8 @@ export function AnnouncementModal({
           </p>
         </form>
 
-        <div className="space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-wide text-[var(--mute)]">
-            Live Packaged Email Preview
-          </p>
+        <div className="wb-stack">
+          <h3>Live Packaged Email Preview</h3>
           <EmailPackage
             email={{
               kind: 'announcement',

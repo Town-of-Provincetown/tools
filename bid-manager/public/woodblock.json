@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "bid-manager",
+  "name": "Bid Manager",
+  "description": "Follow Town bids, ask questions and read addenda",
+  "entry": "./",
+  "sections": [
+    {
+      "id": "home",
+      "name": "Bids",
+      "description": "Open, draft and closed bids with their requirements, questions and addenda",
+      "keywords": ["solicitation", "RFP", "procurement", "addendum", "Q&A"]
+    },
+    {
+      "id": "vendors",
+      "name": "Vendors",
+      "description": "Vendor organizations, their emails and the bids they follow"
+    },
+    {
+      "id": "users",
+      "name": "Users",
+      "description": "People, the vendor each belongs to and whether the email is verified"
+    }
+  ]
+}

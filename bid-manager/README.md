@@ -1,6 +1,8 @@
 # Provincetown Bid Manager
 
-Production React + TypeScript + Tailwind v4 frontend for managing Town of Provincetown solicitations, vendor teams, Q&A forums, and packaged addenda announcements.
+React and TypeScript tool for managing Town of Provincetown solicitations, vendor teams, Q&A forums, and packaged addenda announcements.
+
+People open it in [WoodBlock](https://town-of-provincetown.github.io/woodblock/#/bid-manager). Its own address forwards there, and keeps the bid or section in the link. Every style comes from the [Design System](https://github.com/Town-of-Provincetown/design-system). This folder has no stylesheet. If a screen needs a part that does not exist, add the part there first.
 
 ## Quickstart
 
@@ -9,7 +11,7 @@ pnpm install
 pnpm run dev
 ```
 
-Open the local Vite URL printed in your terminal (defaults to `http://127.0.0.1:5173`).
+Open the local Vite URL printed in your terminal (defaults to `http://127.0.0.1:5173`). The development server reads the published Design System, so it needs a connection.
 
 ## Scripts
 
@@ -23,7 +25,7 @@ Open the local Vite URL printed in your terminal (defaults to `http://127.0.0.1:
 
 ## Switching to Production API
 
-By default, [`src/api/index.ts`](src/api/index.ts) instantiates `MockBidManagerApi` backed by `localStorage` (`ptown_bid_manager_prod_v1`) and uses the discreet bottom-left **Dev** drawer to switch between Bid Manager, Unverified Visitor, and Vendor Team users and open the Simulated Inbox.
+By default, [`src/api/index.ts`](src/api/index.ts) instantiates `MockBidManagerApi` backed by `localStorage` (`ptown_bid_manager_prod_v1`) and shows **Preview with sample data** at the foot of the page. Use it to switch between Bid Manager, New Visitor and vendor users, open the Simulated Inbox, or reset the sample data.
 
 To point the frontend at a live MongoDB serverless backend, set `VITE_API_BASE_URL` and configure `src/api/index.ts` to instantiate `HttpBidManagerApi`:
 
