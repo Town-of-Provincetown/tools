@@ -1,3 +1,5 @@
+import type { ParticipationStatus } from '../types/domain';
+
 export function formatDate(iso: string | null | undefined): string {
   if (!iso) return '—';
   const d = new Date(iso);
@@ -62,4 +64,14 @@ export function validateEmail(raw: string): { ok: true; email: string } | { ok: 
     return { ok: false, error: 'Enter a valid email address (for example, name@example.com).' };
   }
   return { ok: true, email };
+}
+
+export const participationLabel: Record<ParticipationStatus, string> = {
+  interested: 'Participating',
+  invited: 'Invited',
+  withdrawn: 'Withdrawn'
+};
+
+export function plural(count: number, one: string, many = `${one}s`): string {
+  return `${count} ${count === 1 ? one : many}`;
 }

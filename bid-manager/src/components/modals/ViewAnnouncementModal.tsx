@@ -37,11 +37,11 @@ export function ViewAnnouncementModal({
         </Button>
       }
     >
-      <div className="space-y-4">
-        <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-3 text-xs text-[var(--mute)]">
-          <strong className="text-[var(--ink)]">Target Vendors:</strong>{' '}
+      <div className="wb-stack">
+        <p>
+          <strong>Target Vendors:</strong>{' '}
           {vendorNames.length > 0 ? vendorNames.join(', ') : 'None'}
-        </div>
+        </p>
 
         <EmailPackage
           email={{

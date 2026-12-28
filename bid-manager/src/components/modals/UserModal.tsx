@@ -3,7 +3,7 @@ import { useApp } from '../../state/AppContext';
 import type { ParticipationStatus } from '../../types/domain';
 import { validateEmail } from '../../utils/format';
 import { Button } from '../ui/Button';
-import { ErrorShake } from '../ui/ErrorShake';
+import { FieldError } from '../ui/FieldError';
 import { Modal } from '../ui/Modal';
 
 export function UserModal({
@@ -38,7 +38,6 @@ export function UserModal({
   const [resetVerification, setResetVerification] = useState(false);
 
   const [error, setError] = useState<string | null>(null);
-  const [shakeKey, setShakeKey] = useState(0);
   const [submitting, setSubmitting] = useState(false);
 
   if (!snapshot) return null;
@@ -51,13 +50,11 @@ export function UserModal({
     const emailChk = validateEmail(email);
     if (!emailChk.ok) {
       setError(emailChk.error);
-      setShakeKey((k) => k + 1);
       return;
     }
 
     if (isCreatingNewVendor && !newVendorName.trim()) {
       setError('Enter a name for the new vendor organization.');
-      setShakeKey((k) => k + 1);
       return;
     }
 
@@ -76,7 +73,6 @@ export function UserModal({
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to save user record.');
-      setShakeKey((k) => k + 1);
     } finally {
       setSubmitting(false);
     }
@@ -103,16 +99,15 @@ export function UserModal({
         </>
       }
     >
-      <form id="user-form" onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-        <div>
-          <label htmlFor="user-email" className="mb-1.5 block text-sm font-medium text-[var(--ink)]">
+      <form id="user-form" onSubmit={(e) => void handleSubmit(e)} className="wb-stack">
+        <div className="wb-field">
+          <label htmlFor="user-email">
             Email Address
           </label>
-          <ErrorShake error={error} shakeKey={shakeKey}>
+          <FieldError error={error}>
             <input
               id="user-email"
               type="email"
-              className="bm-input t-input"
               placeholder="name@vendor.com"
               value={email}
               onChange={(e) => {
@@ -120,30 +115,28 @@ export function UserModal({
                 if (error) setError(null);
               }}
             />
-          </ErrorShake>
+          </FieldError>
         </div>
 
-        <div>
-          <label htmlFor="user-name" className="mb-1.5 block text-sm font-medium text-[var(--ink)]">
-            Display Name <span className="font-normal text-[var(--mute)]">(optional)</span>
+        <div className="wb-field">
+          <label htmlFor="user-name">
+            Display Name <small>(optional)</small>
           </label>
           <input
             id="user-name"
             type="text"
-            className="bm-input"
             placeholder="Jordan Lee"
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
         </div>
 
-        <div>
-          <label htmlFor="user-vendor" className="mb-1.5 block text-sm font-medium text-[var(--ink)]">
+        <div className="wb-field">
+          <label htmlFor="user-vendor">
             Associated Vendor
           </label>
           <select
             id="user-vendor"
-            className="bm-select"
             value={vendorSelect}
             onChange={(e) => setVendorSelect(e.target.value)}
           >
@@ -158,14 +151,13 @@ export function UserModal({
         </div>
 
         {isCreatingNewVendor && (
-          <div>
-            <label htmlFor="user-new-vendor" className="mb-1.5 block text-sm font-medium text-[var(--ink)]">
+          <div className="wb-field">
+            <label htmlFor="user-new-vendor">
               New Vendor Name
             </label>
             <input
               id="user-new-vendor"
               type="text"
-              className="bm-input"
               placeholder="Truro Harbor Builders"
               value={newVendorName}
               onChange={(e) => setNewVendorName(e.target.value)}
@@ -174,14 +166,13 @@ export function UserModal({
         )}
 
         {!existing && hasVendorAssignment && (
-          <div className="grid gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5 sm:grid-cols-2">
-            <div>
-              <label htmlFor="user-bid" className="mb-1 block text-xs font-medium text-[var(--ink)]">
+          <div className="wb-pair">
+            <div className="wb-field">
+              <label htmlFor="user-bid">
                 Associate Vendor to Bid (optional)
               </label>
               <select
                 id="user-bid"
-                className="bm-select text-xs"
                 value={bidId}
                 onChange={(e) => setBidId(e.target.value)}
               >
@@ -193,13 +184,12 @@ export function UserModal({
                 ))}
               </select>
             </div>
-            <div>
-              <label htmlFor="user-bid-status" className="mb-1 block text-xs font-medium text-[var(--ink)]">
+            <div className="wb-field">
+              <label htmlFor="user-bid-status">
                 Participation Status
               </label>
               <select
                 id="user-bid-status"
-                className="bm-select text-xs"
                 value={bidStatus}
                 disabled={!bidId}
                 onChange={(e) => setBidStatus(e.target.value as ParticipationStatus)}
@@ -212,7 +202,7 @@ export function UserModal({
         )}
 
         {existing && (
-          <label className="inline-flex items-center gap-2 text-sm text-[var(--ink)]">
+          <label className="wb-check">
             <input
               type="checkbox"
               checked={resetVerification}

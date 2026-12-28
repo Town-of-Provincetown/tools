@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useApp } from '../../state/AppContext';
 import type { RequirementCategory } from '../../types/domain';
 import { Button } from '../ui/Button';
-import { ErrorShake } from '../ui/ErrorShake';
+import { FieldError } from '../ui/FieldError';
 import { Modal } from '../ui/Modal';
 
 export function RequirementModal({
@@ -37,7 +37,6 @@ export function RequirementModal({
   const [docRef, setDocRef] = useState(existing?.docRef ?? '');
   const [mandatory, setMandatory] = useState(existing?.mandatory ?? true);
   const [error, setError] = useState<string | null>(null);
-  const [shakeKey, setShakeKey] = useState(0);
   const [submitting, setSubmitting] = useState(false);
 
   if (!bid) return null;
@@ -46,7 +45,6 @@ export function RequirementModal({
     e.preventDefault();
     if (!title.trim()) {
       setError('Requirement title is required.');
-      setShakeKey((k) => k + 1);
       return;
     }
     setError(null);
@@ -63,7 +61,6 @@ export function RequirementModal({
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to save requirement.');
-      setShakeKey((k) => k + 1);
     } finally {
       setSubmitting(false);
     }
@@ -86,27 +83,25 @@ export function RequirementModal({
         </>
       }
     >
-      <form id="req-form" onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor="req-code" className="mb-1.5 block text-sm font-medium text-[var(--ink)]">
+      <form id="req-form" onSubmit={(e) => void handleSubmit(e)} className="wb-stack">
+        <div className="wb-pair">
+          <div className="wb-field">
+            <label htmlFor="req-code">
               Code
             </label>
             <input
               id="req-code"
               type="text"
-              className="bm-input font-mono"
               value={code}
               onChange={(e) => setCode(e.target.value)}
             />
           </div>
-          <div>
-            <label htmlFor="req-category" className="mb-1.5 block text-sm font-medium text-[var(--ink)]">
+          <div className="wb-field">
+            <label htmlFor="req-category">
               Category
             </label>
             <select
               id="req-category"
-              className="bm-select"
               value={category}
               onChange={(e) => setCategory(e.target.value as RequirementCategory)}
             >
@@ -118,15 +113,14 @@ export function RequirementModal({
           </div>
         </div>
 
-        <div>
-          <label htmlFor="req-title" className="mb-1.5 block text-sm font-medium text-[var(--ink)]">
+        <div className="wb-field">
+          <label htmlFor="req-title">
             Requirement Title
           </label>
-          <ErrorShake error={error} shakeKey={shakeKey}>
+          <FieldError error={error}>
             <input
               id="req-title"
               type="text"
-              className="bm-input t-input"
               placeholder="Marine-grade 316 stainless hardware"
               value={title}
               onChange={(e) => {
@@ -134,37 +128,35 @@ export function RequirementModal({
                 if (error) setError(null);
               }}
             />
-          </ErrorShake>
+          </FieldError>
         </div>
 
-        <div>
-          <label htmlFor="req-desc" className="mb-1.5 block text-sm font-medium text-[var(--ink)]">
+        <div className="wb-field">
+          <label htmlFor="req-desc">
             Detailed Specification
           </label>
           <textarea
             id="req-desc"
             rows={3}
-            className="bm-textarea"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
           />
         </div>
 
-        <div>
-          <label htmlFor="req-docref" className="mb-1.5 block text-sm font-medium text-[var(--ink)]">
+        <div className="wb-field">
+          <label htmlFor="req-docref">
             Document Reference
           </label>
           <input
             id="req-docref"
             type="text"
-            className="bm-input"
             placeholder="Section 3.2"
             value={docRef}
             onChange={(e) => setDocRef(e.target.value)}
           />
         </div>
 
-        <label className="inline-flex items-center gap-2 text-sm text-[var(--ink)]">
+        <label className="wb-check">
           <input
             type="checkbox"
             checked={mandatory}

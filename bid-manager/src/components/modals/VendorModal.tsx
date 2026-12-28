@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useApp } from '../../state/AppContext';
 import { Button } from '../ui/Button';
-import { ErrorShake } from '../ui/ErrorShake';
+import { FieldError } from '../ui/FieldError';
 import { Modal } from '../ui/Modal';
 
 export function VendorModal({
@@ -23,14 +23,12 @@ export function VendorModal({
   const [name, setName] = useState(existing?.name ?? '');
   const [notes, setNotes] = useState(existing?.notes ?? '');
   const [error, setError] = useState<string | null>(null);
-  const [shakeKey, setShakeKey] = useState(0);
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
       setError('Vendor organization name is required.');
-      setShakeKey((k) => k + 1);
       return;
     }
     setError(null);
@@ -43,7 +41,6 @@ export function VendorModal({
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to save vendor.');
-      setShakeKey((k) => k + 1);
     } finally {
       setSubmitting(false);
     }
@@ -66,16 +63,15 @@ export function VendorModal({
         </>
       }
     >
-      <form id="vendor-form" onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-        <div>
-          <label htmlFor="vendor-name" className="mb-1.5 block text-sm font-medium text-[var(--ink)]">
+      <form id="vendor-form" onSubmit={(e) => void handleSubmit(e)} className="wb-stack">
+        <div className="wb-field">
+          <label htmlFor="vendor-name">
             Vendor Name
           </label>
-          <ErrorShake error={error} shakeKey={shakeKey}>
+          <FieldError error={error}>
             <input
               id="vendor-name"
               type="text"
-              className="bm-input t-input"
               placeholder="North Shore Harbor Welding LLC"
               value={name}
               onChange={(e) => {
@@ -83,17 +79,16 @@ export function VendorModal({
                 if (error) setError(null);
               }}
             />
-          </ErrorShake>
+          </FieldError>
         </div>
 
-        <div>
-          <label htmlFor="vendor-notes" className="mb-1.5 block text-sm font-medium text-[var(--ink)]">
-            Notes <span className="font-normal text-[var(--mute)]">(optional)</span>
+        <div className="wb-field">
+          <label htmlFor="vendor-notes">
+            Notes <small>(optional)</small>
           </label>
           <textarea
             id="vendor-notes"
             rows={3}
-            className="bm-textarea"
             placeholder="Specialties, certifications, or municipal vendor notes..."
             value={notes}
             onChange={(e) => setNotes(e.target.value)}

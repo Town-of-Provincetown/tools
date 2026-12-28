@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import { useApp, type ModalState } from '../../state/AppContext';
 import { AnnouncementModal } from './AnnouncementModal';
 import { AuthModal } from './AuthModal';
@@ -41,45 +40,30 @@ function modalIdentity(m: NonNullable<ModalState>): string {
 
 export function ModalHost() {
   const { modal, closeModal } = useApp();
-  const [cachedModal, setCachedModal] = useState<ModalState>(null);
+  if (!modal) return null;
 
-  useEffect(() => {
-    if (modal) {
-      setCachedModal(modal);
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      setCachedModal(null);
-    }, 170);
-    return () => window.clearTimeout(timer);
-  }, [modal]);
+  const key = modalIdentity(modal);
 
-  const active = modal ?? cachedModal;
-  if (!active) return null;
-
-  const isOpen = modal !== null;
-  const key = modalIdentity(active);
-
-  switch (active.type) {
+  switch (modal.type) {
     case 'auth':
-      return <AuthModal key={key} open={isOpen} targetBidId={active.targetBidId} onClose={closeModal} />;
+      return <AuthModal key={key} open targetBidId={modal.targetBidId} onClose={closeModal} />;
     case 'participate':
-      return <ParticipateModal key={key} open={isOpen} bidId={active.bidId} onClose={closeModal} />;
+      return <ParticipateModal key={key} open bidId={modal.bidId} onClose={closeModal} />;
     case 'new-bid':
-      return <NewBidModal key={key} open={isOpen} onClose={closeModal} />;
+      return <NewBidModal key={key} open onClose={closeModal} />;
     case 'req':
-      return <RequirementModal key={key} open={isOpen} bidId={active.bidId} reqId={active.reqId} onClose={closeModal} />;
+      return <RequirementModal key={key} open bidId={modal.bidId} reqId={modal.reqId} onClose={closeModal} />;
     case 'invite':
-      return <InviteVendorModal key={key} open={isOpen} bidId={active.bidId} onClose={closeModal} />;
+      return <InviteVendorModal key={key} open bidId={modal.bidId} onClose={closeModal} />;
     case 'announcement':
-      return <AnnouncementModal key={key} open={isOpen} bidId={active.bidId} onClose={closeModal} />;
+      return <AnnouncementModal key={key} open bidId={modal.bidId} onClose={closeModal} />;
     case 'view-ann':
       return (
         <ViewAnnouncementModal
           key={key}
-          open={isOpen}
-          bidId={active.bidId}
-          annId={active.annId}
+          open
+          bidId={modal.bidId}
+          annId={modal.annId}
           onClose={closeModal}
         />
       );
@@ -87,17 +71,17 @@ export function ModalHost() {
       return (
         <UserModal
           key={key}
-          open={isOpen}
-          userId={active.userId}
-          presetVendorId={active.presetVendorId}
+          open
+          userId={modal.userId}
+          presetVendorId={modal.presetVendorId}
           onClose={closeModal}
         />
       );
     case 'vendor':
-      return <VendorModal key={key} open={isOpen} vendorId={active.vendorId} onClose={closeModal} />;
+      return <VendorModal key={key} open vendorId={modal.vendorId} onClose={closeModal} />;
     case 'vendor-bid':
-      return <VendorBidModal key={key} open={isOpen} vendorId={active.vendorId} onClose={closeModal} />;
+      return <VendorBidModal key={key} open vendorId={modal.vendorId} onClose={closeModal} />;
     case 'inbox':
-      return <InboxModal key={key} open={isOpen} onClose={closeModal} />;
+      return <InboxModal key={key} open onClose={closeModal} />;
   }
 }

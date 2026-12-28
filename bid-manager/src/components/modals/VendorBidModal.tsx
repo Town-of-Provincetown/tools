@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useApp } from '../../state/AppContext';
 import type { ParticipationStatus } from '../../types/domain';
 import { Button } from '../ui/Button';
-import { ErrorShake } from '../ui/ErrorShake';
+import { FieldError } from '../ui/FieldError';
 import { Modal } from '../ui/Modal';
 
 export function VendorBidModal({
@@ -24,7 +24,6 @@ export function VendorBidModal({
   const [note, setNote] = useState('');
   const [sendInviteEmail, setSendInviteEmail] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [shakeKey, setShakeKey] = useState(0);
   const [submitting, setSubmitting] = useState(false);
 
   if (!vendor) return null;
@@ -33,7 +32,6 @@ export function VendorBidModal({
     e.preventDefault();
     if (!bidId) {
       setError('Select a solicitation.');
-      setShakeKey((k) => k + 1);
       return;
     }
     setError(null);
@@ -47,7 +45,6 @@ export function VendorBidModal({
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to update Vendor ↔ Bid link.');
-      setShakeKey((k) => k + 1);
     } finally {
       setSubmitting(false);
     }
@@ -70,15 +67,14 @@ export function VendorBidModal({
         </>
       }
     >
-      <form id="vendor-bid-form" onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-        <div>
-          <label htmlFor="vb-bid" className="mb-1.5 block text-sm font-medium text-[var(--ink)]">
+      <form id="vendor-bid-form" onSubmit={(e) => void handleSubmit(e)} className="wb-stack">
+        <div className="wb-field">
+          <label htmlFor="vb-bid">
             Solicitation
           </label>
-          <ErrorShake error={error} shakeKey={shakeKey}>
+          <FieldError error={error}>
             <select
               id="vb-bid"
-              className="bm-select t-input"
               value={bidId}
               onChange={(e) => {
                 setBidId(e.target.value);
@@ -91,16 +87,15 @@ export function VendorBidModal({
                 </option>
               ))}
             </select>
-          </ErrorShake>
+          </FieldError>
         </div>
 
-        <div>
-          <label htmlFor="vb-status" className="mb-1.5 block text-sm font-medium text-[var(--ink)]">
+        <div className="wb-field">
+          <label htmlFor="vb-status">
             Participation Status
           </label>
           <select
             id="vb-status"
-            className="bm-select"
             value={status}
             onChange={(e) => setStatus(e.target.value as ParticipationStatus)}
           >
@@ -110,21 +105,20 @@ export function VendorBidModal({
           </select>
         </div>
 
-        <div>
-          <label htmlFor="vb-note" className="mb-1.5 block text-sm font-medium text-[var(--ink)]">
-            Note <span className="font-normal text-[var(--mute)]">(optional)</span>
+        <div className="wb-field">
+          <label htmlFor="vb-note">
+            Note <small>(optional)</small>
           </label>
           <input
             id="vb-note"
             type="text"
-            className="bm-input"
             placeholder="Assigned from Users Control Panel"
             value={note}
             onChange={(e) => setNote(e.target.value)}
           />
         </div>
 
-        <label className="inline-flex items-center gap-2 text-sm text-[var(--ink)]">
+        <label className="wb-check">
           <input
             type="checkbox"
             checked={sendInviteEmail}
